@@ -721,18 +721,24 @@
     }
 
     .print-btn {
-      display: block;
-      width: 100%;
-      max-width: 300px;
-      margin: 30px auto 0;
-      padding: 15px;
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 1000;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: auto;
+      margin: 0;
+      padding: 14px 26px;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
       border: none;
-      border-radius: 12px;
+      border-radius: 999px;
       font-size: 16px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.45);
       transition: all 0.3s ease;
     }
 
@@ -1151,7 +1157,7 @@
 
       <button class="print-btn" onclick="window.print()">인쇄하기</button>
 
-      <div class="action-buttons">
+      <div class="action-buttons" style="display:none">
         <button class="pdf-btn" onclick="downloadPDF()">
           📄 PDF 다운로드
         </button>
@@ -2406,6 +2412,7 @@
 
         const q = quizData[index];
         const isCorrect = userAnswer === q.correct;
+        if (isCorrect) return;   // 🔴 오답만 표시 (정답 문항은 제외)
         const statusClass = isCorrect ? 'correct' : 'wrong';
         const statusIcon = isCorrect ? '✅' : '❌';
 
@@ -2459,7 +2466,8 @@
         `;
       });
 
-      document.getElementById('questionList').innerHTML = questionsHTML;
+      document.getElementById('questionList').innerHTML = questionsHTML
+        || '<div style="text-align:center;padding:30px;color:#4caf72;font-weight:700;">오답이 없습니다. 모든 문제를 맞혔어요! 🎉</div>';
     }
 
     // 학년별 평균 계산 함수
@@ -2799,6 +2807,14 @@
     const originalRenderResult = renderResult;
     renderResult = function(data) {
       currentStudentData = data;
+      // 📄 인쇄(→PDF 저장) 시 파일명 = "센터명 학년 이름" (브라우저 인쇄 PDF 기본 파일명 = document.title)
+      try {
+        const center = (data.academyName || data.branchName || '').trim();
+        const gradeT = (data.studentGrade || '').trim();
+        const nameT  = (data.studentName  || '').trim();
+        const parts = [center, gradeT, nameT].filter(Boolean);
+        if (parts.length) document.title = parts.join(' ');
+      } catch (e) {}
       originalRenderResult(data);
     };
 
