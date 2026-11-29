@@ -12193,6 +12193,10 @@ if (logoutConfirmBtn) {
         // 탭 복귀 시에도 한 번 점검 (관찰자 누락 대비)
         document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(healSubjects, 120); });
         window.addEventListener('pageshow', function () { setTimeout(healSubjects, 120); });
+        // 🛡️ 다른 프로그램 창에서 돌아올 때는 visibilitychange/pageshow가 안 뜨므로 focus로 보강(창 전환 케이스)
+        window.addEventListener('focus', function () { setTimeout(healSubjects, 120); });
+        // 🛡️ 어떤 트리거도 놓치지 않는 안전 그물 — 정상 상태에선 healSubjects가 자식 수만 세고 즉시 종료(영향 ~0)
+        setInterval(healSubjects, 3000);
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
       else start();
@@ -18462,9 +18466,15 @@ async function performLogout() {
         closeVocabModal.addEventListener('click', () => {
           vocabModal.classList.remove('show');
           vocabIframe.src = '';
-          // 페이지 새로고침
-          setTimeout(() => {
-            location.reload();
+          // 🔄 전체 새로고침(스피너) 대신 제자리 갱신 — 어휘 결과 즉시 반영(스피너 없음)
+          setTimeout(async () => {
+            const studyRoomModal = document.getElementById('studyRoomModal');
+            if (studyRoomModal && studyRoomModal.classList.contains('show')) {
+              if (typeof renderStudyRoomList === 'function') await renderStudyRoomList();
+              if (typeof updateStudyRoomBadge === 'function') await updateStudyRoomBadge();
+            } else {
+              try { if (typeof updateVocabAvgBadge === 'function') updateVocabAvgBadge(); } catch (e) { console.warn('[어휘 닫기] 제자리 갱신 실패:', e); }
+            }
           }, 300);
         });
       }
@@ -18490,7 +18500,8 @@ async function performLogout() {
                 await updateStudyRoomBadge();
               }
             } else {
-              location.reload();
+              // 🔄 전체 새로고침(스피너) 대신 제자리 갱신 — 어휘 결과 즉시 반영(스피너 없음)
+              try { if (typeof updateVocabAvgBadge === 'function') updateVocabAvgBadge(); } catch (e) { console.warn('[어휘 완료] 제자리 갱신 실패:', e); }
             }
           }, 300);
         }
@@ -19332,31 +19343,35 @@ async function performLogout() {
           <button class="auto-task-success-btn" type="button">확인</button>
         </div>`;
       document.body.appendChild(pop);
-      const closeAndReload = () => {
-        // 새로고침 후에도 학습실 모달이 자동으로 다시 열리도록 플래그 저장
-        try { sessionStorage.setItem('reopenStudyRoomAfterReload', '1'); } catch {}
-        window.location.reload();
-      };
-      pop.querySelector('.auto-task-success-btn').addEventListener('click', closeAndReload);
-      pop.addEventListener('click', (e) => { if (e.target === pop) closeAndReload(); });
-      const escHandler = (e) => {
-        if (e.key === 'Escape') {
-          document.removeEventListener('keydown', escHandler);
-          closeAndReload();
+      // 🔄 전체 새로고침(스피너) 제거 — 시작/중단 핸들러가 팝업 전에 이미 최신화 완료
+      //   (서버 저장·캐시 무효화·학습실 배지·목록·UI 갱신 끝). 확인은 팝업만 닫으면 됨.
+      //   학습실 모달은 자동과제를 그 안에서 설정하므로 이미 열려 있어 reopen 불필요.
+      const closePopup = () => {
+        document.removeEventListener('keydown', escHandler);
+        pop.remove();
+        // 혹시 학습실 모달이 열려 있으면 목록 한 번 더 최신화(이미 했지만 idempotent·안전)
+        const sr = document.getElementById('studyRoomModal');
+        if (sr && sr.classList.contains('show') && typeof renderStudyRoomList === 'function') {
+          try { renderStudyRoomList(); } catch (e) {}
         }
       };
+      pop.querySelector('.auto-task-success-btn').addEventListener('click', closePopup);
+      pop.addEventListener('click', (e) => { if (e.target === pop) closePopup(); });
+      const escHandler = (e) => { if (e.key === 'Escape') closePopup(); };
       document.addEventListener('keydown', escHandler);
     }
 
-    // 새로고침 후 학습실 모달 자동 복원
+    // 🛡️ 안전망: 로드 완료 시(캐시 포함 전 리소스 로드됨) '로그인 AI 애니메이션'이 아니면
+    //   "AI 학습 인식 중" 오버레이를 확실히 숨김. 새로고침 시 배경영상이 캐시돼 숨김 콜백이
+    //   누락되면 스피너가 멈춰 있던 레이스를 원천 차단(숨기기만 하므로 필요한 스피너엔 영향 없음).
+    //   (기존 'reopenStudyRoomAfterReload' 복원 로직은 자동과제 reload 제거로 더는 쓰이지 않아 정리)
     window.addEventListener('load', () => {
       try {
-        if (sessionStorage.getItem('reopenStudyRoomAfterReload') === '1') {
-          sessionStorage.removeItem('reopenStudyRoomAfterReload');
-          // 페이지 초기 렌더 직후 호출 — 학습실 모달이 데이터를 로드하면서 열림
-          setTimeout(() => {
-            if (typeof openStudyRoomModal === 'function') openStudyRoomModal();
-          }, 200);
+        if (sessionStorage.getItem('aiRecognitionDone') === 'true') return; // 로그인 애니메이션 진행 중 → 건드리지 않음
+        const ov = document.getElementById('loading-overlay');
+        if (ov && ov.style.display !== 'none') {
+          ov.classList.add('fade-out');
+          setTimeout(() => { if (ov) ov.style.display = 'none'; }, 500);
         }
       } catch {}
     });
@@ -20098,8 +20113,12 @@ async function performLogout() {
               await updateStudyRoomBadge();
             }
           } else {
-            // 학습실이 닫혀있으면 전체 새로고침
-            location.reload();
+            // 🔄 전체 새로고침(스피너) 대신 제자리 갱신 — 어휘 결과 즉시 반영(스피너 없음)
+            //   메인에서 보이는 어휘 결과는 '어휘 정답률 뱃지'뿐(메뉴 뱃지·과제잠금은 학습실 모달 내부).
+            //   updateVocabAvgBadge는 내부에서 서버를 직접 조회해 뱃지를 최신화하므로 캐시와 무관.
+            try {
+              if (typeof updateVocabAvgBadge === 'function') updateVocabAvgBadge();
+            } catch (e) { console.warn('[closeVocabularyQuiz] 제자리 갱신 실패:', e); }
           }
         }, 300);
       }
