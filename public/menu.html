@@ -18188,6 +18188,17 @@ async function performLogout() {
             loadingEl.classList.remove('hidden');
           }
 
+          // 🖨️ 브라우저 인쇄 → "PDF로 저장" 파일명 = "센터 학년 이름"
+          //    (리포트가 iframe이라 인쇄 시 파일명은 부모 문서 제목에서 옴 → 열 때 바꾸고 닫을 때 복원)
+          try {
+            let academyName = '';
+            const u = JSON.parse(sessionStorage.getItem('user') || '{}');
+            if (u && u.userType === 'academy' && u.academyName) academyName = u.academyName;
+            if (window.__prevDocTitle === undefined) window.__prevDocTitle = document.title;
+            const printTitle = [academyName, grade, name].filter(Boolean).join(' ');
+            if (printTitle) document.title = printTitle;
+          } catch (e) {}
+
           // iframe에 URL 설정하고 모달 열기
           learningIframe.src = url;
           learningModal.classList.add('show');
@@ -18209,6 +18220,14 @@ async function performLogout() {
         function closeLearningModal() {
           learningModal.classList.remove('show');
           learningIframe.src = ''; // iframe 초기화
+
+          // 🖨️ 문서 제목 원복(인쇄용으로 바꿔둔 "센터 학년 이름" 되돌림)
+          try {
+            if (window.__prevDocTitle !== undefined) {
+              document.title = window.__prevDocTitle;
+              window.__prevDocTitle = undefined;
+            }
+          } catch (e) {}
 
           // ✅ 스피너 다시 표시 (다음 열기 시 보이도록)
           const loadingEl = document.getElementById('learningModalLoading');

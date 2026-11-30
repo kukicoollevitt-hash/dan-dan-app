@@ -21718,19 +21718,37 @@ app.get("/my-learning", async (req, res) => {
                ① 완료 단원 목록 + AI 레이더
                ② 성장 지수 변화 + 과목 평균 평점 + 어휘 점수
                ③ 창의활동 내역 + 주간(AI) 학습 분석 */
+            /* 🖨️ 페이지 가장자리 여백 — 다음 페이지로 넘어가도 상단에 숨 쉴 여유 확보 */
+            @page { margin: 15mm 11mm 13mm 11mm; }
             @media print {
-              body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-              /* 2페이지·3페이지 시작 */
-              #indexTrendSection { page-break-before: always; break-before: page; }
-              .record-section.creative-section { page-break-before: always; break-before: page; }
-              /* 각 섹션이 페이지 중간에서 잘리지 않도록 */
-              #todayTableContainer, .today-radar-section,
-              #indexTrendSection, #subjectBarSection, #vocabScoreSection,
-              .record-section.creative-section, #aiFeedbackSection {
+              body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #ffffff !important; }
+              .container { background: #ffffff !important; box-shadow: none !important; }
+              /* 🖨️ 보라 패널 → 연한 회색 박스 + 테두리로 구분(잉크 적게) */
+              .today-section, .today-radar-section, .record-section, .progress-section,
+              .ai-feedback-section, .index-trend-section, .subject-bar-section, .vocab-score-section {
+                background: #f2f4f7 !important;
+                border: 1px solid #dde1e8 !important;
+                border-radius: 12px !important;
+                box-shadow: none !important;
+              }
+              /* 🖨️ 반투명 흰 박스(표·차트 컨테이너) → 완전 흰색 */
+              #todayTableContainer, .vocab-score-chart-container, .today-radar-grid { background: #ffffff !important; }
+              /* 🖨️ 보라 위 흰 글씨(제목·설명·날짜) → 어둡게(흰 배경에서 보이게) */
+              .section-title, .today-section .section-title, #sectionTitleText,
+              .today-section .section-description, #todayDescription,
+              .today-radar-title, .section-description, .section-desc,
+              .ai-feedback-section-title, .ai-feedback-item-title, .ai-feedback-item-content, .creative-date-display,
+              #indexTrendDateRange, #subjectBarDateRange, #vocabScoreDate { color: #2c3e50 !important; -webkit-text-fill-color: #2c3e50 !important; }
+              /* 🖨️ 강제 페이지 나눔 제거 → 내용이 이어지게(자연 페이지네이션) */
+              /* 🖨️ 큰 섹션 대신 '카드·표 행·막대' 단위로만 안 잘리게 → 그리드가 다음 페이지로 자연히 흐름 */
+              .radar-card, .today-table tbody tr, .vocab-bar-row, .ai-feedback-item {
                 page-break-inside: avoid; break-inside: avoid;
               }
-              /* 인쇄에 불필요한 조작 버튼 숨김 */
-              .nav-arrow-btn, .creative-nav-btn, .slider-arrow, #todayRadarToggleWrap { display: none !important; }
+              /* 🖨️ 인쇄에 불필요한 조작 UI 숨김(모드 전환·날짜 네비·화살표 등 — 종이엔 불필요) */
+              .nav-arrow-btn, .creative-nav-btn, .slider-arrow, #todayRadarToggleWrap,
+              .today-radar-toggle-wrap, .series-selector, #toggleRadarBtn,
+              #reportModeSegment, #weeklyToggleBtn, #dailyNavigator, .date-navigator,
+              #weeklyNavigator, #indexTrendNav, .index-trend-nav, .subject-bar-nav, .vocab-score-nav { display: none !important; }
             }
             /* 창의활동 테이블 세련된 디자인 */
             .creative-section .creative-nav-btn {
@@ -28041,21 +28059,30 @@ app.get("/my-learning", async (req, res) => {
               // 🧹 캡처용 정리: 드롭다운·화살표·토글·수정 버튼 등 화면 조작용 요소 숨김
               const cleanStyle = document.createElement('style');
               cleanStyle.id = '__pdfCaptureClean';
-              cleanStyle.textContent = '.series-selector, .nav-arrow-btn, .slider-arrow, .today-radar-toggle-wrap, .ai-feedback-bottom-actions, #toggleRadarBtn { display: none !important; }'
-                // 🖨️ 인쇄 배경: 흰 카드 → 리포트 톤 연한색으로(강제 페이지 나눔으로 생기는 하단 빈 영역이 "의도된 여백"처럼 보이게)
-                + ' .container { box-shadow: none !important; background: #eef1f7 !important; border-radius: 0 !important; }'
+              cleanStyle.textContent = '.series-selector, .nav-arrow-btn, .slider-arrow, .today-radar-toggle-wrap, .ai-feedback-bottom-actions, #toggleRadarBtn, #reportModeSegment, #weeklyToggleBtn, #dailyNavigator, .date-navigator, #weeklyNavigator, .index-trend-nav, .subject-bar-nav, .vocab-score-nav, .ai-feedback-edit-btn { display: none !important; }'
+                // 🖨️ 인쇄 배경: 흰색(잉크 절약 · 인쇄 시 배경 안 나옴)
+                + ' .container { box-shadow: none !important; background: #ffffff !important; border-radius: 0 !important; }'
                 // 🖨️ 레이더: 클립되는 가로 슬라이더 → 전부 보이는 wrap 그리드로 펼쳐 캡처(중간 잘림 방지)
                 + ' .today-radar-viewport { overflow: visible !important; }'
                 + ' #today-radar-wrap { flex-wrap: wrap !important; transform: none !important; justify-content: center !important; row-gap: 14px !important; }'
-                // 🖨️ 파트별 간격 넓힘(2배): 각 페이지에 내용이 고르게 퍼지도록(남는 공간은 보라 연장이 메꿈)
-                + ' #todayTableContainer { margin-bottom: 72px !important; }'
-                + ' .today-radar-section { margin-top: 88px !important; }'
-                + ' #indexTrendSection { margin-top: 96px !important; }'
-                + ' #subjectBarSection { margin-top: 104px !important; }'
-                + ' #vocabScoreSection { margin-top: 104px !important; }'
-                + ' .record-section.creative-section { margin-top: 96px !important; }'
-                + ' #aiFeedbackSection { margin-top: 88px !important; }'
-                + ' .ai-feedback-item { margin-bottom: 44px !important; }';
+                // 🖨️ 섹션 박스 = 연한 회색 배경 + 테두리로 구분(잉크 적게, 박스 구분 뚜렷)
+                + ' .today-section, .record-section, .today-radar-section, #indexTrendSection, #subjectBarSection, #vocabScoreSection, .ai-feedback-section { background: #f2f4f7 !important; border: 1px solid #dde1e8 !important; border-radius: 12px !important; }'
+                // 🖨️ 섹션 사이 자연스러운 간격(과한 여백 제거 → 내용이 이어지게)
+                + ' #todayTableContainer { margin-bottom: 28px !important; }'
+                + ' .today-radar-section { margin-top: 28px !important; }'
+                + ' #indexTrendSection { margin-top: 28px !important; }'
+                + ' #subjectBarSection { margin-top: 28px !important; }'
+                + ' #vocabScoreSection { margin-top: 28px !important; }'
+                + ' .record-section.creative-section { margin-top: 28px !important; }'
+                + ' #aiFeedbackSection { margin-top: 28px !important; }'
+                + ' .ai-feedback-item { margin-bottom: 20px !important; }'
+                // 🖨️ 보라 위 흰 글씨(제목·설명·AI분석 본문) → 어둡게(흰 배경에서 보이게)
+                + ' .section-title, .today-section .section-title, #sectionTitleText,'
+                + ' .today-section .section-description, #todayDescription,'
+                + ' .today-radar-title, .section-description, .section-desc,'
+                + ' .ai-feedback-section-title, .ai-feedback-item-title, .ai-feedback-item-content,'
+                + ' .creative-date-display, #indexTrendDateRange, #subjectBarDateRange, #vocabScoreDate'
+                + ' { color: #2c3e50 !important; -webkit-text-fill-color: #2c3e50 !important; }';
               document.head.appendChild(cleanStyle);
 
               // 🔑 html2canvas가 실제 캡처에 사용하는 높이(=scrollHeight, body auto 상태)를 지금 고정.
@@ -28079,16 +28106,14 @@ app.get("/my-learning", async (req, res) => {
                 safeBreaksDom.add(Math.round(r.bottom - targetRect.top));
               });
 
-              // 🖨️ 강제 페이지 나눔: ②페이지(성장지수~) · ③페이지(창의활동~)는 항상 새 페이지 맨 위부터 시작
-              //    (표시 중인 섹션만 — 데이터 없어 숨겨진 섹션은 빈 페이지를 만들지 않음)
+              // 🖨️ 강제 페이지 나눔 제거 — 내용이 이어지도록(자연 페이지네이션).
+              //    성장지수·창의활동 시작점은 "안전 분기점"으로만 등록해, 넘칠 때 깔끔히 끊되 억지로 새 페이지로 밀지 않음
               const forcedBreaksDom = [];
-              const PAGE_TOP_PAD = 64;   // 새 페이지 상단 여백(px) — 섹션보다 이만큼 위(보라 여백)에서 끊어 공백 확보
               ['#indexTrendSection', '.record-section.creative-section'].forEach(function (sel) {
                 const el = target.querySelector(sel);
                 if (el && el.offsetParent !== null) {
-                  let top = Math.round(el.getBoundingClientRect().top - targetRect.top) - PAGE_TOP_PAD;
+                  let top = Math.round(el.getBoundingClientRect().top - targetRect.top);
                   if (top < 0) top = 0;
-                  forcedBreaksDom.push(top);
                   safeBreaksDom.add(top);
                 }
               });
@@ -28098,7 +28123,7 @@ app.get("/my-learning", async (req, res) => {
                 scale: 1.5,
                 useCORS: true,
                 allowTaint: true,
-                backgroundColor: '#eef1f7',
+                backgroundColor: '#ffffff',
                 logging: false,
                 windowHeight: target.scrollHeight,
                 height: target.scrollHeight
@@ -28144,6 +28169,9 @@ app.get("/my-learning", async (req, res) => {
 
               // 한 페이지가 차지하는 캔버스 픽셀 높이
               const pageHpx = canvas.width * (pdfH / pdfW);
+              // 🖨️ 페이지 상·하단 여백(각 10mm) — 다음 페이지로 넘어가도 위에 숨 쉴 여유
+              const topMarginPx = Math.round(canvas.width * (10 / pdfW));
+              const contentHpx = pageHpx - topMarginPx * 2;
 
               // DOM Y → Canvas Y 변환 후 안전 분기점 정렬 (html2canvas가 쓴 높이와 동일 기준으로)
               const scaleY = canvas.height / capHeight;
@@ -28176,14 +28204,14 @@ app.get("/my-learning", async (req, res) => {
                 let cj = ci;
                 // 현재 페이지(off) 이후의 첫 강제 분기점 — 그 지점부터는 반드시 새 페이지로(반올림 오차 안전: >= 비교)
                 const nextForced = forcedBreaks.filter(function (fb) { return fb > off + 2; }).sort(function (a, b) { return a - b; })[0];
-                while (cj < chunks.length && chunks[cj].end - off <= pageHpx) {
+                while (cj < chunks.length && chunks[cj].end - off <= contentHpx) {
                   if (cj > ci && nextForced !== undefined && chunks[cj].y >= nextForced) break;
                   end = chunks[cj].end;
                   cj++;
                 }
                 if (end <= off) {
-                  // 단일 청크가 페이지보다 큼 → 페이지 높이만큼만 하드 컷
-                  end = Math.min(off + pageHpx, chunks[ci].end);
+                  // 단일 청크가 내용영역보다 큼 → 내용영역 높이만큼만 하드 컷
+                  end = Math.min(off + contentHpx, chunks[ci].end);
                   cj = (end >= chunks[ci].end) ? ci + 1 : ci;
                 }
                 const slice = end - off;
@@ -28191,15 +28219,11 @@ app.get("/my-learning", async (req, res) => {
                 tc.width = canvas.width;
                 tc.height = Math.round(pageHpx);
                 const tctx = tc.getContext('2d', { willReadFrequently: true });
-                tctx.fillStyle = '#eef1f7';   // 안전 기본 배경(스트레치 실패 대비)
+                tctx.fillStyle = '#ffffff';   // 🖨️ 남는 영역(상·하단 여백 포함)은 흰색
                 tctx.fillRect(0, 0, tc.width, tc.height);
-                tctx.drawImage(canvas, 0, off, canvas.width, slice, 0, 0, canvas.width, slice);
-                // 🟣 하단 빈 영역: 잘린 내용의 맨 아랫줄(보라 카드 + 양옆 여백 그대로)을 세로로 늘려 채움
-                //    → 색 추측/이음새 없이 보라 카드가 페이지 하단까지 자연스럽게 연장됨
-                if (slice > 3 && slice < tc.height) {
-                  tctx.drawImage(canvas, 0, off + slice - 2, canvas.width, 1, 0, slice - 1, canvas.width, tc.height - slice + 1);
-                }
-                pdf.addImage(tc.toDataURL('image/jpeg', 0.5), 'JPEG', 0, 0, pdfW, pdfH);
+                // 🖨️ 내용을 상단 여백만큼 내려 그림 → 페이지 위에 숨 쉴 여유
+                tctx.drawImage(canvas, 0, off, canvas.width, slice, 0, topMarginPx, canvas.width, slice);
+                pdf.addImage(tc.toDataURL('image/jpeg', 0.7), 'JPEG', 0, 0, pdfW, pdfH);
                 off = end;
                 ci = cj;
                 pageCount++;
