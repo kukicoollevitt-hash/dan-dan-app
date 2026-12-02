@@ -1295,7 +1295,7 @@ app.get("/login", (req, res) => {
   res.sendFile(path.join(__dirname, "login.html"));
 });
 
-// 🎤 여름학기 작사왕 도전 — 본사 이메일 전송
+// 🎤 겨울학기 작사왕 도전 — 본사 이메일 전송
 app.post("/api/lyricist/submit", async (req, res) => {
   try {
     const { name, grade, center, songTitle, keywords, lyrics, message } = req.body || {};
@@ -1310,9 +1310,9 @@ app.post("/api/lyricist/submit", async (req, res) => {
     const mailOptions = {
       from: process.env.NAVER_EMAIL,
       to: "kukikukilove@naver.com",
-      subject: `[🎤 여름학기 작사왕 도전] ${center} · ${grade} ${name} — ${songTitle}`,
+      subject: `[🎤 겨울학기 작사왕 도전] ${center} · ${grade} ${name} — ${songTitle}`,
       html: `
-        <h2>🎤 여름학기 작사왕 도전 작품 접수</h2>
+        <h2>🎤 겨울학기 작사왕 도전 작품 접수</h2>
         <table style="border-collapse:collapse;width:100%;max-width:680px;font-family:'Noto Sans KR',sans-serif;">
           <tr style="background:#f5f5f5;">
             <td style="padding:10px;font-weight:bold;width:120px;border-bottom:1px solid #e0e0e0;">이름</td>
@@ -17176,7 +17176,8 @@ app.get("/api/user-info", async (req, res) => {
       school: user.school,
       assignedSeries: user.assignedSeries || [],
       disabledSeries: user.disabledSeries || [],
-      maxUnitsPerSubject: user.maxUnitsPerSubject || 0
+      maxUnitsPerSubject: user.maxUnitsPerSubject || 0,
+      academyName: user.academyName || ''
     });
   } catch (err) {
     console.error("Error fetching user info:", err);

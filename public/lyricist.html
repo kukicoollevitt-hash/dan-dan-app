@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>겨울학기 작사왕 도전</title>
+<style>
+  html,body{ margin:0; padding:0; background:transparent; font-family:'Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif; }
+      /* 🎤 작사왕 모달 */
+      .lyricist-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 100000;
+        padding: 20px;
+        overflow-y: auto;
+      }
+      .lyricist-modal.show { display: flex; animation: lyricFadeIn 0.3s ease; }
+      @keyframes lyricFadeIn { from { opacity: 0; } to { opacity: 1; } }
+      .lyricist-modal-content {
+        background: linear-gradient(180deg, #fff8ef 0%, #ffe3c2 100%);
+        border-radius: 24px;
+        width: 100%;
+        max-width: 760px;
+        max-height: 92vh;
+        overflow-y: auto;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        position: relative;
+        border: 4px solid #fff;
+      }
+      .lyricist-modal-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 10;
+        background: rgba(0, 0, 0, 0.45);
+        border: none;
+        color: #fff;
+        font-size: 22px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .lyricist-modal-close:hover { background: rgba(0, 0, 0, 0.7); }
+      .lyricist-header {
+        padding: 0;
+        border-radius: 20px 20px 0 0;
+        overflow: hidden;
+        position: relative;
+        background: #fdeedd;
+      }
+      .lyricist-header-img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .lyricist-body { padding: 20px; }
+      .lyricist-row-info {
+        background: #fff;
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      }
+      .lyricist-row-info label {
+        font-size: 12px;
+        color: #c2410c;
+        font-weight: 700;
+        display: block;
+        margin-bottom: 4px;
+      }
+      .lyricist-row-info input {
+        width: 100%;
+        border: none;
+        border-bottom: 2px solid #f0b27a;
+        padding: 4px 0;
+        font-size: 14px;
+        background: transparent;
+        outline: none;
+      }
+      .lyricist-row-info input:focus { border-bottom-color: #c2410c; }
+      .lyricist-section {
+        background: #fff;
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      }
+      .lyricist-section-title {
+        font-size: 14px;
+        color: #c2410c;
+        font-weight: 800;
+        margin-bottom: 10px;
+      }
+      .lyricist-title-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 640px) {
+        .lyricist-title-grid { grid-template-columns: 1fr; }
+        .lyricist-row-info { grid-template-columns: 1fr; }
+        .lyricist-bottom-grid { grid-template-columns: 1fr !important; }
+      }
+      .lyricist-title-input {
+        width: 100%;
+        border: none;
+        border-bottom: 2px solid #f0b27a;
+        padding: 8px 4px;
+        font-size: 14px;
+        background: transparent;
+        outline: none;
+      }
+      .lyricist-title-input:focus { border-bottom-color: #c2410c; }
+      .keyword-box {
+        background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .keyword-box-title {
+        text-align: center;
+        background: linear-gradient(135deg, #f57c00, #c2410c);
+        color: #fff;
+        padding: 4px 12px;
+        border-radius: 14px;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-block;
+        margin: 0 auto 8px;
+      }
+      .keyword-box-wrap { text-align: center; }
+      .keyword-chips {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+        margin-bottom: 8px;
+      }
+      .keyword-chip {
+        position: relative;
+        background: #fff;
+        border: 1.5px solid #ffcc80;
+        border-radius: 14px;
+        padding: 5px 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: center;
+        color: #5d4037;
+        transition: all 0.2s;
+        user-select: none;
+      }
+      .keyword-chip:hover { background: #fff8e1; }
+      .keyword-chip.checked {
+        background: linear-gradient(135deg, #ffcc80, #ffb74d);
+        color: #5d4037;
+        border-color: #ff9800;
+        box-shadow: 0 2px 6px rgba(255, 152, 0, 0.3);
+      }
+      /* ✓ 체크 표시 — 칩 우측 상단 작은 뱃지 */
+      .keyword-chip.checked::after {
+        content: '✓';
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 16px;
+        height: 16px;
+        background: #fff;
+        color: #ff9800;
+        border: 1.5px solid #ff9800;
+        border-radius: 50%;
+        font-size: 10px;
+        font-weight: 900;
+        line-height: 13px;
+        text-align: center;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        animation: chipCheckPop 0.25s ease-out;
+      }
+      @keyframes chipCheckPop {
+        from { transform: scale(0); opacity: 0; }
+        to   { transform: scale(1); opacity: 1; }
+      }
+      .keyword-note {
+        text-align: center;
+        font-size: 10.5px;
+        color: #e65100;
+        margin: 0;
+      }
+      .lyrics-textarea {
+        width: 100%;
+        min-height: 280px;
+        border: 2px solid #f0b27a;
+        border-radius: 10px;
+        padding: 14px;
+        font-size: 14px;
+        font-family: inherit;
+        line-height: 1.9;
+        background-image: repeating-linear-gradient(transparent, transparent 26px, #fdeedd 26px, #fdeedd 27px);
+        background-attachment: local;
+        resize: vertical;
+        outline: none;
+      }
+      .lyrics-textarea:focus { border-color: #c2410c; }
+      .lyricist-bottom-grid {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .bottom-box {
+        background: #fff;
+        border-radius: 12px;
+        padding: 12px 14px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      }
+      .bottom-box-title {
+        font-size: 13px;
+        font-weight: 800;
+        margin-bottom: 8px;
+      }
+      .message-box .bottom-box-title { color: #e91e63; }
+      .message-textarea {
+        width: 100%;
+        min-height: 100px;
+        border: none;
+        border-bottom: 1.5px solid #f8bbd0;
+        padding: 4px;
+        font-size: 13px;
+        font-family: inherit;
+        resize: vertical;
+        outline: none;
+        background-image: repeating-linear-gradient(transparent, transparent 22px, #fce4ec 22px, #fce4ec 23px);
+        line-height: 1.7;
+      }
+      .judge-box .bottom-box-title { color: #ff9800; }
+      .judge-box ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        font-size: 12px;
+        color: #5d4037;
+        line-height: 1.9;
+      }
+      .judge-box li::before {
+        content: '✅ ';
+      }
+      .benefit-box .bottom-box-title { color: #c2410c; }
+      .benefit-box-text {
+        font-size: 11.5px;
+        color: #424242;
+        line-height: 1.6;
+      }
+      .benefit-box-highlight {
+        color: #d81b60;
+        font-weight: 700;
+      }
+      .lyricist-footer {
+        background: linear-gradient(135deg, #f57c00, #c2410c);
+        padding: 16px 20px;
+        text-align: center;
+        color: #fff;
+        font-weight: 800;
+        font-size: 16px;
+        margin: 24px -20px -20px;
+      }
+      .lyricist-footer .highlight { color: #fff176; }
+      .lyricist-submit-btn {
+        display: block;
+        width: 100%;
+        padding: 14px;
+        margin-top: 14px;
+        background: linear-gradient(135deg, #ff5252, #e53935);
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        font-size: 16px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(229, 57, 53, 0.4);
+      }
+      .lyricist-submit-btn:hover { transform: translateY(-1px); }
+      .lyricist-submit-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+      }
+      /* 🖨️ 손글씨용 도전지 인쇄 버튼 */
+      .lyricist-print-btn {
+        display: block;
+        width: 100%;
+        padding: 13px;
+        margin-top: 10px;
+        background: #fff;
+        color: #e53935;
+        border: 2px solid #ffcdd2;
+        border-radius: 14px;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .lyricist-print-btn:hover { background: #fff5f5; }
+      /* 🎉 작사왕 접수 완료 팝업 */
+      .lyricist-success-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 100001;
+        padding: 20px;
+        backdrop-filter: blur(4px);
+      }
+      .lyricist-success-modal.show {
+        display: flex;
+        animation: lyricFadeIn 0.3s ease;
+      }
+      .lyricist-success-card {
+        background: linear-gradient(180deg, #ffffff 0%, #fff8e1 100%);
+        border-radius: 24px;
+        padding: 36px 28px 28px;
+        max-width: 380px;
+        width: 100%;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        border: 4px solid #ffd54f;
+        animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        position: relative;
+        overflow: hidden;
+      }
+      @keyframes successPop {
+        from { transform: scale(0.7) translateY(20px); opacity: 0; }
+        to { transform: scale(1) translateY(0); opacity: 1; }
+      }
+      .lyricist-success-card::before {
+        content: '✨ 🎵 ⭐ 🎶 ✨';
+        position: absolute;
+        top: 10px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 14px;
+        opacity: 0.6;
+        letter-spacing: 8px;
+      }
+      .success-trophy {
+        font-size: 80px;
+        line-height: 1;
+        margin: 16px 0 10px;
+        display: inline-block;
+        animation: trophyBounce 1.2s ease-in-out infinite;
+        filter: drop-shadow(0 6px 14px rgba(255, 152, 0, 0.4));
+      }
+      @keyframes trophyBounce {
+        0%, 100% { transform: translateY(0) rotate(-3deg); }
+        50% { transform: translateY(-8px) rotate(3deg); }
+      }
+      .success-title {
+        font-size: 22px;
+        font-weight: 900;
+        color: #e91e63;
+        margin: 8px 0 6px;
+        letter-spacing: 1px;
+      }
+      .success-sub {
+        font-size: 15px;
+        color: #5d4037;
+        margin: 0 0 18px;
+        line-height: 1.6;
+      }
+      .success-emoji-row {
+        font-size: 28px;
+        letter-spacing: 8px;
+        margin: 10px 0 22px;
+      }
+      .success-confirm-btn {
+        background: linear-gradient(135deg, #ff7043, #ff5722);
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        padding: 12px 36px;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(255, 87, 34, 0.4);
+        transition: transform 0.15s;
+      }
+      .success-confirm-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(255, 87, 34, 0.5);
+      }
+      /* 콘페티 효과 */
+      .confetti {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        pointer-events: none;
+        animation: confettiFall 1.5s ease-out forwards;
+      }
+      @keyframes confettiFall {
+        0% { transform: translateY(-100%) rotate(0deg); opacity: 1; }
+        100% { transform: translateY(400px) rotate(720deg); opacity: 0; }
+      }
+</style>
+</head>
+<body>
+    <div class="lyricist-modal" id="lyricistModal" role="dialog" aria-label="겨울학기 작사왕 도전">
+      <div class="lyricist-modal-content">
+        <button type="button" class="lyricist-modal-close" onclick="closeLyricistModal()" aria-label="닫기">✕</button>
+        <div class="lyricist-header">
+          <img src="/images/브레인문해력 겨울 크리스마스 작사왕.jpg"
+               alt="브레인문해력 겨울 크리스마스 작사왕"
+               class="lyricist-header-img">
+        </div>
+        <form id="lyricistForm" class="lyricist-body" onsubmit="submitLyricistForm(event)">
+          <!-- 이름/학년/센터 -->
+          <div class="lyricist-row-info">
+            <div>
+              <label>이름</label>
+              <input type="text" name="name" required autocomplete="off">
+            </div>
+            <div>
+              <label>학년</label>
+              <input type="text" name="grade" placeholder="예: 초5" required autocomplete="off">
+            </div>
+            <div>
+              <label>센터</label>
+              <input type="text" name="center" placeholder="센터/지점명" required autocomplete="off">
+            </div>
+          </div>
+
+          <!-- 제목 + 추천 키워드 -->
+          <div class="lyricist-section">
+            <div class="lyricist-title-grid">
+              <div>
+                <div class="lyricist-section-title">🎵 제목</div>
+                <input type="text" name="songTitle" class="lyricist-title-input" placeholder="가사 제목을 적어 주세요" required>
+              </div>
+              <div class="keyword-box">
+                <div class="keyword-box-wrap">
+                  <span class="keyword-box-title">추천 키워드</span>
+                </div>
+                <div class="keyword-chips" id="keywordChips">
+                  <span class="keyword-chip" data-kw="고래">🐋 고래</span>
+                  <span class="keyword-chip" data-kw="겨울">❄️ 겨울</span>
+                  <span class="keyword-chip" data-kw="크리스마스">🎄 크리스마스</span>
+                  <span class="keyword-chip" data-kw="눈사람">⛄ 눈사람</span>
+                  <span class="keyword-chip" data-kw="선물">🎁 선물</span>
+                  <span class="keyword-chip" data-kw="산타">🎅 산타</span>
+                  <span class="keyword-chip" data-kw="종소리">🔔 종소리</span>
+                  <span class="keyword-chip" data-kw="문해력">📖 문해력</span>
+                  <span class="keyword-chip" data-kw="브레인문해력">🧠 브레인문해력</span>
+                  <span class="keyword-chip" data-kw="꿈">⭐ 꿈</span>
+                  <span class="keyword-chip" data-kw="친구">👬 친구</span>
+                  <span class="keyword-chip" data-kw="반짝반짝">✨ 반짝반짝</span>
+                </div>
+                <p class="keyword-note">※ 위 키워드를 최대한 활용해서 자유롭게 작사해 보세요!</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 노래 가사 -->
+          <div class="lyricist-section">
+            <div class="lyricist-section-title">🎵 노래 가사 쓰기</div>
+            <textarea name="lyrics" class="lyrics-textarea" placeholder="노래 가사를 자유롭게 적어 주세요" required></textarea>
+          </div>
+
+          <!-- 메시지 / 심사 포인트 / 특별 혜택 -->
+          <div class="lyricist-bottom-grid">
+            <div class="bottom-box message-box">
+              <div class="bottom-box-title">💗 내가 이 노래에 담고 싶은 메시지</div>
+              <textarea name="message" class="message-textarea" placeholder="가사로 전하고 싶은 메시지를 적어 주세요"></textarea>
+            </div>
+            <div class="bottom-box judge-box">
+              <div class="bottom-box-title">👑 심사 포인트</div>
+              <ul>
+                <li>창의성</li>
+                <li>문해력 표현</li>
+                <li>이야기 구성</li>
+                <li>브레인문해력 키워드 활용</li>
+                <li>재미와 감동</li>
+              </ul>
+            </div>
+            <div class="bottom-box benefit-box">
+              <div class="bottom-box-title">🎤 특별 혜택</div>
+              <div class="benefit-box-text">
+                내가 만든 가사가 <span class="benefit-box-highlight">실제 노래로 제작</span>될 수 있어요!<br><br>
+                전국 브레인문해력 센터에 탑재되며 작사가 이름이 공식 표기됩니다.
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="lyricist-submit-btn" id="lyricistSubmitBtn">
+            🏆 도전 작품 제출하기
+          </button>
+          <button type="button" class="lyricist-print-btn" onclick="printLyricistSheet()">
+            🖨️ 손글씨용 도전지 인쇄하기
+          </button>
+          <div class="lyricist-footer">
+            나의 가사가 <span class="highlight">진짜</span> 노래가 된다!
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 🎉 작사왕 접수 완료 팝업 -->
+    <div class="lyricist-success-modal" id="lyricistSuccessModal" role="dialog" aria-label="접수 완료">
+      <div class="lyricist-success-card">
+        <div class="success-trophy">🏆</div>
+        <div class="success-title">도전 작품이 접수되었어요!</div>
+        <p class="success-sub">참가해 주셔서 감사합니다<br>여러분의 가사가 진짜 노래가 될 수 있어요!</p>
+        <div class="success-emoji-row">🐋 🎵 ⭐</div>
+        <button type="button" class="success-confirm-btn" onclick="closeLyricistSuccessModal()">확인</button>
+      </div>
+    </div>
+<script>
+      function openLyricistModal() {
+        document.getElementById('lyricistModal').classList.add('show');
+        document.body.style.overflow = 'hidden';
+      }
+      function closeLyricistModal() {
+        document.getElementById('lyricistModal').classList.remove('show');
+        document.body.style.overflow = '';
+      }
+      // 🖨️ 손글씨용 도전지 A4 인쇄 (새 창)
+      function printLyricistSheet() {
+        const kws = [...document.querySelectorAll('#keywordChips .keyword-chip')].map(c => c.textContent.trim());
+        const kwHtml = kws.map(k => '<span class="kw">' + k + '</span>').join('');
+        const w = window.open('', '_blank');
+        if (!w) { alert('팝업이 차단되었어요. 브라우저의 팝업 허용 후 다시 눌러 주세요.'); return; }
+        w.document.write(`<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>겨울학기 작사왕 도전지</title>
+<style>
+  @page { size: A4 portrait; margin: 13mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Malgun Gothic','맑은 고딕',sans-serif; color:#222; margin:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .head { text-align:center; border-bottom:3px solid #e53935; padding-bottom:9px; margin-bottom:12px; }
+  .head h1 { margin:0; font-size:21px; color:#c62828; }
+  .head p { margin:5px 0 0; font-size:11.5px; color:#666; }
+  .info { display:flex; gap:10px; margin-bottom:10px; }
+  .info .cell { flex:1; font-size:12.5px; font-weight:700; color:#444; }
+  .info .line { border-bottom:1.5px solid #333; height:24px; margin-top:2px; }
+  .sec-title { font-size:13.5px; font-weight:800; color:#c62828; margin:12px 0 5px; }
+  .title-line { border-bottom:1.5px solid #333; height:28px; }
+  .kw-box { border:1.5px dashed #ffab91; border-radius:8px; padding:7px 10px; }
+  .kw { display:inline-block; margin:3px 6px; font-size:12.5px; }
+  .note { font-size:10.5px; color:#999; margin-top:3px; }
+  .write { background-image: repeating-linear-gradient(transparent, transparent 33px, #cbd5e1 33px, #cbd5e1 34px); }
+  .lyrics { height: 442px; }
+  .msg { height: 136px; }
+  .foot { display:flex; gap:10px; margin-top:12px; }
+  .foot .box { flex:1; border:1.5px solid #eee; border-radius:8px; padding:8px 10px; font-size:11.5px; line-height:1.5; }
+  .foot .box b { color:#c62828; }
+  .foot ul { margin:4px 0 0; padding-left:16px; }
+  .foot li { margin:1px 0; }
+</style></head>
+<body>
+  <div class="head">
+    <h1>🎤 브레인 겨울학기 작사왕 도전지</h1>
+    <p>추천 키워드를 활용해 나만의 노래 가사를 손으로 써 보세요! · 나의 가사가 진짜 노래가 된다 🏆</p>
+  </div>
+  <div class="info">
+    <div class="cell">이름<div class="line"></div></div>
+    <div class="cell">학년<div class="line"></div></div>
+    <div class="cell">센터<div class="line"></div></div>
+  </div>
+  <div class="sec-title">🎵 제목</div>
+  <div class="title-line"></div>
+  <div class="sec-title">💡 추천 키워드</div>
+  <div class="kw-box">${kwHtml}</div>
+  <div class="note">※ 위 키워드를 최대한 활용해서 자유롭게 작사해 보세요!</div>
+  <div class="sec-title">🎵 노래 가사 쓰기</div>
+  <div class="write lyrics"></div>
+  <div class="sec-title">💗 내가 이 노래에 담고 싶은 메시지</div>
+  <div class="write msg"></div>
+  <div class="foot">
+    <div class="box"><b>👑 심사 포인트</b><ul><li>창의성</li><li>문해력 표현</li><li>이야기 구성</li><li>브레인문해력 키워드 활용</li><li>재미와 감동</li></ul></div>
+    <div class="box"><b>🎤 특별 혜택</b><br>내가 만든 가사가 <b>실제 노래로 제작</b>될 수 있어요! 전국 브레인문해력 센터에 탑재되며 작사가 이름이 공식 표기됩니다.</div>
+  </div>
+  <script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script>
+</body></html>`);
+        w.document.close();
+      }
+      // 배경 클릭 시 닫기
+      document.getElementById('lyricistModal').addEventListener('click', (e) => {
+        if (e.target.id === 'lyricistModal') closeLyricistModal();
+      });
+      // 키워드 칩 — 수동 클릭으로도 체크 가능
+      document.querySelectorAll('#keywordChips .keyword-chip').forEach(chip => {
+        chip.addEventListener('click', () => chip.classList.toggle('checked'));
+      });
+
+      // 가사에 키워드가 포함되면 자동으로 칩 체크 (동기화)
+      const _lyricsTa = document.querySelector('#lyricistForm textarea[name="lyrics"]');
+      function syncKeywordChipsFromLyrics() {
+        const text = _lyricsTa.value || '';
+        document.querySelectorAll('#keywordChips .keyword-chip').forEach(chip => {
+          if (text.includes(chip.dataset.kw)) {
+            chip.classList.add('checked');
+          } else {
+            chip.classList.remove('checked');
+          }
+        });
+      }
+      _lyricsTa.addEventListener('input', syncKeywordChipsFromLyrics);
+
+      // 🎉 접수 완료 팝업 — 콘페티와 함께 표시
+      function showLyricistSuccessModal() {
+        const modal = document.getElementById('lyricistSuccessModal');
+        modal.classList.add('show');
+        document.body.style.overflow = 'hidden';
+        spawnConfetti();
+      }
+      function closeLyricistSuccessModal() {
+        const modal = document.getElementById('lyricistSuccessModal');
+        modal.classList.remove('show');
+        document.body.style.overflow = '';
+      }
+      // 배경 클릭 시 닫기
+      document.getElementById('lyricistSuccessModal').addEventListener('click', (e) => {
+        if (e.target.id === 'lyricistSuccessModal') closeLyricistSuccessModal();
+      });
+      // 콘페티 80개 흩뿌리기
+      function spawnConfetti() {
+        const card = document.querySelector('#lyricistSuccessModal .lyricist-success-card');
+        if (!card) return;
+        const colors = ['#ff6b9d', '#ffb74d', '#4fc3f7', '#81c784', '#ba68c8', '#fff176', '#ff8a65'];
+        for (let i = 0; i < 80; i++) {
+          const c = document.createElement('span');
+          c.className = 'confetti';
+          c.style.left = Math.random() * 100 + '%';
+          c.style.top = '0';
+          c.style.background = colors[Math.floor(Math.random() * colors.length)];
+          c.style.animationDelay = (Math.random() * 0.4) + 's';
+          c.style.animationDuration = (1 + Math.random() * 0.8) + 's';
+          c.style.width = (5 + Math.random() * 7) + 'px';
+          c.style.height = c.style.width;
+          card.appendChild(c);
+          setTimeout(() => c.remove(), 2200);
+        }
+      }
+
+      // 폼 제출 — 본사 이메일 전송
+      async function submitLyricistForm(e) {
+        e.preventDefault();
+        const form = e.target;
+        const btn = document.getElementById('lyricistSubmitBtn');
+        const data = new FormData(form);
+        const picked = Array.from(document.querySelectorAll('#keywordChips .keyword-chip.checked'))
+                            .map(el => el.dataset.kw);
+        const payload = {
+          name: data.get('name'),
+          grade: data.get('grade'),
+          center: data.get('center'),
+          songTitle: data.get('songTitle'),
+          keywords: picked,
+          lyrics: data.get('lyrics'),
+          message: data.get('message')
+        };
+        btn.disabled = true;
+        btn.textContent = '⏳ 제출 중...';
+        try {
+          const res = await fetch('/api/lyricist/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const result = await res.json();
+          if (result.ok) {
+            form.reset();
+            document.querySelectorAll('#keywordChips .keyword-chip.checked').forEach(c => c.classList.remove('checked'));
+            closeLyricistModal();
+            showLyricistSuccessModal();
+          } else {
+            alert('❌ 제출 실패: ' + (result.message || '잠시 후 다시 시도해 주세요.'));
+          }
+        } catch (err) {
+          console.error('[lyricist submit]', err);
+          alert('❌ 네트워크 오류로 제출에 실패했어요. 잠시 후 다시 시도해 주세요.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🏆 도전 작품 제출하기';
+        }
+      }
+</script>
+<script>
+  /* ── iframe 모드: 자동 표시 · 자동 채움 · 부모에게 닫기 통지 ── */
+  (function(){
+    function closeSheet(){
+      try{ var m=document.getElementById('lyricistModal'); if(m) m.classList.remove('show'); }catch(e){}
+      try{ var s=document.getElementById('lyricistSuccessModal'); if(s) s.classList.remove('show'); }catch(e){}
+      try{ parent.postMessage({ action:'lyricistClose' }, '*'); }catch(e){}
+    }
+    window.__closeLyricistSheet = closeSheet;
+    // ✕ 버튼 · 배경클릭 · 성공 확인 → 시트 닫기(부모 iframe 닫힘)
+    var x=document.querySelector('#lyricistModal .lyricist-modal-close'); if(x) x.onclick=closeSheet;
+    document.getElementById('lyricistModal').addEventListener('click', function(e){ if(e.target.id==='lyricistModal') closeSheet(); });
+    var ok=document.querySelector('#lyricistSuccessModal .success-confirm-btn'); if(ok) ok.onclick=closeSheet;
+    document.getElementById('lyricistSuccessModal').addEventListener('click', function(e){ if(e.target.id==='lyricistSuccessModal') closeSheet(); });
+    // 로그인 학생 정보 자동 채움(URL 파라미터)
+    var p=new URLSearchParams(location.search);
+    function setv(n,v){ var el=document.querySelector('#lyricistForm [name="'+n+'"]'); if(el&&v){ el.value=v; } }
+    setv('name', p.get('name')); setv('grade', p.get('grade')); setv('center', p.get('center'));
+    // 모달 바로 표시(이 페이지 자체가 작성 팝업)
+    document.getElementById('lyricistModal').classList.add('show');
+  })();
+</script>
+</body>
+</html>
