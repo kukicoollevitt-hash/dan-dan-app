@@ -1177,6 +1177,7 @@
   let maxCombo = 0;
   let solved = 0;
   let wrongCount = 0;
+  const LK_OUT_THRESHOLD = 4;   // 🚫 오답 N개 누적 시 이번 도전 종료(아웃) — 그 시점 점수로 기록 확정, 리셋 불가
   let displayTotalPoints = 0;   // 🏆 총점 — status-bar 시각 표시용 (오답 -30 즉시 반영)
   let startTime = null;
   let timerInterval = null;
@@ -1780,10 +1781,28 @@
       });
       return;
     }
-    document.getElementById('gameUnitName').textContent = unit.title || unitId;
-    document.getElementById('gameSeriesLabel').textContent = SERIES_INFO[currentSeries].label + ' · ' + (FIELDS.find(f => f.id === currentField)?.label || '');
-    switchView('gameView');
-    newGame();
+    // 🎟️ 시작 확인 + 도전권 '시작 시' 차감 — 중간에 뒤로가기해도 도전권이 소모되므로 공짜 무한 재시작 불가
+    showLkNoticePopup({
+      title: '도전을 시작할까요?',
+      body: '시작하면 도전권 <b>1장</b>이 사용돼요.<br>중간에 나가도 도전권은 소모되니 끝까지 도전해 주세요!',
+      primaryLabel: '시작하기',
+      onPrimary: async () => {
+        try {
+          const r = await fetch('/api/literacy-king/consume', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ grade: user.grade, name: user.name })
+          });
+          const d = await r.json();
+          if (d && d.daily) _lkDaily = d.daily;
+          if (!d || !d.ok) { showLkLimitPopup(); return; }
+          document.getElementById('gameUnitName').textContent = unit.title || unitId;
+          document.getElementById('gameSeriesLabel').textContent = SERIES_INFO[currentSeries].label + ' · ' + (FIELDS.find(f => f.id === currentField)?.label || '');
+          switchView('gameView');
+          newGame();
+        } catch (e) { console.error('[startGame consume]', e); showToast('시작 중 오류가 발생했어요. 다시 시도해 주세요.'); }
+      },
+      secondaryLabel: '취소'
+    });
   }
   function startGameAgain() {
     if (!currentUnit) { backToSelect(); return; }
@@ -1943,6 +1962,12 @@
       updateTotalPointsUI();
       // 누적 오답에 따른 점진적 성찰 시간 (3 → 5 → 7 → 9 → 12초 캡)
       wrongCount++;
+      // 🚫 오답 N개 누적 → 이번 도전 종료(아웃). 그 시점 점수로 저장, 다시 하려면 도전권이 또 필요(리셋 불가).
+      if (wrongCount >= LK_OUT_THRESHOLD) {
+        showToast('❌ 오답 ' + LK_OUT_THRESHOLD + '개 — 이번 도전 종료!');
+        setTimeout(() => { if (typeof finishGame === 'function') finishGame(); }, 900);
+        return;
+      }
       const reflectSec = REFLECT_SECONDS[Math.min(wrongCount - 1, REFLECT_SECONDS.length - 1)];
       showReflectionOverlay(reflectSec, () => {
         const lockedOnly = blanks.filter(b => b.locked);
