@@ -1089,6 +1089,27 @@ body {
   .mg-launcher { left: auto; right: 12px; bottom: 250px; }
   .mg-launcher img { height: 74px; }
 }
+/* 🎤 겨울학기 작사왕 고래 스티커 (전체 학생 · 둥둥 · 클릭 시 작사왕 작성 팝업) */
+.lyricist-sticker {
+  position: fixed; left: 1010px; bottom: 320px; z-index: 1000; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; user-select: none;
+  animation: float-icon 3s ease-in-out infinite; animation-delay: 1.3s;
+  transition: transform 0.3s ease, filter 0.3s ease;
+}
+.lyricist-sticker:hover { animation-play-state: paused; transform: translateY(-3px) scale(1.08); filter: brightness(1.05); }
+.lyricist-sticker img { height: 80px; width: auto; display: block; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.25)); }
+.lyricist-sticker-tag {
+  background: linear-gradient(135deg,#ffd6e7,#ffe9a8); color:#b23a6a; font-size:11px; font-weight:800;
+  padding:2px 10px; border-radius:999px; border:1.5px solid #ffb3cf; box-shadow:0 3px 7px rgba(0,0,0,.15); white-space:nowrap;
+}
+@media (max-width: 1100px) {
+  .lyricist-sticker { left: auto; right: 12px; bottom: 430px; }
+  .lyricist-sticker img { height: 60px; }
+}
+/* 🎤 작사왕 작성 팝업 (iframe) */
+.lyricist-iframe-modal { position: fixed; inset: 0; z-index: 100030; display: none; }
+.lyricist-iframe-modal.show { display: block; }
+.lyricist-iframe-modal iframe { width: 100%; height: 100%; border: none; background: transparent; }
 /* 🎄 크리스마스 문학블록팡팡 런처 — 숨은도감 런처와 동일 크기(96px), 코너에 작게 둥둥 */
 .santa-launcher {
   position: fixed; bottom: 50px; left: 1020px; cursor: pointer; z-index: 1000; user-select: none; display: none;
@@ -7905,6 +7926,49 @@ canvas[id^="confetti-canvas"] {
     <img src="/images/교과어휘몽글이숨은도감찾기.png" alt="교과어휘 몽글이 숨은도감찾기">
   </div>
 
+  <!-- 🎤 겨울학기 작사왕 고래 스티커 (전체 학생 · 클릭 시 작성 팝업) -->
+  <div class="lyricist-sticker" id="lyricistSticker" onclick="openLyricistSticker()" title="겨울학기 작사왕 도전하기">
+    <img src="/images/겨울 크리스마스 작사왕 고래 스티커.png?v=20261202a" alt="겨울학기 작사왕 도전">
+    <span class="lyricist-sticker-tag">겨울작사왕</span>
+  </div>
+  <!-- 🎤 작사왕 작성 팝업 (iframe → /lyricist.html) -->
+  <div class="lyricist-iframe-modal" id="lyricistIframeModal">
+    <iframe id="lyricistIframe" src="" title="겨울학기 작사왕 도전"></iframe>
+  </div>
+  <script>
+    // 🎤 작사왕 스티커 클릭 → 로그인 학생정보 자동채움하여 작성 팝업(iframe) 열기
+    async function openLyricistSticker() {
+      try {
+        const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}');
+        let center = cs.academyName || cs.center || '';
+        // 센터는 서버(user-info)에서 현재 학생 기준으로 조회 — 가장 정확
+        if (!center && cs.grade && cs.name) {
+          try {
+            const r = await fetch('/api/user-info?grade=' + encodeURIComponent(cs.grade) + '&name=' + encodeURIComponent(cs.name));
+            if (r.ok) { const d = await r.json(); if (d && d.academyName) center = d.academyName; }
+          } catch (e) {}
+        }
+        if (!center) { try { const u = JSON.parse(sessionStorage.getItem('user') || '{}'); if (u && u.academyName) center = u.academyName; } catch (e) {} }
+        const q = '?name=' + encodeURIComponent(cs.name || '') +
+                  '&grade=' + encodeURIComponent(cs.grade || '') +
+                  '&center=' + encodeURIComponent(center || '');
+        const ifr = document.getElementById('lyricistIframe');
+        if (ifr) ifr.src = '/lyricist.html' + q;
+        const modal = document.getElementById('lyricistIframeModal');
+        if (modal) modal.classList.add('show');
+      } catch (e) { console.error('[lyricist] open 오류', e); }
+    }
+    // 작성 팝업(iframe)에서 닫기/완료 통지 받으면 모달 닫기
+    window.addEventListener('message', function (e) {
+      if (e && e.data && e.data.action === 'lyricistClose') {
+        const modal = document.getElementById('lyricistIframeModal');
+        if (modal) modal.classList.remove('show');
+        const ifr = document.getElementById('lyricistIframe');
+        if (ifr) ifr.src = '';
+      }
+    });
+  </script>
+
   <!-- 🥚 야생 몽글 알 — 매 방문마다 랜덤 슬롯에 등장, 클릭하면 바로 어휘 퀴즈 -->
   <div class="wild-egg" id="wildEgg" onclick="clickWildEgg()" title="야생 몽글 알 발견!">
     <span class="egg">🥚</span>
@@ -12162,23 +12226,39 @@ if (logoutConfirmBtn) {
         if (!subjectList || subjectList.children.length > 0) return;      // 이미 과목 있음 → OK
         const ul = document.getElementById('unitList');
         if (!ul || ul.children.length === 0) return;                      // 단원도 없음 → 정상 전환 중
-        const savedDomainId = localStorage.getItem('selectedMenuDomain');
-        const savedSub = localStorage.getItem('selectedMenuSubject');
-        if (!savedDomainId || !savedSub) return;                          // 분야/과목 선택 안됨 → 정상
         const seriesKey = currentSelectedSeries || localStorage.getItem('selectedMenuSeries');
         const domainData = (typeof domainsBySeries !== 'undefined') ? domainsBySeries[seriesKey] : null;
         if (!domainData) return;
-        const dom = domainData.find(d => d.id === savedDomainId);
-        if (!dom || !Array.isArray(dom.subs) || !dom.subs.some(s => s.id === savedSub)) return; // 현재 시리즈에 없는 분야/과목 → 복원 안 함(시리즈 전환 등)
+
+        // 🔑 복구 근거를 '살아있는 소스' 우선으로 확보: ① in-memory → ② sessionStorage.menuState(새로고침이 쓰는 소스) → ③ localStorage
+        //    창 전환 후 복귀 시 applySeriesRestrictions→renderDomains가 과목열만 비우는데, 이때 localStorage 과목키는
+        //    비어 있을 수 있어(복원이 menuState로만 그림) 예전엔 복구 못 했음 → in-memory/menuState 폴백으로 해결.
+        let domId = (currentSelectedDomain && currentSelectedDomain.id) || null;
+        let subId = (currentSelectedSubject && currentSelectedSubject.id) || null;
+        let subOff = (currentSelectedSubject && typeof currentSelectedSubject.offset !== 'undefined') ? currentSelectedSubject.offset : null;
+        if (!domId || !subId) {
+          try {
+            const ms = JSON.parse(sessionStorage.getItem('menuState') || '{}');
+            if (ms && ms.domainId && ms.subjectId) { domId = ms.domainId; subId = ms.subjectId; subOff = (ms.subjectOffset != null ? ms.subjectOffset : null); }
+          } catch (e) {}
+        }
+        if (!domId || !subId) {
+          const sd = localStorage.getItem('selectedMenuDomain');
+          const ss = localStorage.getItem('selectedMenuSubject');
+          if (sd && ss) { domId = sd; subId = ss; const so = localStorage.getItem('selectedMenuSubjectOffset'); subOff = (so ? parseInt(so) : null); }
+        }
+        if (!domId || !subId) return;                                     // 어떤 소스에도 선택 정보 없음 → 정상(복구 안 함)
+
+        const dom = domainData.find(d => d.id === domId);
+        if (!dom || !Array.isArray(dom.subs) || !dom.subs.some(s => s.id === subId)) return; // 현재 시리즈에 없는 분야/과목 → 복원 안 함(시리즈 전환 등)
         _healing = true;
         try {
           currentSelectedDomain = dom;
           renderSubjects(seriesKey, dom);
-          const savedOff = localStorage.getItem('selectedMenuSubjectOffset');
-          const wantOff = savedOff ? parseInt(savedOff) : null;
+          const wantOff = (subOff !== null && subOff !== '' && typeof subOff !== 'undefined') ? parseInt(subOff) : null;
           document.querySelectorAll('.subject-item').forEach(li => {
             const lo = li.dataset.offset ? parseInt(li.dataset.offset) : null;
-            li.classList.toggle('active', li.dataset.sub === savedSub && lo === wantOff);
+            li.classList.toggle('active', li.dataset.sub === subId && lo === wantOff);
           });
           console.log('🛡️ [self-heal] 세부 과목 열 복원됨');
         } catch (e) { console.warn('[self-heal] 복원 실패:', e); }
