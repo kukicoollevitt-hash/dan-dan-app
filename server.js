@@ -35358,6 +35358,35 @@ app.get('/api/super/santa-monggeul-scores', requireSuperAdmin, async (req, res) 
   }
 });
 
+// 🎟️ 도전 시작 시 도전권 1장 차감 — '끝낼 때'가 아니라 '시작할 때' 소모해야
+//    중간에 뒤로가기/새로고침/탭닫기로 빠져나가는 공짜 리셋(무한 재시작) 악용이 막힌다.
+app.post('/api/literacy-king/consume', async (req, res) => {
+  try {
+    const { grade, name } = req.body || {};
+    if (!grade || !name) return res.status(400).json({ ok: false, message: '학생 정보가 필요합니다.' });
+    const lkState = await getOrInitLkState(grade, name);
+    const attempts0 = lkState.attemptsUsedToday || 0;
+    const buildDaily = () => ({
+      balance: lkState.balance, balanceCap: LK_BALANCE_CAP,
+      attempts: lkState.attemptsUsedToday || 0, dailyTotalCap: LK_DAILY_TOTAL_ATTEMPTS_CAP,
+      balanceExhausted: lkState.balance <= 0,
+      dailyTotalLimitReached: (lkState.attemptsUsedToday || 0) >= LK_DAILY_TOTAL_ATTEMPTS_CAP
+    });
+    // 누적 한도 도달 또는 잔액 0 → 차감 없이 차단
+    if (attempts0 >= LK_DAILY_TOTAL_ATTEMPTS_CAP || lkState.balance <= 0) {
+      return res.json({ ok: false, blocked: true, daily: buildDaily() });
+    }
+    lkState.balance = Math.max(0, lkState.balance - 1);
+    lkState.attemptsUsedToday = attempts0 + 1;
+    lkState.updatedAt = new Date();
+    await lkState.save();
+    res.json({ ok: true, daily: buildDaily() });
+  } catch (e) {
+    console.error('[literacy-king/consume] 오류:', e.message);
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
 // 결과 저장 — 시리즈별 best 점수 갱신 + 등수 향상 시 뱃지 지급
 app.post('/api/literacy-king/save', async (req, res) => {
   try {
@@ -35370,14 +35399,11 @@ app.post('/api/literacy-king/save', async (req, res) => {
     }
     const currentMonth = getCurrentMonthKey();
 
-    // 도전권 잔액 차감 + 누적 50회 한도 체크 (단어월드컵과 동일 정책)
+    // 🎟️ 도전권은 '시작 시'(/api/literacy-king/consume)에 이미 차감됨 — 저장 시엔 차감하지 않는다.
+    //    (끝낼 때 차감하면 중간에 나가는 공짜 리셋을 막을 수 없기 때문)
     const dayKey = getKstDayKey();
     const lkState = await getOrInitLkState(grade, name);
-    lkState.balance = Math.max(0, lkState.balance - 1);
-    lkState.attemptsUsedToday = (lkState.attemptsUsedToday || 0) + 1;
-    lkState.updatedAt = new Date();
-    await lkState.save();
-    const attemptsAfterSave = lkState.attemptsUsedToday;
+    const attemptsAfterSave = lkState.attemptsUsedToday || 0;
     const dailyTotalLimitReached = attemptsAfterSave >= LK_DAILY_TOTAL_ATTEMPTS_CAP;
     const balanceExhausted = lkState.balance <= 0;
 
