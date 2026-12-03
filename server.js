@@ -252,7 +252,7 @@ async function sendMMS(to, text, imageBuffer, filename = 'image.jpg') {
 // 📱 NHN Cloud 발송 (SMS/LMS/MMS 자동) — IP 등록 불필요, API Key+SecretKey 인증
 //    imageBuffer 있으면 MMS, 90바이트 초과면 LMS, 그 외 SMS.
 async function _nhnSend(to, text, imageBuffer, filename = 'image.jpg') {
-  const base = 'https://api-sms.cloud.toast.com/sms/v3.0/appKeys/' + NHN_SMS_APPKEY;
+  const base = 'https://sms.api.nhncloudservice.com/sms/v3.0/appKeys/' + NHN_SMS_APPKEY;
   const headers = { 'Content-Type': 'application/json;charset=UTF-8', 'X-Secret-Key': NHN_SMS_SECRETKEY };
   const cleanTo = String(to).replace(/-/g, '');
   const cleanText = removeEmoji(text);
