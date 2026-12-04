@@ -340,37 +340,26 @@ async function sendParentNotification(studentName, parentPhone, type, additional
       // 함께 응원해 주세요!
       message = `[브레인문해력] ${studentName} 학생이 ${timeStr}에 학습 시작했어요!\n함께 응원해 주세요!`;
       break;
-    case 'logout':
-      // [브레인문해력] 홍길동 학생이 학습을 완료하였어요! 많이 칭찬 해주세요!
-      // 리포트 링크 생성 (grade 정보가 있으면 포함)
+    case 'logout': {
+      // 리포트 링크 — SMS 단문(90바이트) 유지 위해 "짧은 자체도메인 라우트" 사용
+      //   /m = 종합(문해) 주간리포트, /w = 쓰기문해 리포트 (각각 /my-learning·/wr100-report 로 리다이렉트)
+      //   예전엔 전체 URL(LMS 30원)이었음 → 짧게 해서 대부분 SMS 9원. 자체도메인이라 스팸무관.
+      //   이름 5자+·입문 "둘다"(링크2개)는 90바이트 초과로 자동 LMS 폴백(안전).
       const grade = additionalInfo.grade || '';
-      let reportUrl;
-      // 🖋️ 입문(쓰기문해) 학생 판별 — DB 기반으로 전환 (2026-10-19)
-      //    기존: 하드코딩 명단(테스트 1명)만 매칭 → 실제 입문 학생(화명 문규린 등)이
-      //    문해단원 0건짜리 빈 종합리포트를 받던 버그. assignedSeries의 BRAIN입문으로 판별.
+      const q = `g=${encodeURIComponent(grade)}&n=${encodeURIComponent(studentName)}`;
+      const shortMain = `https://brainmoon.kr/m?${q}`;   // 종합(문해) 리포트
+      const shortWr = `https://brainmoon.kr/w?${q}`;     // 쓰기문해 리포트
+      // 🖋️ 입문(쓰기문해) 학생 판별 — assignedSeries의 BRAIN입문 (2026-10-19)
       let isWr100Student = false;
       try {
         const stuDoc = await User.findOne({ grade, name: studentName, deleted: { $ne: true } }).select('assignedSeries').lean();
         isWr100Student = !!(stuDoc && (stuDoc.assignedSeries || []).includes('BRAIN입문'));
-      } catch (e) { /* 조회 실패 시 아래 기존 명단 폴백으로 */ }
+      } catch (e) { /* 조회 실패 시 폴백 */ }
       if (!isWr100Student && typeof isWr100User === 'function' && isWr100User(grade, studentName)) {
         isWr100Student = true;
       }
 
-      // 리포트 URL 준비 (쓰기문해 / 종합)
-      const wrReportUrl = `https://brainmoon.kr/wr100-report.html?grade=${encodeURIComponent(grade)}&name=${encodeURIComponent(studentName)}&shared=true`;
-      let mainReportUrl;
-      // 🧪 종합리포트 월간 뷰 베타 — 화이트리스트 학생만 월간 URL 발송
-      if (typeof isMonthlyReportBeta === 'function' && isMonthlyReportBeta(grade, studentName)) {
-        const monthStart = getMonthStartKey();
-        mainReportUrl = `https://brainmoon.kr/my-learning?grade=${encodeURIComponent(grade)}&name=${encodeURIComponent(studentName)}&monthly=true&monthStart=${monthStart}&shared=true`;
-      } else {
-        const weekStart = getWeekStart();
-        mainReportUrl = `https://brainmoon.kr/my-learning?grade=${encodeURIComponent(grade)}&name=${encodeURIComponent(studentName)}&weekly=true&weekStart=${weekStart}&shared=true`;
-      }
-
-      // 🔀 입문 학생은 "오늘 실제로 한 학습" 기준으로 리포트 선택 (2026-10-19 B안)
-      //    쓰기만 한 날=쓰기 리포트 / 문해단원만 한 날=종합 리포트 / 둘 다=링크 2개 / 둘 다 없음=쓰기(입문 기본)
+      // 🔀 입문 학생: "오늘 실제로 한 학습" 기준 링크 선택 (쓰기만/문해만/둘다/없음)
       if (isWr100Student) {
         let wrToday = false, litToday = false;
         try {
@@ -380,21 +369,21 @@ async function sendParentNotification(studentName, parentPhone, type, additional
             LearningLog.countDocuments({ grade, name: studentName, completed: true, deleted: { $ne: true }, timestamp: { $gte: dayStart } })
           ]);
           wrToday = wrCnt > 0; litToday = litCnt > 0;
-        } catch (e) { /* 조회 실패 시 쓰기 리포트 기본 */ }
+        } catch (e) { /* 조회 실패 시 쓰기 기본 */ }
 
         if (wrToday && litToday) {
-          message = `\n\n[브레인문해력] ${studentName} 학생이 학습을 완료하였어요! 많이 칭찬 해주세요!\n링크를 클릭하면 학습 리포트를 볼 수 있어요!\n✍️ 쓰기문해: ${wrReportUrl}\n📚 문해학습: ${mainReportUrl}`;
+          // 둘 다: 링크 2개 → 90바이트 초과로 LMS (드묾)
+          message = `[브레인문해력 리포트]\n✍️쓰기 ${shortWr}\n📚문해 ${shortMain}`;
           break;
         }
-        reportUrl = (!wrToday && litToday) ? mainReportUrl : wrReportUrl;
-      } else {
-        reportUrl = mainReportUrl;
+        message = `[브레인문해력 리포트]\n${(!wrToday && litToday) ? shortMain : shortWr}`;
+        break;
       }
 
-      // URL 단축 없이 원본 URL 사용 (LMS 발송이라 장문 OK)
-      // 2줄 공백으로 미리보기 중복 방지 시도
-      message = `\n\n[브레인문해력] ${studentName} 학생이 학습을 완료하였어요! 많이 칭찬 해주세요!\n링크를 클릭하면 학습 리포트를 볼 수 있어요!\n${reportUrl}`;
+      // 일반 학생: 종합(문해) 리포트
+      message = `[브레인문해력 리포트]\n${shortMain}`;
       break;
+    }
     case 'complete':
       // [브레인문해력] 홍길동 학생 "미켈란젤로" 학습 완료!
       let unitTitle = additionalInfo.unitTitle || additionalInfo.unitKey || '단원';
@@ -19035,6 +19024,22 @@ const WR100_USERS = [
 function isWr100User(grade, name) {
   return WR100_USERS.some(t => t.grade === grade && t.name === name);
 }
+
+// ===== 📩 SMS 단문용 짧은 리포트 링크 (자체 도메인) =====
+//   로그아웃 알림 문자를 90바이트 이내(SMS 9원)로 유지하기 위한 축약 경로.
+//   /m = 종합(문해) 주간 리포트, /w = 쓰기문해 리포트. 쿼리 g=학년, n=이름.
+//   기존 리포트 페이지로 그대로 리다이렉트(동일 화면). 주차는 클릭 시점 기준 계산.
+app.get("/m", (req, res) => {
+  const g = encodeURIComponent(req.query.g || "");
+  const n = encodeURIComponent(req.query.n || "");
+  const ws = getWeekStart();
+  res.redirect(`/my-learning?grade=${g}&name=${n}&weekly=true&weekStart=${ws}&shared=true`);
+});
+app.get("/w", (req, res) => {
+  const g = encodeURIComponent(req.query.g || "");
+  const n = encodeURIComponent(req.query.n || "");
+  res.redirect(`/wr100-report.html?grade=${g}&name=${n}&shared=true`);
+});
 
 // ===== 학생용 학습 이력 보기 (인증 불필요) =====
 app.get("/my-learning", async (req, res) => {
