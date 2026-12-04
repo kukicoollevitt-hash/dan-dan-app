@@ -84,11 +84,22 @@ const CourseApplicationSchema = new mongoose.Schema({
     default: ''
   },
 
+  // 🛡️ 보장 전송 멱등키 — 클라이언트가 응시 1건마다 발급. 재시도/재전송이 와도 중복 저장 방지
+  submissionId: {
+    type: String
+  },
+
   // 등록 시간
   createdAt: {
     type: Date,
     default: Date.now
   }
 });
+
+// submissionId가 있을 때만 유니크 강제(없는 기존/상담폼 문서는 제약 없음)
+CourseApplicationSchema.index(
+  { submissionId: 1 },
+  { unique: true, partialFilterExpression: { submissionId: { $type: "string" } } }
+);
 
 module.exports = mongoose.model("CourseApplication", CourseApplicationSchema);

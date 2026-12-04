@@ -37056,7 +37056,7 @@ function _diagGradeFromWeighted(w, isElem) {
 
 app.post("/api/course-application", async (req, res) => {
   try {
-    const { branchName, studentGrade, studentClassNum, studentName, studentPhone, parentPhone, grade, series, answers, score, weightedScore, duration, userType, academyName, testType } = req.body;
+    const { branchName, studentGrade, studentClassNum, studentName, studentPhone, parentPhone, grade, series, answers, score, weightedScore, duration, userType, academyName, testType, submissionId } = req.body;
 
     // 센터 응시자인데 weightedScore가 빠졌으면 서버에서 자동 계산 (캐시 이슈 대비 근본 가드)
     let finalWeighted = (typeof weightedScore === 'number') ? weightedScore : null;
@@ -37085,7 +37085,7 @@ app.post("/api/course-application", async (req, res) => {
       console.log(`🛡️ [course-application] weightedScore 서버 자동 계산: ${studentName} score=${score} → weighted=${chosenW} (${isElem?'초등':'중고등'}) → ${finalGrade.split('/')[0].trim()} / ${finalSeries}`);
     }
 
-    const courseApplication = new CourseApplication({
+    const docFields = {
       branchName,
       academyName: academyName || '',
       userType: userType || 'school',
@@ -37101,12 +37101,34 @@ app.post("/api/course-application", async (req, res) => {
       score: score || 0,
       weightedScore: finalWeighted,
       duration: duration || ''
-    });
+    };
 
+    // 🛡️ 보장 전송(멱등): submissionId가 있으면 upsert — 재시도·중복 재전송이 와도 1건만 저장
+    if (submissionId) {
+      docFields.submissionId = submissionId;
+      const r = await CourseApplication.findOneAndUpdate(
+        { submissionId },
+        { $setOnInsert: docFields },
+        { upsert: true, new: true, setDefaultsOnInsert: true, includeResultMetadata: true }
+      );
+      const doc = r.value;
+      const inserted = !!(r.lastErrorObject && r.lastErrorObject.upserted);
+      if (!inserted) console.log(`♻️ [course-application] 멱등 중복 전송 무시: ${studentName} subId=${submissionId}`);
+      return res.json({ success: true, message: "수강신청 정보가 저장되었습니다.", applicationId: doc._id, duplicate: !inserted });
+    }
+
+    // submissionId 없는 레거시/상담폼 호출 — 기존대로 신규 저장
+    const courseApplication = new CourseApplication(docFields);
     await courseApplication.save();
-
     res.json({ success: true, message: "수강신청 정보가 저장되었습니다.", applicationId: courseApplication._id });
   } catch (error) {
+    // 동시 전송 레이스로 같은 submissionId가 중복 삽입되면 E11000 — 이미 저장된 것으로 간주(성공)
+    if (error && error.code === 11000 && req.body && req.body.submissionId) {
+      try {
+        const existing = await CourseApplication.findOne({ submissionId: req.body.submissionId });
+        if (existing) return res.json({ success: true, message: "이미 저장되었습니다.", applicationId: existing._id, duplicate: true });
+      } catch (e) {}
+    }
     console.error("수강신청 저장 오류:", error);
     res.status(500).json({ success: false, message: "저장 중 오류가 발생했습니다." });
   }
