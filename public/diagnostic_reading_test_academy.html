@@ -2759,24 +2759,80 @@
 
         console.log('자동 저장 데이터:', JSON.stringify(requestBody, null, 2));
 
-        const response = await fetch('/api/course-application', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(requestBody)
-        });
+        // 결과 유실 방지: 재시도 + 실패 시 경고/수동 재저장 + 로컬 백업
+        window.__courseAppPayload = requestBody;
+        try { localStorage.setItem('pendingCourseApp', JSON.stringify(requestBody)); } catch (e) {}
 
-        const result = await response.json();
-        if (result.success) {
-          console.log('테스트 완료 자동 저장 성공:', result.applicationId);
-          window.savedApplicationId = result.applicationId;
+        const ok = await saveCourseAppWithRetry(requestBody, 3);
+        if (ok) {
+          try { localStorage.removeItem('pendingCourseApp'); } catch (e) {}
+          hideSaveErrorBanner();
         } else {
-          console.error('테스트 완료 자동 저장 실패:', result.message);
+          showSaveErrorBanner();
         }
       } catch (error) {
         console.error('테스트 완료 자동 저장 오류:', error);
+        showSaveErrorBanner();
       }
+    }
+
+    // 결과 저장 재시도 (네트워크/일시 오류 대비) — 성공 시 true
+    async function saveCourseAppWithRetry(requestBody, maxAttempts) {
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const response = await fetch('/api/course-application', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(requestBody)
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.ok && result && result.success) {
+            console.log('✅ 결과 저장 성공(시도 ' + attempt + '):', result.applicationId);
+            window.savedApplicationId = result.applicationId;
+            return true;
+          }
+          console.error('결과 저장 실패(시도 ' + attempt + '/' + maxAttempts + '):', (result && result.message) || ('HTTP ' + response.status));
+        } catch (e) {
+          console.error('결과 저장 오류(시도 ' + attempt + '/' + maxAttempts + '):', e && e.message);
+        }
+        if (attempt < maxAttempts) await new Promise(r => setTimeout(r, 1500));
+      }
+      return false;
+    }
+
+    // 저장 실패 시 — 학생/선생님이 반드시 인지하도록 경고 배너 + 수동 재저장 버튼
+    function showSaveErrorBanner() {
+      let el = document.getElementById('saveErrorBanner');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'saveErrorBanner';
+        el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#c0392b;color:#fff;padding:14px 16px;text-align:center;font-size:15px;font-weight:700;box-shadow:0 -4px 14px rgba(0,0,0,.25);line-height:1.6;';
+        el.innerHTML = '⚠️ 진단 결과 저장에 실패했습니다. 네트워크 확인 후 눌러주세요. ' +
+          '<button id="retrySaveBtn" style="margin-left:12px;padding:8px 18px;border:none;border-radius:8px;background:#fff;color:#c0392b;font-weight:800;cursor:pointer;">결과 다시 저장하기</button>' +
+          ' <span id="retrySaveMsg" style="margin-left:10px;font-weight:600;"></span>';
+        document.body.appendChild(el);
+        document.getElementById('retrySaveBtn').onclick = async function () {
+          const btn = this; btn.disabled = true; btn.textContent = '저장 중…';
+          const msg = document.getElementById('retrySaveMsg'); if (msg) msg.textContent = '';
+          let payload = window.__courseAppPayload;
+          if (!payload) { try { payload = JSON.parse(localStorage.getItem('pendingCourseApp')); } catch (e) { payload = null; } }
+          const done = payload ? await saveCourseAppWithRetry(payload, 3) : false;
+          if (done) {
+            try { localStorage.removeItem('pendingCourseApp'); } catch (e) {}
+            hideSaveErrorBanner();
+            alert('결과가 저장되었습니다. 감사합니다!');
+          } else {
+            btn.disabled = false; btn.textContent = '결과 다시 저장하기';
+            if (msg) msg.textContent = '아직 저장되지 않았습니다. 잠시 후 다시 눌러주세요.';
+          }
+        };
+        try { alert('⚠️ 진단 결과가 아직 저장되지 않았습니다.\n화면 하단의 "결과 다시 저장하기" 버튼을 눌러주세요.\n(네트워크가 불안정하면 잠시 후 다시 시도)'); } catch (e) {}
+      }
+      el.style.display = 'block';
+    }
+    function hideSaveErrorBanner() {
+      const el = document.getElementById('saveErrorBanner');
+      if (el) el.style.display = 'none';
     }
 
     function drawRadarChart(skillPercentages) {
