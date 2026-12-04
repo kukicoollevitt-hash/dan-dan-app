@@ -2759,35 +2759,44 @@
 
         console.log('자동 저장 데이터:', JSON.stringify(requestBody, null, 2));
 
-        // 결과 유실 방지: 재시도 + 실패 시 경고/수동 재저장 + 로컬 백업
+        // 🛡️ 보장 전송: 멱등키 발급 + 로컬 대기열 적재(기기 꺼져도 보존) → 성공까지 책임 전송
+        if (!requestBody.submissionId) requestBody.submissionId = genSubmissionId();
         window.__courseAppPayload = requestBody;
-        try { localStorage.setItem('pendingCourseApp', JSON.stringify(requestBody)); } catch (e) {}
+        enqueuePendingCA(requestBody);
+        setSaveStatus('saving');
 
-        const ok = await saveCourseAppWithRetry(requestBody, 3);
-        if (ok) {
-          try { localStorage.removeItem('pendingCourseApp'); } catch (e) {}
-          hideSaveErrorBanner();
-        } else {
-          showSaveErrorBanner();
-        }
+        const ok = await saveCourseAppWithRetry(requestBody, 5);
+        if (ok) { dequeuePendingCA(requestBody.submissionId); setSaveStatus('saved'); hideSaveErrorBanner(); }
+        else { setSaveStatus('pending'); showSaveErrorBanner(); }   // 대기열에 남아 다음 접속 때 자동 재전송
       } catch (error) {
         console.error('테스트 완료 자동 저장 오류:', error);
-        showSaveErrorBanner();
+        setSaveStatus('pending'); showSaveErrorBanner();
       }
     }
 
-    // 결과 저장 재시도 (네트워크/일시 오류 대비) — 성공 시 true
+    // 멱등키(응시 1건마다) — 서버가 재전송/중복을 1건으로 합침
+    function genSubmissionId() {
+      return 'ca_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+    }
+    // 미전송 결과 로컬 대기열 (submissionId → payload)
+    function _loadPendingCA() { try { return JSON.parse(localStorage.getItem('pendingCourseApps') || '{}'); } catch (e) { return {}; } }
+    function _savePendingCA(q) { try { localStorage.setItem('pendingCourseApps', JSON.stringify(q)); } catch (e) {} }
+    function enqueuePendingCA(p) { const q = _loadPendingCA(); q[p.submissionId] = p; _savePendingCA(q); }
+    function dequeuePendingCA(id) { const q = _loadPendingCA(); delete q[id]; _savePendingCA(q); }
+
+    // 성공까지 재시도 — keepalive로 결과 화면을 닫거나 이동해도 전송이 끊기지 않음
     async function saveCourseAppWithRetry(requestBody, maxAttempts) {
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           const response = await fetch('/api/course-application', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(requestBody)
+            body: JSON.stringify(requestBody),
+            keepalive: true
           });
           const result = await response.json().catch(() => ({}));
           if (response.ok && result && result.success) {
-            console.log('✅ 결과 저장 성공(시도 ' + attempt + '):', result.applicationId);
+            console.log('✅ 결과 저장 성공(시도 ' + attempt + '):', result.applicationId, result.duplicate ? '(중복 무시)' : '');
             window.savedApplicationId = result.applicationId;
             return true;
           }
@@ -2795,38 +2804,56 @@
         } catch (e) {
           console.error('결과 저장 오류(시도 ' + attempt + '/' + maxAttempts + '):', e && e.message);
         }
-        if (attempt < maxAttempts) await new Promise(r => setTimeout(r, 1500));
+        if (attempt < maxAttempts) await new Promise(r => setTimeout(r, Math.min(8000, 1000 * Math.pow(2, attempt - 1))));
       }
       return false;
     }
 
-    // 저장 실패 시 — 학생/선생님이 반드시 인지하도록 경고 배너 + 수동 재저장 버튼
+    // 미전송 결과 자동 재전송 — 페이지 로드/네트워크 복구 시 (결국 저장 보장)
+    async function flushPendingCA() {
+      const q = _loadPendingCA();
+      const ids = Object.keys(q);
+      if (!ids.length) return;
+      console.log('♻️ 미전송 결과 ' + ids.length + '건 자동 재전송 시도');
+      for (const id of ids) { if (await saveCourseAppWithRetry(q[id], 3)) dequeuePendingCA(id); }
+      if (Object.keys(_loadPendingCA()).length === 0) hideSaveErrorBanner();
+    }
+    window.addEventListener('load', function () { setTimeout(flushPendingCA, 1500); });
+    window.addEventListener('online', flushPendingCA);
+
+    // 저장 상태 표시(저장 중 / 완료)
+    function setSaveStatus(state) {
+      let el = document.getElementById('caSaveStatus');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'caSaveStatus';
+        el.style.cssText = 'position:fixed;top:12px;right:12px;z-index:99998;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.2);';
+        document.body.appendChild(el);
+      }
+      if (state === 'saving') { el.textContent = '💾 결과 저장 중…'; el.style.background = '#fff3cd'; el.style.color = '#8a6d1a'; el.style.display = 'block'; }
+      else if (state === 'saved') { el.textContent = '✅ 결과 저장 완료'; el.style.background = '#d4edda'; el.style.color = '#1e6b33'; el.style.display = 'block'; setTimeout(function () { if (el) el.style.display = 'none'; }, 4000); }
+      else { el.style.display = 'none'; }
+    }
+
+    // 저장 지연 안내 — 대기열에 남아 자동 재전송되며, 지금 바로 보낼 수도 있음
     function showSaveErrorBanner() {
       let el = document.getElementById('saveErrorBanner');
       if (!el) {
         el = document.createElement('div');
         el.id = 'saveErrorBanner';
         el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#c0392b;color:#fff;padding:14px 16px;text-align:center;font-size:15px;font-weight:700;box-shadow:0 -4px 14px rgba(0,0,0,.25);line-height:1.6;';
-        el.innerHTML = '⚠️ 진단 결과 저장에 실패했습니다. 네트워크 확인 후 눌러주세요. ' +
-          '<button id="retrySaveBtn" style="margin-left:12px;padding:8px 18px;border:none;border-radius:8px;background:#fff;color:#c0392b;font-weight:800;cursor:pointer;">결과 다시 저장하기</button>' +
+        el.innerHTML = '⚠️ 결과 저장이 지연되고 있습니다(네트워크 확인). 안 눌러도 다음 접속 때 자동 재전송됩니다. ' +
+          '<button id="retrySaveBtn" style="margin-left:12px;padding:8px 18px;border:none;border-radius:8px;background:#fff;color:#c0392b;font-weight:800;cursor:pointer;">지금 다시 저장</button>' +
           ' <span id="retrySaveMsg" style="margin-left:10px;font-weight:600;"></span>';
         document.body.appendChild(el);
         document.getElementById('retrySaveBtn').onclick = async function () {
           const btn = this; btn.disabled = true; btn.textContent = '저장 중…';
           const msg = document.getElementById('retrySaveMsg'); if (msg) msg.textContent = '';
-          let payload = window.__courseAppPayload;
-          if (!payload) { try { payload = JSON.parse(localStorage.getItem('pendingCourseApp')); } catch (e) { payload = null; } }
-          const done = payload ? await saveCourseAppWithRetry(payload, 3) : false;
-          if (done) {
-            try { localStorage.removeItem('pendingCourseApp'); } catch (e) {}
-            hideSaveErrorBanner();
-            alert('결과가 저장되었습니다. 감사합니다!');
-          } else {
-            btn.disabled = false; btn.textContent = '결과 다시 저장하기';
-            if (msg) msg.textContent = '아직 저장되지 않았습니다. 잠시 후 다시 눌러주세요.';
-          }
+          await flushPendingCA();
+          const remaining = Object.keys(_loadPendingCA()).length;
+          if (remaining === 0) { hideSaveErrorBanner(); alert('결과가 저장되었습니다. 감사합니다!'); }
+          else { btn.disabled = false; btn.textContent = '지금 다시 저장'; if (msg) msg.textContent = '아직 저장되지 않았습니다. 잠시 후 다시 눌러주세요.'; }
         };
-        try { alert('⚠️ 진단 결과가 아직 저장되지 않았습니다.\n화면 하단의 "결과 다시 저장하기" 버튼을 눌러주세요.\n(네트워크가 불안정하면 잠시 후 다시 시도)'); } catch (e) {}
       }
       el.style.display = 'block';
     }
