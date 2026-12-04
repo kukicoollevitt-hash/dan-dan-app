@@ -3954,7 +3954,9 @@ app.post("/api/super/kpi/kakao-image-from-template", requireKpiUser, async (req,
     const name = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
     await blobStore.put('kpi-kakao/' + name, buf, 'image/jpeg');  // R2/디스크 자동
     const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0];
-    res.json({ ok: true, url: `${proto}://${req.get('host')}/kpi-kakao-img/${name}` });
+    const _kh = req.get('host') || '';
+    const _kbase = (_kh.includes('onrender.com') || _kh.includes('brainmoon.kr')) ? 'https://brainmoon.kr' : `${proto}://${_kh}`;
+    res.json({ ok: true, url: `${_kbase}/kpi-kakao-img/${name}` });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
   }
@@ -4019,7 +4021,9 @@ app.post("/api/super/kpi/kakao-image", requireKpiUser, kpiSmsUpload.single('imag
     const name = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
     await blobStore.put('kpi-kakao/' + name, buf, 'image/jpeg');  // R2/디스크 자동
     const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0];
-    res.json({ ok: true, url: `${proto}://${req.get('host')}/kpi-kakao-img/${name}` });
+    const _kh = req.get('host') || '';
+    const _kbase = (_kh.includes('onrender.com') || _kh.includes('brainmoon.kr')) ? 'https://brainmoon.kr' : `${proto}://${_kh}`;
+    res.json({ ok: true, url: `${_kbase}/kpi-kakao-img/${name}` });
   } catch (err) {
     console.error('❌ 카톡 이미지 업로드 오류:', err);
     res.status(500).json({ ok: false, message: err.message });
@@ -32333,7 +32337,9 @@ app.post('/api/upload-temp-image', upload.single('image'), (req, res) => {
     }
 
     // 공개 URL 생성
-    const imageUrl = `${req.protocol}://${req.get('host')}/temp-uploads/${req.file.filename}`;
+    const _th = req.get('host') || '';
+    const _tbase = (_th.includes('onrender.com') || _th.includes('brainmoon.kr')) ? 'https://brainmoon.kr' : `${req.protocol}://${_th}`;
+    const imageUrl = `${_tbase}/temp-uploads/${req.file.filename}`;
 
     console.log('📤 임시 이미지 업로드 성공:', imageUrl);
 
