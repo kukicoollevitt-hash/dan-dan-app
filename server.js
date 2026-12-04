@@ -19027,13 +19027,13 @@ function isWr100User(grade, name) {
 
 // ===== 📩 SMS 단문용 짧은 리포트 링크 (자체 도메인) =====
 //   로그아웃 알림 문자를 90바이트 이내(SMS 9원)로 유지하기 위한 축약 경로.
-//   /m = 종합(문해) 주간 리포트, /w = 쓰기문해 리포트. 쿼리 g=학년, n=이름.
-//   기존 리포트 페이지로 그대로 리다이렉트(동일 화면). 주차는 클릭 시점 기준 계산.
+//   /m = 종합(문해) 월간 리포트, /w = 쓰기문해 리포트. 쿼리 g=학년, n=이름.
+//   기존 리포트 페이지로 그대로 리다이렉트(동일 화면). 월간 뷰는 클릭 시점 달(月) 기준.
 app.get("/m", (req, res) => {
   const g = encodeURIComponent(req.query.g || "");
   const n = encodeURIComponent(req.query.n || "");
-  const ws = getWeekStart();
-  res.redirect(`/my-learning?grade=${g}&name=${n}&weekly=true&weekStart=${ws}&shared=true`);
+  const ms = getMonthStartKey();
+  res.redirect(`/my-learning?grade=${g}&name=${n}&monthly=true&monthStart=${ms}&shared=true`);
 });
 app.get("/w", (req, res) => {
   const g = encodeURIComponent(req.query.g || "");
