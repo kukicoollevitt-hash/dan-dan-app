@@ -2052,6 +2052,11 @@
     if (tabFromUrl && ['reading', 'vocab', 'quiz', 'report'].includes(tabFromUrl)) {
       console.log('[learning-common] 탭 선택: URL 파라미터로 ' + tabFromUrl + ' 탭으로 시작');
       activateTab(tabFromUrl);
+      // ⚠️ 일부 과목(과학/국어문학/세계문학/인물/사회 법·정치·사회) 단원 HTML은 body 하단에
+      //    "항상 본문학습으로 시작"하는 인라인 DOMContentLoaded 핸들러(activateTab('reading'))가 있어
+      //    여기서 지정한 어휘/퀴즈/리포트 탭을 나중에 덮어씀. 그보다 더 늦게 재적용해 URL 지정 탭을 보장.
+      setTimeout(() => activateTab(tabFromUrl), 0);                       // 동기 override 이후
+      window.addEventListener('load', () => activateTab(tabFromUrl));     // 지연/비동기 override 이후
     } else {
       console.log('[learning-common] 탭 선택: 본문학습으로 시작');
       activateTab('reading');
@@ -3456,10 +3461,11 @@
 
   // 단원 시리즈에 따른 최소 글자수
   // - BRAIN 온 (on_* 단원, 저학년) → 100자
+  // - 세계사 타임머신 (a/m/c + 두 자리) → 100자
   // - 그 외 (BRAIN 업/핏/딥) → 150자
   function getMinCharCount() {
     const u = (window.CUR_UNIT || '').toLowerCase();
-    return u.startsWith('on_') ? 100 : MIN_CHAR_COUNT;
+    return (u.startsWith('on_') || /^[amc]\d{2}$/.test(u)) ? 100 : MIN_CHAR_COUNT;
   }
 
   // 예쁜 커스텀 알림 팝업

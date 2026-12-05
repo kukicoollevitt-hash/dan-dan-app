@@ -120,6 +120,10 @@
     background:repeating-linear-gradient(0deg,#b98b55 0 5px,#8a6038 5px 9px,#d8b78a 9px 14px)}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
   .ship{position:absolute;left:0;font-size:20px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));will-change:transform}
+  /* 🏅 완료 단원 보너스 이모티콘(떠다니다 맞히면 +1 스탬프, 1회성) */
+  .ufloat{position:absolute;left:0;font-size:26px;will-change:transform;filter:drop-shadow(0 0 9px rgba(255,207,92,.85))}
+  .ufloat::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px dashed rgba(255,207,92,.6);animation:ufspin 4s linear infinite}
+  @keyframes ufspin{to{transform:rotate(360deg)}}
   @keyframes flyAcross{from{transform:translateX(var(--x0,-12vw)) scaleX(var(--sx,1))}to{transform:translateX(var(--x1,112vw)) scaleX(var(--sx,1))}}
   @media(prefers-reduced-motion:reduce){.sun,.planet,.ship{animation:none}}
   .stars{position:fixed;top:0;left:0;z-index:0;pointer-events:none}
@@ -322,7 +326,12 @@
   .warp.on{animation:warpz .65s linear infinite}
   @keyframes warpz{0%{opacity:0;transform:scale(.45)}22%{opacity:.95}100%{opacity:0;transform:scale(2.5)}}
   /* 🎯 조준 과녁 커서(작게) + 🔫 레이저(형광·원근감) */
-  body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='7' fill='none' stroke='%2366f0c0' stroke-width='1.3'/%3E%3Ccircle cx='11' cy='11' r='1.2' fill='%2366f0c0'/%3E%3Cline x1='11' y1='1' x2='11' y2='5' stroke='%2366f0c0' stroke-width='1.3'/%3E%3Cline x1='11' y1='17' x2='11' y2='21' stroke='%2366f0c0' stroke-width='1.3'/%3E%3Cline x1='1' y1='11' x2='5' y2='11' stroke='%2366f0c0' stroke-width='1.3'/%3E%3Cline x1='17' y1='11' x2='21' y2='11' stroke='%2366f0c0' stroke-width='1.3'/%3E%3C/svg%3E") 11 11, crosshair}
+  /* 시스템 커서 완전 숨김 → 레티클 하나만(섞임 방지). 터치기기는 자동 무시 */
+  *{cursor:none !important}
+  .reticle{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;z-index:999;pointer-events:none;
+    display:none;will-change:transform;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%2366f0c0' stroke-width='1.5'/%3E%3Ccircle cx='13' cy='13' r='1.4' fill='%2366f0c0'/%3E%3Cline x1='13' y1='1' x2='13' y2='6' stroke='%2366f0c0' stroke-width='1.5'/%3E%3Cline x1='13' y1='20' x2='13' y2='25' stroke='%2366f0c0' stroke-width='1.5'/%3E%3Cline x1='1' y1='13' x2='6' y2='13' stroke='%2366f0c0' stroke-width='1.5'/%3E%3Cline x1='20' y1='13' x2='25' y2='13' stroke='%2366f0c0' stroke-width='1.5'/%3E%3C/svg%3E") center/contain no-repeat;
+    filter:drop-shadow(0 0 3px rgba(80,240,180,.5))}
   .laserfx{position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden}
   .laser{position:absolute;width:30px;height:2.4px;border-radius:3px;transform-origin:center;will-change:transform,opacity;
     background:linear-gradient(90deg,rgba(57,255,20,0) 0%,var(--laserc,#39ff14) 55%,#f2fff0 100%);
@@ -355,6 +364,27 @@
   .ck-lcd .big{font-size:23px} .ck-lcd .cap{font-size:12px}
   .ck-lcd{bottom:16px}   /* 탐험·스탬프 박스를 하단(게이지 라인)으로 */
   .ammo-lbl{font-size:16px}
+  /* 단원 목차 박스 — 글씨 안 잘리게 넓게 + 상태 배지(미완료 노랑 / 완료 녹색) */
+  @media(min-width:860px){ .stage{grid-template-columns:minmax(0,1fr) 360px} }
+  .dbtn{align-items:center}
+  .dbtn .dinfo{flex:1;min-width:0}
+  .dbtn .dn{white-space:normal;line-height:1.3;font-size:15px;word-break:keep-all}
+  .dbtn .dp{font-size:12px}
+  .dbtn .era{flex:none;margin-left:8px;font-size:11px;padding:4px 10px;border-radius:999px;font-weight:800}
+  .dbtn .era.todo{background:#ffcf5c;color:#3a2600}
+  .dbtn .era.ok{background:#49e07a;color:#06301a}
+  .dbtn.done{opacity:1;background:rgba(73,224,122,.1);border-color:rgba(73,224,122,.35)}
+  /* 목차 10개만 보이고 나머지는 스크롤 */
+  .dests{max-height:min(74vh,720px);overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;scrollbar-color:rgba(130,170,240,.5) transparent}
+  .dests::-webkit-scrollbar{width:8px} .dests::-webkit-scrollbar-thumb{background:rgba(130,170,240,.45);border-radius:8px} .dests::-webkit-scrollbar-track{background:transparent}
+  /* 📖 본문학습 페이지 오버레이(큰 팝업 iframe) */
+  .learn-ov{position:fixed;inset:0;z-index:50;background:rgba(2,4,13,.92);display:flex;align-items:center;justify-content:center;padding:1vh 1vw;animation:f .25s}
+  .learn-box{position:relative;width:92vw;height:93vh;max-width:1420px;border:2px solid #ffcf5c;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .learn-if{width:100%;height:100%;border:none;display:block}
+  .learn-x{position:absolute;top:8px;right:10px;z-index:3;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:7px 13px;font-weight:800;cursor:pointer;font-family:inherit;font-size:14px}
+  /* 학습 중엔 게임 레티클 숨기고 시스템 커서 복원 */
+  html.learning .reticle{display:none!important}
+  html.learning, html.learning *{cursor:auto!important}
 </style>
 <div class="space" aria-hidden="true">
   <div class="sun"></div>
@@ -432,24 +462,70 @@
 // 근대·현대는 임시 여행지(나중에 실제 커리큘럼 단원으로 교체)
 const ERA_SET=[
   {id:'anc', icon:'🏛️', label:'고대–중세', dests:[
-    {k:'egypt',e:'🔺',nm:'기자 피라미드',place:'이집트 · 기자',lon:31,lat:30,era:'고대 문명',blurb:'약 4,500년 전 파라오의 무덤으로 세운 거대 피라미드. 나일강 문명과 상형문자의 나라예요.',q:'피라미드 문명이 발달한 강은?',c:['나일강','황허강','인더스강','티그리스강'],a:0},
-    {k:'stone',e:'🪨',nm:'스톤헨지',place:'영국 · 잉글랜드',lon:-2,lat:51,era:'선사시대',blurb:'약 5,000년 전 영국에 거대한 돌기둥을 둥글게 세운 선사 유적. 해와 별을 관측했을 것으로 추정해요.',q:'스톤헨지는 언제 만들어졌나요?',c:['최근 100년','선사시대(수천 년 전)','조선시대','미래'],a:1},
-    {k:'china',e:'🧱',nm:'만리장성',place:'중국',lon:117,lat:40,era:'고대~명',blurb:'북방 침입을 막으려 수천 km로 쌓은 성벽. 진시황 때 크게 이어졌어요.',q:'만리장성을 크게 이은 최초의 황제는?',c:['진시황','칭기즈칸','공자','한무제'],a:0},
-    {k:'maya',e:'🛕',nm:'치첸이트사',place:'멕시코 · 유카탄',lon:-88,lat:20,era:'중세 마야',blurb:'마야 문명의 피라미드 신전. 정교한 달력과 숫자 0을 쓴 문명이죠.',q:'마야 문명이 발달한 대륙은?',c:['아프리카','아메리카','유럽','아시아'],a:1},
-    {k:'angkor',e:'🛕',nm:'앙코르와트',place:'캄보디아',lon:104,lat:13,era:'중세 크메르',blurb:'12세기 크메르 제국이 세운 세계 최대 규모의 사원. 정글 속 거대한 석조 유적이에요.',q:'앙코르와트가 있는 나라는?',c:['캄보디아','이집트','그리스','멕시코'],a:0},
-    {k:'peru',e:'🏔️',nm:'마추픽추',place:'페루 · 안데스',lon:-72,lat:-13,era:'잉카',blurb:'안데스 2,400m에 세운 잉카의 공중 도시. 돌을 빈틈없이 쌓은 기술이 놀라워요.',q:'마추픽추를 세운 제국은?',c:['아스텍','잉카','마야','로마'],a:1},
-    {k:'moai',e:'🗿',nm:'모아이 석상',place:'이스터섬 · 남태평양',lon:-109,lat:-27,era:'라파누이',blurb:'남태평양 외딴 이스터섬에 라파누이 사람들이 세운 거대한 석상. 어떻게 옮겼는지 지금도 수수께끼예요.',q:'거대 석상 "모아이"가 있는 섬은?',c:['이스터섬','하와이','제주도','발리'],a:0},
+    {k:'a01',e:'🔺',nm:'문명의 시작',place:'이집트 · 나일강',lon:31,lat:24,era:'고대 문명',blurb:'나일강을 따라 꽃핀 이집트 문명. 피라미드·상형문자·파라오의 나라예요.',q:'이집트 문명이 발달한 강은?',c:['나일강','황허강','인더스강','티그리스강'],a:0},
+    {k:'a02',e:'✍️',nm:'글자에 담긴 문명',place:'메소포타미아',lon:47,lat:35,era:'고대 문명',blurb:'인류 최초의 문자가 태어난 메소포타미아. 점토판에 쐐기문자를 새겼어요.',q:'메소포타미아의 세계 최초 문자는?',c:['쐐기문자','한글','알파벳','로마자'],a:0},
+    {k:'a03',e:'🕉️',nm:'인도와 중국의 문명',place:'인도 · 인더스',lon:72,lat:28,era:'고대 문명',blurb:'인더스강과 황허강을 따라 일어난 인도·중국의 고대 문명이에요.',q:'인도 문명이 발달한 강은?',c:['인더스강','나일강','황허강','템스강'],a:0},
+    {k:'a04',e:'👑',nm:'시황제, 진나라',place:'중국 · 시안',lon:108,lat:33,era:'고대 중국',blurb:'중국을 처음으로 통일한 진시황. 만리장성과 병마용을 남겼어요.',q:'중국을 처음 통일한 황제는?',c:['진시황','한무제','칭기즈칸','공자'],a:0},
+    {k:'a05',e:'🐫',nm:'장건의 모험, 비단길',place:'중앙아시아',lon:70,lat:44,era:'고대 중국',blurb:'동양과 서양을 잇는 교역로 비단길. 장건의 모험으로 길이 열렸어요.',q:'동서양을 잇는 교역로의 이름은?',c:['비단길','왕의길','나일길','로마길'],a:0},
+    {k:'a06',e:'🏺',nm:'다양한 문화, 페르시아',place:'페르시아 · 이란',lon:56,lat:30,era:'고대 서아시아',blurb:'여러 민족을 포용한 페르시아 제국. 다양한 문화가 어우러졌어요.',q:'페르시아는 지금의 어느 나라 지역인가요?',c:['이란','이집트','인도','그리스'],a:0},
+    {k:'a07',e:'🏯',nm:'국제적 문화, 당나라',place:'중국 · 장안',lon:120,lat:43,era:'중세 중국',blurb:'세계와 교류하며 번성한 국제도시 장안을 둔 당나라의 문화예요.',q:'국제적 문화로 번성한 중국 왕조는?',c:['당나라','진나라','송나라','원나라'],a:0},
+    {k:'a08',e:'🀄',nm:'문화 울타리, 동아시아',place:'동아시아',lon:130,lat:38,era:'중세 동아시아',blurb:'한자·유교·불교를 함께 나눈 한·중·일 동아시아 문화권이에요.',q:'한자·불교·유교를 공유한 문화권은?',c:['동아시아','유럽','아프리카','아메리카'],a:0},
+    {k:'a09',e:'⚙️',nm:'송나라의 과학기술',place:'중국 · 카이펑',lon:116,lat:27,era:'중세 중국',blurb:'화약·나침반·활자 인쇄 등 세계를 바꾼 송나라의 과학기술이에요.',q:'송나라의 발명이 아닌 것은?',c:['전구','화약','나침반','활자 인쇄'],a:0},
+    {k:'a10',e:'🏹',nm:'몽골 제국의 문화',place:'몽골',lon:102,lat:50,era:'중세',blurb:'유라시아를 하나로 이은 몽골 제국. 동서 교류가 활발했어요.',q:'몽골 제국을 세운 인물은?',c:['칭기즈칸','진시황','알렉산더','나폴레옹'],a:0},
+    {k:'a11',e:'🏛️',nm:'고대 그리스',place:'그리스 · 아테네',lon:24,lat:38,era:'고대 그리스',blurb:'신과 인간을 함께 담은 문화. 민주주의와 철학이 태어났어요.',q:'민주주의가 처음 시작된 고대 도시는?',c:['아테네','로마','스파르타','테베'],a:0},
+    {k:'a12',e:'⚔️',nm:'헬레니즘 문화',place:'알렉산드리아',lon:27,lat:31,era:'헬레니즘',blurb:'알렉산더의 정복으로 동양과 서양 문화가 어우러진 헬레니즘 문화예요.',q:'헬레니즘 문화를 연 인물은?',c:['알렉산더 대왕','카이사르','진시황','다리우스'],a:0},
+    {k:'a13',e:'☸️',nm:'불교와 인도문화, 부처',place:'인도 · 부다가야',lon:88,lat:26,era:'고대 인도',blurb:'부처(석가모니)가 창시한 불교와, 그 위에 피어난 인도 문화예요.',q:'불교를 창시한 인물은?',c:['부처(석가모니)','공자','예수','무함마드'],a:0},
+    {k:'a14',e:'🕉️',nm:'힌두교와 인도 문화',place:'인도 · 바라나시',lon:80,lat:22,era:'고대 인도',blurb:'카스트와 함께 인도인의 삶 깊이 뿌리내린 힌두교 문화예요.',q:'인도의 대표 종교로 카스트와 관련 깊은 것은?',c:['힌두교','기독교','이슬람교','불교'],a:0},
+    {k:'a15',e:'☪️',nm:'이슬람 문화',place:'사우디 · 메카',lon:44,lat:18,era:'중세',blurb:'무함마드가 창시한 이슬람교와, 널리 퍼진 이슬람 문화예요.',q:'이슬람교를 창시한 인물은?',c:['무함마드','부처','예수','공자'],a:0},
+    {k:'a16',e:'🛐',nm:'세계 3대 종교의 문화유산',place:'예루살렘',lon:39,lat:33,era:'종교 문화',blurb:'불교·기독교·이슬람교 — 세계 3대 종교가 남긴 문화유산이에요.',q:'세계 3대 종교가 아닌 것은?',c:['유교','불교','기독교','이슬람교'],a:0},
+    {k:'a17',e:'🏟️',nm:'로마 시민의 하루',place:'이탈리아 · 로마',lon:13,lat:41,era:'고대 로마',blurb:'목욕탕·원형경기장·수도교… "모든 길은 로마로 통한다"던 로마 시민의 하루.',q:'"모든 길은 OO로 통한다"의 OO는?',c:['로마','아테네','바빌론','장안'],a:0},
+    {k:'a18',e:'⛪',nm:'천 년의 문화, 비잔티움 제국',place:'콘스탄티노플',lon:33,lat:41,era:'중세',blurb:'천 년을 이어간 비잔티움 제국. 하기아 소피아 같은 문화를 남겼어요.',q:'비잔티움 제국의 수도는?',c:['콘스탄티노플','로마','아테네','바그다드'],a:0},
+    {k:'a19',e:'⛪',nm:'성당의 탑, 중세 유럽',place:'유럽 · 쾰른',lon:7,lat:52,era:'중세 유럽',blurb:'하늘 높이 솟은 뾰족한 탑의 고딕 성당. 중세 유럽 문화의 상징이에요.',q:'하늘 높이 솟은 뾰족한 중세 성당 양식은?',c:['고딕 양식','로마 양식','바로크 양식','현대 양식'],a:0},
+    {k:'a20',e:'🦠',nm:'중세 유럽이 무너진 이유, 병',place:'유럽',lon:2,lat:46,era:'중세 말',blurb:'중세 유럽 인구를 크게 줄인 전염병 흑사병(페스트). 중세가 흔들렸어요.',q:'중세 유럽 인구를 크게 줄인 전염병은?',c:['흑사병(페스트)','감기','천연두','콜레라'],a:0},
   ]},
   {id:'mod', icon:'👑', label:'근대', dests:[
-    {k:'india',e:'🕌',nm:'타지마할',place:'인도 · 아그라',lon:78,lat:27,era:'근세',blurb:'17세기 무굴제국 황제가 왕비를 기리며 지은 흰 대리석 묘당이에요.',q:'타지마할은 무엇을 위해 지었나요?',c:['왕의 궁전','왕비를 기린 묘당','감옥','시장'],a:1},
-    {k:'versailles',e:'👑',nm:'베르사유 궁전',place:'프랑스 · 베르사유',lon:2,lat:48,era:'근대',blurb:'루이 14세가 지은 화려한 궁전. 절대왕정의 상징이자 프랑스 혁명의 무대예요.',q:'왕이 모든 권력을 가진 정치는?',c:['민주정','절대왕정','공화정','봉건제'],a:1},
-    {k:'eiffel',e:'🗼',nm:'에펠탑',place:'프랑스 · 파리',lon:2.3,lat:48.86,era:'근대',blurb:'1889년 파리 만국박람회를 기념해 세운 철탑이에요.',q:'에펠탑이 세워진 나라는?',c:['프랑스','독일','영국','이탈리아'],a:0},
-    {k:'liberty',e:'🗽',nm:'자유의 여신상',place:'미국 · 뉴욕',lon:-74,lat:40.7,era:'근대',blurb:'프랑스가 미국 독립 100주년을 축하하며 선물한 거대한 조각상이에요.',q:'자유의 여신상이 있는 도시는?',c:['뉴욕','런던','파리','도쿄'],a:0},
+    {k:'m01',e:'🏯',nm:'명나라와 청나라 사람',place:'중국 · 베이징',lon:116,lat:39,era:'근세 중국',blurb:'자금성을 중심으로 번성한 명·청 시대 중국 사람들의 삶이에요.',q:'자금성을 수도로 삼은 중국 왕조는?',c:['명·청','신라','로마','잉카'],a:0},
+    {k:'m02',e:'🎨',nm:'유럽에서 불어온 르네상스',place:'이탈리아 · 피렌체',lon:12,lat:44,era:'르네상스',blurb:'고대 그리스·로마를 되살린 유럽의 문예 부흥, 르네상스예요.',q:'르네상스가 처음 시작된 나라는?',c:['이탈리아','독일','영국','미국'],a:0},
+    {k:'m03',e:'🎎',nm:'서민의 문화, 에도 시대',place:'일본 · 에도',lon:139,lat:36,era:'근세 일본',blurb:'가부키·우키요에 등 서민 문화가 꽃핀 일본 에도 시대예요.',q:'서민 문화가 번성한 일본의 시대는?',c:['에도 시대','헤이안 시대','메이지 시대','가마쿠라'],a:0},
+    {k:'m04',e:'☕',nm:'오스만 제국 사람들의 커피',place:'오스만 · 이스탄불',lon:33,lat:40,era:'오스만',blurb:'세 대륙을 다스린 오스만 제국. 커피 문화가 유럽으로 퍼졌어요.',q:'커피 문화를 유럽에 전한 제국은?',c:['오스만 제국','로마 제국','몽골 제국','잉카 제국'],a:0},
+    {k:'m05',e:'🕌',nm:'두 문화의 조화, 인도',place:'인도 · 아그라',lon:78,lat:26,era:'근세 인도',blurb:'이슬람과 힌두 문화가 어우러진 무굴 제국의 인도예요(타지마할).',q:'타지마할을 지은 인도의 제국은?',c:['무굴 제국','로마 제국','오스만 제국','청나라'],a:0},
+    {k:'m06',e:'⛵',nm:'유럽 사람들의 신항로 개척',place:'포르투갈 · 대서양',lon:-9,lat:39,era:'대항해시대',blurb:'바닷길을 찾아 나선 유럽인들의 신항로 개척(대항해시대)이에요.',q:'신항로를 개척해 아메리카에 도착한 인물은?',c:['콜럼버스','나폴레옹','칭기즈칸','진시황'],a:0},
+    {k:'m07',e:'⛓️',nm:'아메리카와 아프리카의 갈등',place:'대서양 · 서아프리카',lon:-30,lat:10,era:'근대',blurb:'신항로 개척 뒤 벌어진 아메리카·아프리카의 아픔(노예 무역)이에요.',q:'아프리카 사람들이 아메리카로 끌려간 제도는?',c:['노예 무역','십자군','봉건제','르네상스'],a:0},
+    {k:'m08',e:'🌶️',nm:'유럽이 사랑한 동남아 특산물',place:'동남아시아',lon:110,lat:3,era:'대항해시대',blurb:'후추·향신료를 찾아 유럽이 몰려든 동남아시아예요.',q:'유럽인이 동남아시아에서 특히 원한 것은?',c:['향신료','감자','비단','석유'],a:0},
+    {k:'m09',e:'👑',nm:'절대 왕정 시대의 유럽',place:'프랑스 · 베르사유',lon:2,lat:48,era:'절대왕정',blurb:'왕이 모든 권력을 쥔 절대왕정과 베르사유 궁전의 유럽이에요.',q:'"짐이 곧 국가다"로 유명한 절대왕정 왕은?',c:['루이 14세','나폴레옹','콜럼버스','카이사르'],a:0},
+    {k:'m10',e:'🇫🇷',nm:'프랑스 혁명의 정신',place:'프랑스 · 파리',lon:-4,lat:45,era:'근대',blurb:'자유·평등·박애를 외친 프랑스 혁명의 정신이에요.',q:'프랑스 혁명의 정신이 아닌 것은?',c:['자유','평등','박애','신분제'],a:3},
+    {k:'m11',e:'⚙️',nm:'산업 혁명의 싹, 유럽',place:'영국',lon:-2,lat:54,era:'근대',blurb:'증기기관과 공장으로 세상을 바꾼 산업 혁명의 싹이에요.',q:'산업 혁명이 처음 시작된 나라는?',c:['영국','미국','독일','프랑스'],a:0},
+    {k:'m12',e:'🏭',nm:'19세기 런던 뒷골목',place:'영국 · 런던',lon:8,lat:52,era:'근대',blurb:'공장·매연·빈부격차가 뒤섞인 19세기 런던 뒷골목이에요.',q:'산업 혁명으로 공장이 많아진 19세기 대도시는?',c:['런던','로마','아테네','베이징'],a:0},
+    {k:'m13',e:'🇺🇸',nm:'미국의 남과 북',place:'미국',lon:-90,lat:38,era:'근대',blurb:'노예제를 둘러싸고 갈라선 미국의 남과 북(남북 전쟁)이에요.',q:'미국 남북 전쟁의 핵심 쟁점은?',c:['노예제 폐지','왕정 복고','신항로','십자군'],a:0},
+    {k:'m14',e:'🌍',nm:'유럽과 식민지',place:'아프리카',lon:20,lat:8,era:'제국주의',blurb:'아시아·아프리카로 뻗어간 유럽 열강의 식민지 지배(제국주의)예요.',q:'강한 나라가 약한 나라를 식민지로 삼은 움직임은?',c:['제국주의','르네상스','종교개혁','봉건제'],a:0},
+    {k:'m15',e:'🏛️',nm:'세계 최초의 엑스포',place:'영국 · 런던',lon:-8,lat:50,era:'근대',blurb:'1851년 런던 수정궁에서 열린 세계 최초의 만국박람회(엑스포)예요.',q:'1851년 런던에서 열린 세계 최초의 행사는?',c:['만국박람회(엑스포)','올림픽','월드컵','총회'],a:0},
+    {k:'m16',e:'🪖',nm:'인도 병사들과 영국',place:'인도',lon:85,lat:22,era:'근대',blurb:'영국의 지배에 맞서 일어난 인도 병사(세포이)들의 항쟁이에요.',q:'영국 지배에 맞선 인도 병사들의 항쟁은?',c:['세포이 항쟁','아편 전쟁','남북 전쟁','십자군'],a:0},
+    {k:'m17',e:'🚂',nm:'동아시아 3국, 근대화의 시작',place:'동아시아',lon:127,lat:37,era:'근대',blurb:'서양 문물을 받아들이며 근대화를 시작한 한·중·일 동아시아예요.',q:'근대화를 시작한 동아시아 3국이 아닌 나라는?',c:['인도','한국','중국','일본'],a:0},
+    {k:'m18',e:'🫖',nm:'기울어져 가는 청나라',place:'중국 · 남부',lon:108,lat:31,era:'근대',blurb:'아편 전쟁 등으로 점점 기울어간 청나라 왕조예요.',q:'청나라를 기울게 한, 영국과의 전쟁은?',c:['아편 전쟁','남북 전쟁','세포이 항쟁','백년 전쟁'],a:0},
+    {k:'m19',e:'⛩️',nm:'바다를 넘어 세계로, 일본',place:'일본',lon:135,lat:43,era:'근대',blurb:'메이지 유신으로 바다를 넘어 세계로 나아간 일본이에요.',q:'일본이 서양식 근대화를 추진한 개혁은?',c:['메이지 유신','대화개신','세포이 항쟁','르네상스'],a:0},
+    {k:'m20',e:'🔬',nm:'인류를 구한 발견, 과학기술',place:'유럽',lon:18,lat:50,era:'근대',blurb:'백신·전기·기계 등 인류를 구하고 바꾼 근대 과학기술이에요.',q:'인류를 구한 과학기술로 보기 어려운 것은?',c:['마법','백신','전기','기계'],a:0},
   ]},
   {id:'con', icon:'🌆', label:'현대', dests:[
-    {k:'sydney',e:'🏟️',nm:'시드니 오페라하우스',place:'호주 · 시드니',lon:151.2,lat:-33.86,era:'현대',blurb:'조개껍데기를 닮은 지붕으로 유명한 20세기의 공연장이에요.',q:'시드니 오페라하우스가 있는 나라는?',c:['호주','뉴질랜드','미국','영국'],a:0},
-    {k:'burj',e:'🏙️',nm:'부르즈 할리파',place:'UAE · 두바이',lon:55.27,lat:25.2,era:'현대',blurb:'높이 828m, 세계에서 가장 높은 빌딩이에요(2010년 완공).',q:'세계에서 가장 높은 빌딩은?',c:['부르즈 할리파','엠파이어스테이트','에펠탑','롯데타워'],a:0},
-    {k:'ggbridge',e:'🌉',nm:'금문교',place:'미국 · 샌프란시스코',lon:-122.47,lat:37.82,era:'현대',blurb:'샌프란시스코의 붉은 현수교. 20세기 다리 건축의 상징이에요.',q:'금문교가 있는 나라는?',c:['미국','캐나다','멕시코','일본'],a:0},
+    {k:'c01',e:'💥',nm:'제1차 세계 대전, 전쟁',place:'유럽 · 서부전선',lon:2,lat:50,era:'1차 대전',blurb:'온 유럽이 참호 속에서 맞붙은 인류 최초의 세계 대전이에요.',q:'제1차 세계 대전이 주로 벌어진 대륙은?',c:['유럽','아프리카','아메리카','오세아니아'],a:0},
+    {k:'c02',e:'🏚️',nm:'전쟁 후 독일, 그 대가',place:'독일 · 베를린',lon:13,lat:53,era:'전간기',blurb:'1차 대전에서 진 독일은 막대한 배상금을 떠안게 돼요(베르사유 조약).',q:'1차 대전 후 독일에 배상금을 물린 조약은?',c:['베르사유 조약','포츠담 선언','난징 조약','카이로 선언'],a:0},
+    {k:'c03',e:'⚔️',nm:'제2차 세계 대전, 원인',place:'독일 · 폴란드 국경',lon:20,lat:52,era:'2차 대전',blurb:'히틀러의 침략으로 다시 세계가 전쟁에 휘말린 제2차 세계 대전이에요.',q:'제2차 세계 대전을 일으킨 독일의 지도자는?',c:['히틀러','나폴레옹','처칠','루스벨트'],a:0},
+    {k:'c04',e:'🕯️',nm:'인류 최대의 비극, 유대인 학살',place:'폴란드 · 아우슈비츠',lon:26,lat:48,era:'2차 대전',blurb:'나치가 수많은 유대인을 학살한 비극, 홀로코스트예요.',q:'제2차 대전 중 나치의 유대인 대학살을 뭐라 하나요?',c:['홀로코스트','르네상스','냉전','산업혁명'],a:0},
+    {k:'c05',e:'🕊️',nm:'평화수호대, 국제 연맹과 연합',place:'스위스 · 제네바',lon:6,lat:44,era:'국제기구',blurb:'전쟁을 막기 위해 세운 국제 연맹과, 그 뒤를 이은 국제 연합(UN)이에요.',q:'제2차 대전 후 평화를 위해 만든 국제기구는?',c:['국제 연합(UN)','북대서양조약','세계무역기구','유럽연합'],a:0},
+    {k:'c06',e:'🙏',nm:'독일과 일본의 전쟁 기억',place:'일본 · 히로시마',lon:132,lat:34,era:'2차 대전',blurb:'전쟁을 어떻게 기억하고 반성하는지 서로 다른 독일과 일본의 모습이에요.',q:'제2차 대전에서 원자폭탄 피해를 입은 나라는?',c:['일본','독일','영국','프랑스'],a:0},
+    {k:'c07',e:'🌍',nm:'제3세계, 아프리카의 해',place:'아프리카',lon:20,lat:2,era:'현대',blurb:'1960년, 아프리카의 많은 나라가 식민 지배에서 독립한 "아프리카의 해"예요.',q:'많은 나라가 독립한 "아프리카의 해"가 있던 대륙은?',c:['아프리카','유럽','아시아','아메리카'],a:0},
+    {k:'c08',e:'❄️',nm:'차가운 냉전 속 뜨거운 경쟁',place:'소련 · 모스크바',lon:37,lat:55,era:'냉전',blurb:'총을 쏘지 않지만 치열하게 경쟁한 미국과 소련의 냉전이에요.',q:'냉전 시기 미국과 경쟁한 나라는?',c:['소련','일본','인도','브라질'],a:0},
+    {k:'c09',e:'🪖',nm:'아시아에 펼쳐진 냉전',place:'한반도',lon:127,lat:41,era:'냉전',blurb:'한국 전쟁·베트남 전쟁 등 아시아에서 벌어진 냉전의 모습이에요.',q:'냉전 중 한반도에서 일어난 전쟁은?',c:['6·25 전쟁(한국 전쟁)','아편 전쟁','세계 대전','남북 전쟁'],a:0},
+    {k:'c10',e:'🧱',nm:'냉전의 끝, 독일',place:'독일 · 베를린',lon:7,lat:57,era:'냉전',blurb:'1989년 베를린 장벽이 무너지며 냉전이 막을 내렸어요.',q:'냉전의 끝을 알린, 1989년 무너진 것은?',c:['베를린 장벽','만리장성','피라미드','에펠탑'],a:0},
+    {k:'c11',e:'🎸',nm:'자유의 열기, 우드스톡 축제',place:'미국 · 뉴욕',lon:-78,lat:43,era:'현대 문화',blurb:'1969년 미국에서 자유와 평화를 노래한 음악 축제, 우드스톡이에요.',q:'1969년 미국에서 열린 평화를 노래한 음악 축제는?',c:['우드스톡','엑스포','올림픽','월드컵'],a:0},
+    {k:'c12',e:'✊',nm:'톈안먼의 중국 사람들',place:'중국 · 베이징',lon:116,lat:40,era:'현대 중국',blurb:'1989년 중국 베이징에서 민주화를 요구한 톈안먼의 사람들이에요.',q:'1989년 중국에서 민주화를 요구한 광장은?',c:['톈안먼','자금성','만리장성','시안'],a:0},
+    {k:'c13',e:'✈️',nm:'세계는 하나, 여행',place:'지구촌',lon:48,lat:24,era:'세계화',blurb:'교통·통신의 발달로 세계가 하나처럼 가까워진 세계화 시대예요.',q:'세계가 서로 가까워진 현상을 뭐라 하나요?',c:['세계화','냉전','제국주의','산업혁명'],a:0},
+    {k:'c14',e:'🛟',nm:'위험에 빠진 난민',place:'지중해 · 중동',lon:28,lat:35,era:'현대',blurb:'전쟁과 박해를 피해 고향을 떠나야 하는 난민들이에요.',q:'전쟁·박해를 피해 다른 나라로 떠나는 사람들은?',c:['난민','관광객','식민지','이민자'],a:0},
+    {k:'c15',e:'☮️',nm:'전쟁 반대, 평화 수호',place:'국제 사회',lon:-70,lat:40,era:'현대',blurb:'전쟁을 반대하고 평화를 지키려는 전 세계의 노력이에요.',q:'전쟁을 반대하고 평화를 지키려는 운동은?',c:['반전·평화 운동','제국주의','냉전','식민지'],a:0},
+    {k:'c16',e:'🏅',nm:'세계의 축제 속으로',place:'브라질 · 리우',lon:-43,lat:-22,era:'현대',blurb:'올림픽·월드컵처럼 전 세계가 하나로 모이는 축제예요.',q:'4년마다 전 세계가 모이는 국제 스포츠 축제는?',c:['올림픽','엑스포','총회','청문회'],a:0},
+    {k:'c17',e:'🩺',nm:'가난과 질병 속 사람들',place:'사하라 이남 아프리카',lon:30,lat:-5,era:'현대',blurb:'가난과 질병으로 어려움을 겪는 사람들과, 이를 돕는 노력이에요.',q:'가난한 나라를 돕는 노력이 아닌 것은?',c:['식민 지배','구호 활동','백신 지원','교육 지원'],a:0},
+    {k:'c18',e:'💡',nm:'과학 기술이 가져온 편리함',place:'미국 · 실리콘밸리',lon:-122,lat:37,era:'현대',blurb:'전기·컴퓨터·인터넷 등 생활을 편리하게 바꾼 과학 기술이에요.',q:'과학 기술 발달로 우리 생활은?',c:['편리해졌다','불편해졌다','변화 없다','사라졌다'],a:0},
+    {k:'c19',e:'🤖',nm:'신기한 첨단 기술의 세계',place:'동아시아',lon:139,lat:41,era:'첨단기술',blurb:'인공지능·로봇 등 상상을 현실로 만드는 첨단 기술의 세계예요.',q:'스스로 학습하는 똑똑한 첨단 기술은?',c:['인공지능(AI)','증기기관','나침반','활자'],a:0},
+    {k:'c20',e:'🌱',nm:'환경문제 해결',place:'지구',lon:10,lat:0,era:'현대',blurb:'기후 변화 등 지구의 환경문제를 함께 풀어가려는 노력이에요.',q:'지구를 지키기 위한 노력이 아닌 것은?',c:['무분별한 개발','재활용','탄소 줄이기','나무 심기'],a:0},
   ]},
 ];
 ERA_SET.forEach(E=>{ E.visited=[]; E.planets=[]; });
@@ -490,19 +566,33 @@ let _saveT=null;
 function saveProgress(){ if(!STU.grade||!STU.name) return; clearTimeout(_saveT);
   _saveT=setTimeout(()=>{ const done=[]; ERA_SET.forEach(E=>E.dests.forEach(d=>{ if(d.done) done.push(E.id+':'+d.k); }));
     fetch('/api/worldhist/progress',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({grade:STU.grade,name:STU.name,center:STU.center,data:{wallet,ammo,eraIdx,done}})}).catch(()=>{}); },1200); }
+      body:JSON.stringify({grade:STU.grade,name:STU.name,center:STU.center,data:{wallet,ammo,eraIdx,done,bonus:[...bonusSet]}})}).catch(()=>{}); },1200); }
 async function loadProgress(){ if(!STU.grade||!STU.name) return;
   try{ const r=await fetch('/api/worldhist/progress?grade='+encodeURIComponent(STU.grade)+'&name='+encodeURIComponent(STU.name));
     const j=await r.json(); const d=(j&&j.data)||{};
     if(typeof d.wallet==='number') wallet=d.wallet;
     if(typeof d.ammo==='number') ammo=d.ammo;
     if(Array.isArray(d.done)){ const set=new Set(d.done); ERA_SET.forEach(E=>E.dests.forEach(dd=>{ if(set.has(E.id+':'+dd.k)) dd.done=true; })); }
+    if(Array.isArray(d.bonus)) d.bonus.forEach(k=>bonusSet.add(k));
+    // 완료했지만 보너스 미수집 단원 → 이모티콘 다시 띄움(미수집분 유지)
+    ERA_SET.forEach(E=>E.dests.forEach(dd=>{ if(dd.done && !bonusSet.has(dd.k)) spawnUnitFloat(dd.k,dd.e); }));
     if(typeof d.eraIdx==='number' && ERA_SET[d.eraIdx]) eraIdx=d.eraIdx;
   }catch(e){} }
 let wallet=0;                          // 🛂 스탬프 지갑(서버 저장 로드로 덮어씀)
 const myOrders=[];                     // 응모 내역(프로토타입 로컬 — 실앱에선 CU SnackOrder로 전송)
 const AMMO_MAX=50;                      // 🔫 레이저 탄약 한도
 let ammo=AMMO_MAX;                      // 격추용. 단원 완료 시 재장전
+const bonusSet=new Set();              // 🏅 보너스 이모티콘 수집 완료한 단원키(1회성)
+function spawnUnitFloat(k,e){          // 완료 단원 이모티콘을 우주에 띄움
+  const sp=document.querySelector('.space'); if(!sp) return;
+  if(document.querySelector('.ufloat[data-unit="'+k+'"]')) return;   // 중복 방지
+  const el=document.createElement('div'); el.className='ufloat'; el.textContent=e; el.dataset.unit=k;
+  const dir=Math.random()<0.5?1:-1;
+  el.style.setProperty('--sx',dir); el.style.setProperty('--x0',(dir>0?-12:112)+'vw'); el.style.setProperty('--x1',(dir>0?112:-12)+'vw');
+  el.style.top=(10+Math.random()*68)+'vh';
+  el.style.animation='flyAcross '+(20+Math.random()*16)+'s linear infinite';
+  sp.appendChild(el);
+}
 function updateAmmo(){ const f=document.getElementById('ammoFill'), n=document.getElementById('ammoNum'), w=document.getElementById('ammoWrap');
   if(!f) return; f.style.width=(Math.max(0,ammo)/AMMO_MAX*100)+'%'; n.textContent=Math.max(0,ammo);
   w.classList.toggle('low', ammo<=15 && ammo>0); w.classList.toggle('empty', ammo<=0); }
@@ -670,7 +760,8 @@ for(let i=0;i<TW*TH;i++){ const ti=i*4;
   if(texData[ti+1]>texData[ti+2]+6 && Math.random()<0.045) lightMask[i]=0.55+Math.random()*0.45; }
 
 /* ===== 구면 렌더(픽셀 매핑 + 음영), 저해상 버퍼 후 확대 ===== */
-const GW=360, gcx=GW/2, gR=GW/2-1;
+const GW=300, gcx=GW/2, gR=GW/2-1;
+let _sphN=0;   // 지구본은 격프레임(≈30fps)만 재계산 — 메인스레드 부하↓(커서 끊김 방지)
 const gb=document.createElement('canvas'); gb.width=GW; gb.height=GW; const gctx=gb.getContext('2d');
 const gimg=gctx.createImageData(GW,GW); const gpx=gimg.data;
 // 광원(시점 기준 좌상단 전면) → 낮/밤 명암
@@ -770,8 +861,8 @@ function draw(){
   // 대기광
   let atm=ctx.createRadialGradient(cx,cy,R*0.82,cx,cy,R*1.14); atm.addColorStop(0,'rgba(120,180,255,0)'); atm.addColorStop(.6,'rgba(120,180,255,.18)'); atm.addColorStop(1,'rgba(90,150,255,.42)');
   ctx.fillStyle=atm; ctx.beginPath(); ctx.arc(cx,cy,R*1.14,0,7); ctx.fill();
-  // 사실적 지구(텍스처 + 음영)
-  renderSphere();
+  // 사실적 지구(텍스처 + 음영) — 비행 중엔 매 프레임, 평소엔 격프레임만 재계산
+  if(flying || ((_sphN++ & 1)===0)) renderSphere();
   ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.clip();
   ctx.imageSmoothingEnabled=true; ctx.drawImage(gb,cx-R,cy-R,R*2,R*2); ctx.restore();
   // 지역 폭풍(비+번개)
@@ -804,7 +895,7 @@ function tick(ts){
     cv.style.transform='scale('+zoom.toFixed(3)+')';
     if(t>=1){ flying=false; rot=((flyTo%360)+360)%360; here=pendingIdx;
       document.getElementById('hudHere').textContent=DEST[pendingIdx].nm;
-      warpOff(); holding=true; setTimeout(()=>openCard(pendingIdx),240); }
+      warpOff(); holding=true; setTimeout(()=>openLearning(pendingIdx),240); }
   } else if(!dragging && !holding){ rot=(rot+spin+yokeDeflect*2.4)%360; }
   draw(); requestAnimationFrame(tick);
 }
@@ -815,7 +906,7 @@ function wrapParentLeft(){ return document.querySelector('.globe-wrap').getBound
 function wrapParentTop(){ return document.querySelector('.globe-wrap').getBoundingClientRect().top; }
 
 function flyTo_(i){ if(flying) return; const d=DEST[i];
-  if(here===i){ openCard(i); return; }
+  if(here===i){ openLearning(i); return; }
   flyFrom=rot; // 목적지 경도를 정면(화면 중앙 rl=0)에 오게 → rot=lon
   let target=d.lon; let diff=((target-rot+540)%360)-180; flyTo=rot+diff+360; // +한 바퀴(돌진)
   flyStart=performance.now(); pendingIdx=i; flying=true;
@@ -872,6 +963,16 @@ cv.addEventListener('pointercancel',()=>dragging=false);
     for(const el of document.querySelectorAll('.ship')){ if(el.dataset.dead) continue; const r=el.getBoundingClientRect();
       if(r.width && x>=r.left-7&&x<=r.right+7&&y>=r.top-7&&y<=r.bottom+7) return el; } return null;
   }
+  function hitFloat(x,y){   // 🏅 완료 단원 보너스 이모티콘 명중
+    for(const el of document.querySelectorAll('.ufloat')){ const r=el.getBoundingClientRect();
+      if(r.width && x>=r.left-9&&x<=r.right+9&&y>=r.top-9&&y<=r.bottom+9) return el; } return null;
+  }
+  function collectFloat(el){   // 맞히면 그 단원 4지선다 퀴즈 → 정답 시 +1 스탬프 · 1회성(사라지면 끝)
+    const r=el.getBoundingClientRect(); explode(r.left+r.width/2, r.top+r.height/2);
+    const k=el.dataset.unit; if(k) bonusSet.add(k); el.remove(); saveProgress();
+    const d=findDestByKey(k);
+    openQuiz(1, '🏅 '+(d?d.nm:'완료 단원')+' 복습 퀴즈', d?{q:d.q,c:d.c,a:d.a}:null);
+  }
   // 🪐 행성 체력(에너지바) — 큰 행성 300발, 좌하단 200발
   function updatePBar(p){ const i=p.querySelector('.pbar i'); if(!i) return; const r=Math.max(0,p._hp)/p._max;
     i.style.width=(r*100)+'%'; i.style.background = r>0.5?'#49e07a' : r>0.2?'#ff9b2e':'#ff4a5a'; p.classList.toggle('crit', r<=0.2); }
@@ -900,6 +1001,8 @@ cv.addEventListener('pointercancel',()=>dragging=false);
     setTimeout(()=>{ b.style.opacity='0'; }, 760);
     setTimeout(()=>b.remove(), 900);
     setTimeout(()=>{   // 도착 순간 판정
+      const uf=hitFloat(tx,ty);
+      if(uf){ collectFloat(uf); return; }   // 🏅 완료 단원 보너스 이모티콘 → +1 스탬프(1회성)
       const sh=hitShip(tx,ty);
       if(sh){ const r=sh.getBoundingClientRect(), cx2=r.left+r.width/2, cy2=r.top+r.height/2;
         explode(cx2,cy2); killShip(sh); openShipQuiz(); }   // 격추 → 세계사 문제(맞히면 스탬프 1)
@@ -933,6 +1036,12 @@ cv.addEventListener('pointercancel',()=>dragging=false);
     if(e.target.closest('button, .dbtn, .chip-btn, .sw, .yoke, .era-pop, .ov, .card, .store, a, input, .knob, .store-x')) return;
     fire(e.clientX, e.clientY);
   });
+
+  // 🎯 레티클 커서 — 시스템 커서 숨기고 DOM 요소로 직접(섞임 방지, GPU 합성)
+  const ret=document.createElement('div'); ret.className='reticle'; document.body.appendChild(ret);
+  addEventListener('pointermove',e=>{ ret.style.display='block'; ret.style.transform='translate('+e.clientX+'px,'+e.clientY+'px)'; },{passive:true});
+  addEventListener('pointerdown',e=>{ ret.style.display='block'; ret.style.transform='translate('+e.clientX+'px,'+e.clientY+'px)'; },{passive:true});
+  document.addEventListener('mouseleave',()=>{ ret.style.display='none'; });
 })();
 
 // 🎨 테두리 색 스위치 — 3개 토글 조합으로 캐노피 색 결정(섞임)
@@ -955,11 +1064,36 @@ function wireSwitches(){
 }
 
 function renderDests(){
-  document.getElementById('dests').innerHTML='<div class="dh">🧳 여행지 선택</div>'+DEST.map((d,i)=>`
+  document.getElementById('dests').innerHTML='<div class="dh">🧳 단원 목차 — 여행지 선택</div>'+DEST.map((d,i)=>`
     <button class="dbtn ${d.done?'done':''}" onclick="flyTo_(${i})">
-      <span class="de">${d.e}</span><span><span class="dn">${d.nm}</span><br><span class="dp">${d.place}</span></span>
-      <span class="era">${d.era}</span></button>`).join('');
+      <span class="de">${d.e}</span><span class="dinfo"><span class="dn">${(i+1)}. ${d.nm}</span><br><span class="dp">${d.place}</span></span>
+      <span class="era ${d.done?'ok':'todo'}">${d.done?'완료':'미완료'}</span></button>`).join('');
   document.getElementById('passport').innerHTML=DEST.map(d=>`<div class="stamp ${d.done?'on':''}">${d.done?d.e:'❔'}</div>`).join('');
+}
+// 📖 단원 도착 → 본문학습 페이지(4탭) 큰 팝업
+function openLearning(i){ const d=DEST[i];
+  const ov=document.createElement('div'); ov.className='learn-ov';
+  ov.innerHTML='<div class="learn-box"><button class="learn-x">✕ 닫기</button>'
+    +'<iframe class="learn-if" src="/BRAINUP/worldhist/unit.html?unit='+encodeURIComponent(d.k)+'" title="세계사 단원 학습"></iframe></div>';
+  document.body.appendChild(ov);
+  document.documentElement.classList.add('learning');
+  const close=()=>{ if(ov._closed) return; ov._closed=true;
+    try{ window.closeUnitModal=null; }catch(e){}                                                   // 전역 핸들러 정리
+    ov.remove(); document.documentElement.classList.remove('learning');
+    cv.style.transition='transform .7s cubic-bezier(.3,.9,.3,1)'; cv.style.transform='scale(1)';   // 지구본 줌 아웃
+    setTimeout(()=>{ holding=false; cv.style.transition='none'; },720);                            // 자전 재개
+    completeUnit(i); };
+  window.closeUnitModal=close;   // 🌍 unit.html 분석리포트 제출 자동닫기가 호출 → 지구본으로 복귀
+  ov.querySelector('.learn-x').onclick=close;
+  ov.addEventListener('click',e=>{ if(e.target===ov) close(); });
+}
+// 단원 학습 완료 처리(현재: 학습창 닫으면 완료 — 추후 실제 완료 신호로 교체)
+function completeUnit(i){ const d=DEST[i]; if(d.done) return;
+  d.done=true; stamps++; wallet++; ammo=AMMO_MAX; updateAmmo(); addReward(i);
+  renderDests(); updateHud(); confetti(); conquerFx(d.nm+' 학습 완료!'); stampFx(1);
+  spawnUnitFloat(d.k, d.e);   // 🏅 완료 이모티콘을 우주에 띄움(맞히면 +1, 1회성)
+  saveProgress();
+  if(stamps>=DEST.length) setTimeout(win,600);
 }
 function openCard(i){ const d=DEST[i]; let answered=d.done;
   document.getElementById('card').innerHTML=`
@@ -1008,9 +1142,10 @@ function stampFx(n){ const el=document.getElementById('stampfx'); if(!el) return
   setTimeout(()=>el.classList.remove('show'),1500); }
 function openShipQuiz(){ openQuiz(1,'🛸💥 적 우주선 격추!'); }
 function openPlanetQuiz(){ openQuiz(5,'🪐💥 행성 파괴!'); }
-function openQuiz(reward, title){
+function findDestByKey(k){ for(const E of ERA_SET){ for(const d of E.dests){ if(d.k===k) return d; } } return null; }
+function openQuiz(reward, title, qObj){
   const ov=document.getElementById('quizOv'); if(ov.classList.contains('show')) return;  // 한 번에 하나
-  const q=QUIZ_BANK[(Math.random()*QUIZ_BANK.length)|0]; let answered=false;
+  const q=(qObj && qObj.q && qObj.c) ? qObj : QUIZ_BANK[(Math.random()*QUIZ_BANK.length)|0]; let answered=false;
   const box=document.getElementById('quizBox');
   box.innerHTML=`<div class="hero" style="background:linear-gradient(135deg,rgba(57,255,20,.16),rgba(127,212,255,.12))">
       <div class="big">${title.split(' ')[0]}</div><h2 style="margin:6px 0 0">${title.replace(/^\S+\s/,'')}</h2><div class="place">세계사 문제를 맞히면 🛂 스탬프 ${reward}개 획득</div></div>
