@@ -41,6 +41,9 @@ function isGateQuizTargetUnit(unitCode) {
   if (unitCode.startsWith('grade')) return false;
   // 한국사 방학특강은 'kh_'로 시작 (예: kh_01 ~ kh_20)
   if (unitCode.startsWith('kh_')) return false;
+  // 🌍 세계사 타임머신(a01~c20)은 게임 내 자체 진행이라 형성평가 대상에서 제외
+  //    (완료는 LearningLog에 기록되지만 출제 파서가 a01 형식을 못 읽어 "완료됐는데 출제불가" 오류 유발)
+  if (/^[amc][0-9]{2}$/.test(unitCode)) return false;
   return true;
 }
 
@@ -16853,11 +16856,13 @@ app.post("/api/log", async (req, res) => {
     const existingLog = await LearningLog.findOne({ grade, name, unit });
     const isFirstCompletion = !existingLog && completed === true;
 
+    // 🌍 세계사 타임머신 단원(a/m/c + 두 자리)은 시리즈를 BRAIN세계사로 강제(클라이언트가 BRAIN업으로 보내는 문제 교정)
+    const _seriesFinal = /^[amc][0-9]{2}$/i.test(unit) ? 'BRAIN세계사' : (series || "");
     const logData = {
       grade,
       name,
       school: school || "",
-      series: series || "",
+      series: _seriesFinal,
       unit,
       radar: radar || undefined,
       completed: completed === true,  // 명시적으로 true인지 확인
@@ -16998,7 +17003,8 @@ app.post("/api/log", async (req, res) => {
           };
           const subjectMatch = unit.match(/^(?:on_|fit_|deep_)?([a-z]+\d?)/i);
           const subjectKey = subjectMatch ? subjectMatch[1].toLowerCase() : '';
-          const subject = subjectMap[subjectKey] || '';
+          // 🌍 세계사 타임머신(a/m/c + 두 자리)
+          const subject = /^[amc][0-9]{2}$/i.test(unit) ? '세계사' : (subjectMap[subjectKey] || '');
 
           // 📱 학부모 알림 발송 (학부모 연락처가 있는 경우만)
           if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false) {
@@ -18409,6 +18415,7 @@ app.get("/admin/logs-old-inline", async (req, res) => {
           // unit 코드에서 시리즈명 추출
           const seriesFromUnit = (function(unit) {
             if (!unit) return 'BRAIN업';
+            if (/^[amc][0-9]{2}$/i.test(unit)) return 'BRAIN세계사';
             if (unit.includes('on_')) return 'BRAIN온';
             if (unit.includes('fit_')) return 'BRAIN핏';
             if (unit.includes('deep_')) return 'BRAIN딥';
@@ -23554,6 +23561,7 @@ app.get("/my-learning", async (req, res) => {
           // 방학특강 BRAIN한국사(kh_/khadv_)는 정규 진도 시리즈가 아니라 특강 성격이므로
           // 어느 시리즈 필터에서든 항상 노출 (학부모/학생 리포트 일치 목적)
           if (unit.startsWith('khadv_') || unit.startsWith('kh_')) return true;
+          if (/^[amc][0-9]{2}$/i.test(unit)) return true; // 🌍 세계사 타임머신도 특강 성격 — 어느 시리즈 필터에서든 노출
           if (series === '전체 시리즈') return true; // 전체 시리즈: 모든 로그 포함
           if (series === 'BRAIN온') return unit.includes('on_');
           if (series === 'BRAIN핏') return unit.includes('fit_');
@@ -25145,13 +25153,14 @@ app.get("/my-learning", async (req, res) => {
             else if (unitCode.includes('on_')) series = 'BRAIN온';
             else if (unitCode.includes('fit_')) series = 'BRAIN핏';
             else if (unitCode.includes('deep_')) series = 'BRAIN딥';
+            else if (/^[amc][0-9]{2}$/.test(unitCode)) series = 'BRAIN세계사';
 
             // 분야
-            const field = fieldMap[subjectKey] || '기타';
+            const field = (/^[amc][0-9]{2}$/.test(unitCode)) ? '세계사' : (fieldMap[subjectKey] || '기타');
 
             // 단원명 (UNIT_TITLES에서 풀네임 가져오기)
             // 과목명 + 번호 형태로 기본값 생성
-            let shortName = unitCode;
+            let shortName = /^[amc][0-9]{2}$/.test(unitCode) ? '세계사' : unitCode;
             if (unitCode && unitCode.includes('_')) {
               const parts = unitCode.split('_');
               let sk = parts[0];
@@ -25232,7 +25241,7 @@ app.get("/my-learning", async (req, res) => {
 
             // 어휘 학습 페이지 URL 생성
             const folder = folderMap[subjectKey] || 'science';
-            const vocabPageUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html?tab=vocab';
+            const vocabPageUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode + '&tab=vocab' : '/BRAINUP/' + folder + '/' + unitCode + '.html?tab=vocab');
 
             tableHtml += '<tr>';
             tableHtml += '<td>' + (idx + 1) + '</td>';
@@ -25337,7 +25346,7 @@ app.get("/my-learning", async (req, res) => {
             }
 
             // 단원명 (짧은 형태)
-            let shortName = unitCode;
+            let shortName = /^[amc][0-9]{2}$/.test(unitCode) ? '세계사' : unitCode;
             if (unitCode && unitCode.includes('_')) {
               const parts = unitCode.split('_');
               let sk = parts[0];
@@ -25425,7 +25434,7 @@ app.get("/my-learning", async (req, res) => {
                   'people': 'person', 'people1': 'person', 'people2': 'person', 'person1': 'person', 'person2': 'person'
                 };
                 const folder = folderMap[subject] || 'social';
-                const unitUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html';
+                const unitUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode : '/BRAINUP/' + folder + '/' + unitCode + '.html');
                 window.location.href = unitUrl;
               }
             });
@@ -25693,10 +25702,11 @@ app.get("/my-learning", async (req, res) => {
                 else if (unitCode.includes('on_')) series = 'BRAIN온';
                 else if (unitCode.includes('fit_')) series = 'BRAIN핏';
                 else if (unitCode.includes('deep_')) series = 'BRAIN딥';
+            else if (/^[amc][0-9]{2}$/.test(unitCode)) series = 'BRAIN세계사';
 
-                const field = fieldMap[subjectKey] || '기타';
+                const field = (/^[amc][0-9]{2}$/.test(unitCode)) ? '세계사' : (fieldMap[subjectKey] || '기타');
 
-                let shortName = unitCode;
+                let shortName = /^[amc][0-9]{2}$/.test(unitCode) ? '세계사' : unitCode;
                 if (unitCode && unitCode.includes('_')) {
                   const parts = unitCode.split('_');
                   let sk = parts[0];
@@ -25761,8 +25771,8 @@ app.get("/my-learning", async (req, res) => {
                 const vocabScoreDisplay = vocabScorePercent > 0 ? vocabScorePercent + '점' : '-';
 
                 const folder = folderMap[subjectKey] || 'science';
-                const unitUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html';
-                const vocabPageUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html?tab=vocab';
+                const unitUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode : '/BRAINUP/' + folder + '/' + unitCode + '.html');
+                const vocabPageUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode + '&tab=vocab' : '/BRAINUP/' + folder + '/' + unitCode + '.html?tab=vocab');
 
                 // 공유 모드가 아닐 때만 클릭 가능
                 if (${isSharedMode}) {
@@ -25941,8 +25951,9 @@ app.get("/my-learning", async (req, res) => {
             else if (unitCode.includes('on_')) series = 'BRAIN온';
             else if (unitCode.includes('fit_')) series = 'BRAIN핏';
             else if (unitCode.includes('deep_')) series = 'BRAIN딥';
-            const field = fieldMap[subjectKey] || '기타';
-            let shortName = unitCode;
+            else if (/^[amc][0-9]{2}$/.test(unitCode)) series = 'BRAIN세계사';
+            const field = (/^[amc][0-9]{2}$/.test(unitCode)) ? '세계사' : (fieldMap[subjectKey] || '기타');
+            let shortName = /^[amc][0-9]{2}$/.test(unitCode) ? '세계사' : unitCode;
             if (unitCode && unitCode.includes('_')) {
               const parts = unitCode.split('_');
               let sk = parts[0], ns = parts[1];
@@ -25991,7 +26002,7 @@ app.get("/my-learning", async (req, res) => {
             }
             const vocabScoreDisplay = vocabScorePercent > 0 ? vocabScorePercent + '점' : '-';
             const folder = folderMap[subjectKey] || 'science';
-            const unitUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html';
+            const unitUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode : '/BRAINUP/' + folder + '/' + unitCode + '.html');
             if (${isSharedMode}) {
               tableHtml += '<tr style="cursor:default;">';
             } else {
@@ -26320,7 +26331,7 @@ app.get("/my-learning", async (req, res) => {
             else if (avgScore >= 7) { badgeClass = 'badge-normal'; badgeText = '보통'; }
             else { badgeClass = 'badge-encourage'; badgeText = '격려'; }
 
-            let shortName = unitCode;
+            let shortName = /^[amc][0-9]{2}$/.test(unitCode) ? '세계사' : unitCode;
             if (unitCode && unitCode.includes('_')) {
               const parts = unitCode.split('_');
               let sk = parts[0];
@@ -26396,7 +26407,7 @@ app.get("/my-learning", async (req, res) => {
                   subject = parts[1];
                 }
                 const folder = folderMap[subject] || 'social';
-                const unitUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html';
+                const unitUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode : '/BRAINUP/' + folder + '/' + unitCode + '.html');
                 window.location.href = unitUrl;
               }
             });
@@ -26523,6 +26534,7 @@ app.get("/my-learning", async (req, res) => {
 
         function getVocabSubjectColor(unitCode) {
           if (!unitCode) return '#888';
+          if (/^[amc][0-9]{2}$/.test(unitCode)) return '#f0a93a'; // 🌍 세계사
           const parts = unitCode.split('_');
           let subjectKey = parts[0];
 
@@ -26537,6 +26549,7 @@ app.get("/my-learning", async (req, res) => {
 
         function getVocabSubjectName(unitCode) {
           if (!unitCode) return '기타';
+          if (/^[amc][0-9]{2}$/.test(unitCode)) return '세계사 ' + parseInt(unitCode.slice(1), 10) + '강'; // 🌍
           const parts = unitCode.split('_');
           let subjectKey = parts[0];
           let unitNum = '';
@@ -26770,7 +26783,7 @@ app.get("/my-learning", async (req, res) => {
 
             // 어휘 학습 페이지 URL 생성
             const folder = folderMap[subjectKey] || 'science';
-            const vocabPageUrl = '/BRAINUP/' + folder + '/' + item.unit + '.html?tab=vocab';
+            const vocabPageUrl = (/^[amc][0-9]{2}$/.test(item.unit) ? '/BRAINUP/worldhist/unit.html?unit=' + item.unit + '&tab=vocab' : '/BRAINUP/' + folder + '/' + item.unit + '.html?tab=vocab');
 
             // 공유 모드에서는 cursor와 클릭 비활성화
             const vocabBarCursor = ${isSharedMode} ? 'default' : 'pointer';
@@ -26906,6 +26919,7 @@ app.get("/my-learning", async (req, res) => {
 
         // 단원 코드를 단원명으로 변환
         function getUnitDisplayName(unitCode) {
+          if (/^[amc][0-9]{2}$/.test(unitCode)) return '세계사 ' + (UNIT_TITLES[unitCode] || (parseInt(unitCode.slice(1), 10) + '강')); // 🌍
           if (!unitCode || !unitCode.includes('_')) return unitCode;
           const parts = unitCode.split('_');
           let subjectKey = parts[0];
@@ -27004,6 +27018,7 @@ app.get("/my-learning", async (req, res) => {
           // unit code로 시리즈 판단하는 함수
           function getSeriesFromUnit(unitCode) {
             if (!unitCode) return 'BRAIN업';
+            if (/^[amc][0-9]{2}$/.test(unitCode)) return 'BRAIN세계사';
             if (unitCode.startsWith('on_')) return 'BRAIN온';
             if (unitCode.startsWith('fit_')) return 'BRAIN핏';
             if (unitCode.startsWith('deep_')) return 'BRAIN딥';
@@ -27018,6 +27033,7 @@ app.get("/my-learning", async (req, res) => {
               const dt = new Date(item.submittedAt);
               if (dt < _monthStartCal || dt > _monthEndCal) return false;
               // 시리즈 필터링
+              if (/^[amc][0-9]{2}$/.test(item.unit)) return true; // 🌍 세계사는 항상 노출
               if (currentSelectedSeries && currentSelectedSeries !== 'all') {
                 const itemSeries = getSeriesFromUnit(item.unit);
                 return itemSeries === currentSelectedSeries;
@@ -27032,6 +27048,7 @@ app.get("/my-learning", async (req, res) => {
               if (!weekDates.includes(itemDateStr)) return false;
 
               // 시리즈 필터링
+              if (/^[amc][0-9]{2}$/.test(item.unit)) return true; // 🌍 세계사는 항상 노출
               if (currentSelectedSeries && currentSelectedSeries !== 'all') {
                 const itemSeries = getSeriesFromUnit(item.unit);
                 return itemSeries === currentSelectedSeries;
@@ -27051,6 +27068,7 @@ app.get("/my-learning", async (req, res) => {
               if (itemDateStr !== selectedDateStr) return false;
 
               // 시리즈 필터링 (currentSelectedSeries가 'all'이 아니면 해당 시리즈만)
+              if (/^[amc][0-9]{2}$/.test(item.unit)) return true; // 🌍 세계사는 항상 노출
               if (currentSelectedSeries && currentSelectedSeries !== 'all') {
                 const itemSeries = getSeriesFromUnit(item.unit);
                 return itemSeries === currentSelectedSeries;
@@ -27358,7 +27376,7 @@ app.get("/my-learning", async (req, res) => {
               badgeText = '격려';
             }
 
-            let shortName = unitCode;
+            let shortName = /^[amc][0-9]{2}$/.test(unitCode) ? '세계사' : unitCode;
             if (unitCode && unitCode.includes('_')) {
               const parts = unitCode.split('_');
               let sk = parts[0];
@@ -27437,7 +27455,7 @@ app.get("/my-learning", async (req, res) => {
                   'people': 'person', 'people1': 'person', 'people2': 'person', 'person1': 'person', 'person2': 'person'
                 };
                 const folder = folderMap[subject] || 'social';
-                const unitUrl = '/BRAINUP/' + folder + '/' + unitCode + '.html';
+                const unitUrl = (/^[amc][0-9]{2}$/.test(unitCode) ? '/BRAINUP/worldhist/unit.html?unit=' + unitCode : '/BRAINUP/' + folder + '/' + unitCode + '.html');
                 window.location.href = unitUrl;
               }
             });
@@ -27701,6 +27719,7 @@ app.get("/my-learning", async (req, res) => {
           // unit 코드에서 시리즈명 추출
           const seriesFromUnit = (function(unit) {
             if (!unit) return 'BRAIN업';
+            if (/^[amc][0-9]{2}$/i.test(unit)) return 'BRAIN세계사';
             if (unit.includes('on_')) return 'BRAIN온';
             if (unit.includes('fit_')) return 'BRAIN핏';
             if (unit.includes('deep_')) return 'BRAIN딥';
@@ -29037,6 +29056,7 @@ app.get("/my-learning", async (req, res) => {
           if (series === 'all') return logs;
           return logs.filter(log => {
             if (!log.unit) return false;
+            if (/^[amc][0-9]{2}$/i.test(log.unit)) return series === 'BRAIN세계사'; // 🌍 세계사 타임머신(전체 탭은 위에서 통과)
             if (series === 'BRAIN온') return log.unit.includes('on_');
             if (series === 'BRAIN핏') return log.unit.includes('fit_');
             if (series === 'BRAIN딥') return log.unit.includes('deep_');
@@ -29069,6 +29089,7 @@ app.get("/my-learning", async (req, res) => {
         // ===== 단원 코드로 학습 페이지 경로 생성 =====
         function getUnitPath(unitCode, series) {
           if (!unitCode) return null;
+          if (/^[amc][0-9]{2}$/.test(unitCode)) return '/BRAINUP/worldhist/unit.html?unit=' + unitCode; // 🌍 세계사
 
           // 시리즈별 폴더 매핑 (BRAIN핏, BRAIN온, BRAIN딥 모두 BRAINUP 폴더 사용)
           const seriesFolders = {
