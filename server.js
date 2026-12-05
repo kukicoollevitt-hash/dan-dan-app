@@ -50393,6 +50393,74 @@ app.post("/api/creative-ocr", async (req, res) => {
   }
 });
 
+// 🎤 겨울학기 작사왕 OCR — 손글씨 도전지에 쓴 "노래 가사"를 그대로 전사해 단일 텍스트로 반환
+// 창의활동 OCR과 동일 패턴(이미지 미저장, workbookVisionOcr 재사용). 가사는 줄바꿈이 핵심이라 \n 보존.
+app.post("/api/lyricist-ocr", async (req, res) => {
+  try {
+    const { imageBase64 } = req.body || {};
+    if (!imageBase64) {
+      return res.status(400).json({ ok: false, message: "이미지가 전송되지 않았습니다." });
+    }
+    const dataUrl = imageBase64.startsWith('data:')
+      ? imageBase64
+      : `data:image/jpeg;base64,${imageBase64}`;
+
+    const systemPrompt = `당신은 한글 손글씨 OCR 전문가입니다.
+첨부된 사진은 "브레인 겨울학기 작사왕 도전지" 한 페이지이거나, 학생이 노트/종이에 손으로 쓴 노래 가사입니다.
+
+양식 구조(도전지인 경우):
+- 상단: 이름/학년/센터 칸, "🎵 제목" 칸, "💡 추천 키워드" 박스 (인쇄 — 인식 대상 아님)
+- "🎵 노래 가사 쓰기": 줄 라인 위에 학생이 손으로 쓴 노래 가사 본문
+- 하단: "💗 메시지" 칸
+- 인식 대상: **"노래 가사 쓰기" 영역에 학생이 손으로 쓴 가사 본문만**
+  (도전지 양식이 아니라 자유 종이면, 사진 속 손글씨 가사 전체를 전사)
+
+== 인식 원칙 ==
+- 가사 본문만 추출하세요. 제목 칸, 이름/학년/센터, 키워드 박스, 메시지 칸, 인쇄된 라벨·헤더는 모두 무시.
+- 이것은 "전사(transcription)" 작업입니다. **한 글자 한 글자 보이는 그대로** 옮기세요.
+- **절대 문장을 다듬거나 자연스럽게 고치지 마세요.** 학생 가사가 어색하거나 문법이 틀리거나 운율이 안 맞아도 그대로. 유의어 교체·시적 윤색 금지.
+- **상식이나 문맥으로 안 보이는 부분을 지어내지 마세요.** 사진에서 읽은 글자만 쓰세요.
+- **종이 뒷면이 비쳐 보이는 희미한 글자(비침)는 절대 읽지 마세요.** 진한 손글씨만 추출 대상.
+- 가사는 줄바꿈(행 구분)이 매우 중요합니다 — 학생이 줄을 바꿔 쓴 그대로 \\n으로 표시하세요. 후렴/연 사이 빈 줄도 그대로 유지.
+- 학생이 쓴 띄어쓰기·문장부호·영문/숫자/특수문자는 그대로.
+- 한 글자가 명백히 흐려 도저히 구분 안 되면 그 글자만 □로 두고, 나머지를 매끄럽게 재구성하지 마세요.
+- 추측이 50% 미만이면 차라리 빈 문자열로. 가사 영역이 비어 있으면 빈 문자열.
+
+== ⚠️ 각색(문맥 재구성) 절대 금지 — 최우선 규칙 ==
+- 목표는 "읽기 좋은 가사"가 아니라 "사진에 적힌 글자 그대로"입니다. 비문·오타·앞뒤가 안 맞아도 절대 매끄럽게 바꾸지 마세요.
+- 확실히 안 보이는 글자는 그 자리에 □(네모)를 쓰세요. 문맥으로 그럴듯한 글자를 채워 넣는 것은 금지입니다.
+- "이런 가사겠지" 하고 행을 완성하거나 보완하지 마세요. 또렷하게 보이는 데까지만 쓰세요.
+- 지어내느니 □로 비우세요.
+
+응답은 반드시 다음 JSON 한 객체로만 (다른 설명 없이):
+{ "text": "..." }`;
+
+    const ocr = await workbookVisionOcr({
+      systemPrompt,
+      userText: "이 사진에서 학생이 손으로 쓴 '노래 가사' 본문만 한 글자씩, 줄바꿈까지 그대로 전사해 JSON으로 응답해주세요. 제목/이름/키워드/메시지 칸은 무시하고, 문장을 다듬거나 재구성하지 마세요.",
+      dataUrl,
+      maxTokens: 2000
+    });
+    const aiResponse = ocr.text;
+    console.log(`🎤 [lyricist-ocr] engine=${ocr.engine} 응답 길이:`, aiResponse.length);
+
+    let parsed;
+    try { parsed = JSON.parse(aiResponse); }
+    catch (e) {
+      const m = aiResponse.match(/\{[\s\S]*\}/);
+      parsed = m ? JSON.parse(m[0]) : null;
+    }
+    if (!parsed || typeof parsed.text !== 'string') {
+      return res.status(500).json({ ok: false, message: "AI 응답을 파싱하지 못했습니다.", raw: aiResponse });
+    }
+
+    res.json({ ok: true, text: parsed.text, usage: ocr.usage });
+  } catch (err) {
+    console.error("❌ [lyricist-ocr] 오류:", err);
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 // 🍫 빼빼로데이 11×11 OCR — "나의 꿈 11가지 + 꿈을 위한 실천 11가지" 손글씨를 두 배열로 인식
 app.post("/api/peppero-ocr", async (req, res) => {
   try {

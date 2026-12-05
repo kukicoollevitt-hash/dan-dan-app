@@ -3659,6 +3659,133 @@
         cursor: pointer;
       }
       .lyricist-print-btn:hover { background: #fff5f5; }
+      /* 📷 손글씨 가사 사진 OCR 버튼 (배지형) */
+      .lyricist-ocr-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 13px;
+        margin-top: 10px;
+        background: linear-gradient(135deg, #4facfe, #2f6fed);
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(47, 111, 237, 0.35);
+      }
+      .lyricist-ocr-btn:hover { transform: translateY(-1px); }
+      .lyricist-ocr-badge {
+        background: #fff;
+        color: #2f6fed;
+        font-size: 11px;
+        font-weight: 900;
+        padding: 2px 7px;
+        border-radius: 10px;
+        letter-spacing: 0.5px;
+      }
+      /* 📷 OCR 업로드 모달 */
+      .lyricist-ocr-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 100002;
+        padding: 20px;
+      }
+      .lyricist-ocr-overlay.show { display: flex; animation: lyricFadeIn 0.25s ease; }
+      .lyricist-ocr-card {
+        background: #fff;
+        border-radius: 20px;
+        width: 100%;
+        max-width: 440px;
+        max-height: 92vh;
+        overflow-y: auto;
+        padding: 24px 22px 22px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        position: relative;
+      }
+      .lyricist-ocr-card h3 {
+        margin: 0 0 4px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #2f6fed;
+        text-align: center;
+      }
+      .lyricist-ocr-card .ocr-sub {
+        margin: 0 0 16px;
+        font-size: 12.5px;
+        color: #607d8b;
+        text-align: center;
+        line-height: 1.5;
+      }
+      .lyricist-ocr-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: #eceff1;
+        border: none;
+        color: #546e7a;
+        font-size: 18px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        cursor: pointer;
+      }
+      .lyricist-ocr-pick {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 14px;
+        background: #f0f7ff;
+        border: 2px dashed #90caf9;
+        border-radius: 14px;
+        color: #2f6fed;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .lyricist-ocr-pick:hover { background: #e3f2fd; }
+      .lyricist-ocr-preview {
+        display: none;
+        margin-top: 14px;
+        text-align: center;
+      }
+      .lyricist-ocr-preview img {
+        max-width: 100%;
+        max-height: 240px;
+        border-radius: 12px;
+        border: 1px solid #e0e0e0;
+      }
+      .lyricist-ocr-submit {
+        display: none;
+        width: 100%;
+        padding: 14px;
+        margin-top: 14px;
+        background: linear-gradient(135deg, #4facfe, #2f6fed);
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(47, 111, 237, 0.35);
+      }
+      .lyricist-ocr-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+      .lyricist-ocr-hint {
+        margin: 12px 0 0;
+        font-size: 11px;
+        color: #90a4ae;
+        text-align: center;
+        line-height: 1.5;
+      }
       /* 🎉 작사왕 접수 완료 팝업 */
       .lyricist-success-modal {
         position: fixed;
@@ -4071,6 +4198,10 @@
           <button type="button" class="lyricist-print-btn" onclick="printLyricistSheet()">
             🖨️ 손글씨용 도전지 인쇄하기
           </button>
+          <button type="button" class="lyricist-ocr-btn" onclick="openLyricistOcrModal()">
+            <span class="lyricist-ocr-badge">AI</span>
+            📷 손글씨 가사 사진으로 올리기
+          </button>
           <div class="lyricist-footer">
             나의 가사가 <span class="highlight">진짜</span> 노래가 된다!
           </div>
@@ -4086,6 +4217,24 @@
         <p class="success-sub">참가해 주셔서 감사합니다<br>여러분의 가사가 진짜 노래가 될 수 있어요!</p>
         <div class="success-emoji-row">🐋 🎵 ⭐</div>
         <button type="button" class="success-confirm-btn" onclick="closeLyricistSuccessModal()">확인</button>
+      </div>
+    </div>
+
+    <!-- 📷 손글씨 가사 사진 OCR 업로드 모달 -->
+    <div class="lyricist-ocr-overlay" id="lyricistOcrOverlay" role="dialog" aria-label="사진으로 가사 올리기">
+      <div class="lyricist-ocr-card">
+        <button type="button" class="lyricist-ocr-close" onclick="closeLyricistOcrModal()" aria-label="닫기">✕</button>
+        <h3>📷 손글씨 가사 사진으로 올리기</h3>
+        <p class="ocr-sub">손으로 쓴 노래 가사 사진을 올리면<br>AI가 글자를 읽어 <b>가사 칸에 자동으로 입력</b>해 줘요.</p>
+        <label class="lyricist-ocr-pick" for="lyricistOcrFileInput">🖼️ 사진 파일 불러오기</label>
+        <input type="file" id="lyricistOcrFileInput" accept="image/*" style="display:none" onchange="handleLyricistOcrFile(event)">
+        <div class="lyricist-ocr-preview" id="lyricistOcrPreview">
+          <img id="lyricistOcrPreviewImg" alt="업로드한 사진 미리보기">
+        </div>
+        <button type="button" class="lyricist-ocr-submit" id="lyricistOcrSubmitBtn" onclick="runLyricistOcr()">
+          ✨ 이 사진으로 가사 인식하기
+        </button>
+        <p class="lyricist-ocr-hint">※ 글씨가 선명하고 밝게 찍힐수록 잘 인식돼요.<br>인식 후 가사 칸에서 직접 고칠 수 있어요.</p>
       </div>
     </div>
 
@@ -4298,6 +4447,98 @@
         } finally {
           btn.disabled = false;
           btn.textContent = '🏆 도전 작품 제출하기';
+        }
+      }
+
+      /* ───── 📷 손글씨 가사 사진 OCR ───── */
+      let _lyricistOcrImageData = null;
+      function openLyricistOcrModal() {
+        _lyricistOcrImageData = null;
+        var fi = document.getElementById('lyricistOcrFileInput'); if (fi) fi.value = '';
+        document.getElementById('lyricistOcrPreview').style.display = 'none';
+        var sb = document.getElementById('lyricistOcrSubmitBtn');
+        sb.style.display = 'none'; sb.disabled = false; sb.textContent = '✨ 이 사진으로 가사 인식하기';
+        document.getElementById('lyricistOcrOverlay').classList.add('show');
+      }
+      function closeLyricistOcrModal() {
+        document.getElementById('lyricistOcrOverlay').classList.remove('show');
+      }
+      document.getElementById('lyricistOcrOverlay').addEventListener('click', function(e){
+        if (e.target.id === 'lyricistOcrOverlay') closeLyricistOcrModal();
+      });
+
+      // 업로드 전 클라이언트 리사이즈(최대폭 2400px, JPEG 0.9) — 서버 저장 없이 base64로만 전송
+      function _lyricistOcrResize(file, maxW, quality) {
+        return new Promise(function(resolve){
+          if (window.createImageBitmap) {
+            createImageBitmap(file, { imageOrientation: 'from-image' })
+              .then(function(bmp){ resolve(_lyricistOcrDraw(bmp, bmp.width, bmp.height, maxW, quality)); })
+              .catch(function(){ _lyricistOcrFallback(file, maxW, quality, resolve); });
+          } else {
+            _lyricistOcrFallback(file, maxW, quality, resolve);
+          }
+        });
+      }
+      function _lyricistOcrDraw(src, w, h, maxW, quality) {
+        var scale = w > maxW ? maxW / w : 1;
+        var cw = Math.round(w * scale), ch = Math.round(h * scale);
+        var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+        cv.getContext('2d').drawImage(src, 0, 0, cw, ch);
+        return cv.toDataURL('image/jpeg', quality);
+      }
+      function _lyricistOcrFallback(file, maxW, quality, resolve) {
+        var fr = new FileReader();
+        fr.onload = function(){
+          var img = new Image();
+          img.onload = function(){ resolve(_lyricistOcrDraw(img, img.width, img.height, maxW, quality)); };
+          img.onerror = function(){ resolve(fr.result); };
+          img.src = fr.result;
+        };
+        fr.readAsDataURL(file);
+      }
+      async function handleLyricistOcrFile(e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          _lyricistOcrImageData = await _lyricistOcrResize(file, 2400, 0.9);
+        } catch (err) {
+          alert('이미지를 불러오지 못했어요. 다른 사진으로 시도해 주세요.');
+          return;
+        }
+        document.getElementById('lyricistOcrPreviewImg').src = _lyricistOcrImageData;
+        document.getElementById('lyricistOcrPreview').style.display = 'block';
+        document.getElementById('lyricistOcrSubmitBtn').style.display = 'block';
+      }
+      async function runLyricistOcr() {
+        if (!_lyricistOcrImageData) { alert('먼저 사진을 올려 주세요.'); return; }
+        var ta = document.querySelector('#lyricistForm textarea[name="lyrics"]');
+        if (ta && ta.value.trim() && !confirm('이미 쓴 가사가 있어요. 인식한 가사로 덮어쓸까요?')) return;
+        var sb = document.getElementById('lyricistOcrSubmitBtn');
+        sb.disabled = true; sb.textContent = '⏳ 가사를 읽고 있어요...';
+        try {
+          var res = await fetch('/api/lyricist-ocr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageBase64: _lyricistOcrImageData })
+          });
+          var json = await res.json();
+          if (!res.ok || !json.ok) throw new Error((json && json.message) || '인식 실패');
+          var text = (json.text || '').trim();
+          if (!text) {
+            alert('사진에서 가사를 찾지 못했어요. 글씨가 선명한 사진으로 다시 시도해 주세요.');
+            return;
+          }
+          if (ta) {
+            ta.value = text;
+            ta.dispatchEvent(new Event('input', { bubbles: true })); // 키워드 칩 자동 체크 동기화
+          }
+          closeLyricistOcrModal();
+          if (ta) { ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus(); }
+        } catch (err) {
+          console.error('[lyricist-ocr]', err);
+          alert('❌ 가사 인식에 실패했어요. 잠시 후 다시 시도해 주세요.');
+        } finally {
+          sb.disabled = false; sb.textContent = '✨ 이 사진으로 가사 인식하기';
         }
       }
     </script>
