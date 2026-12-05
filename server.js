@@ -34908,6 +34908,46 @@ const literacyKingStudentStateSchema = new mongoose.Schema({
 literacyKingStudentStateSchema.index({ grade: 1, name: 1 }, { unique: true });
 const LiteracyKingStudentState = mongoose.model('LiteracyKingStudentState', literacyKingStudentStateSchema);
 
+// 🌍 세계사 타임머신 — 학생별 진행 저장(지갑 스탬프/탄약/완료 단원 등)
+const worldHistProgressSchema = new mongoose.Schema({
+  grade: { type: String, required: true },
+  name: { type: String, required: true },
+  center: { type: String, default: '' },
+  data: { type: mongoose.Schema.Types.Mixed, default: {} },  // { wallet, ammo, done:[eraId:k], orders, eraIdx }
+  updatedAt: { type: Date, default: Date.now }
+});
+worldHistProgressSchema.index({ grade: 1, name: 1 }, { unique: true });
+const WorldHistProgress = mongoose.model('WorldHistProgress', worldHistProgressSchema);
+
+// 진행 조회
+app.get('/api/worldhist/progress', async (req, res) => {
+  try {
+    const { grade, name } = req.query || {};
+    if (!grade || !name) return res.status(400).json({ ok: false, message: '학생 정보 필요' });
+    const doc = await WorldHistProgress.findOne({ grade, name });
+    res.json({ ok: true, data: (doc && doc.data) || {} });
+  } catch (e) {
+    console.error('[worldhist/progress GET]', e.message);
+    res.status(500).json({ ok: false });
+  }
+});
+// 진행 저장(업서트)
+app.post('/api/worldhist/progress', async (req, res) => {
+  try {
+    const { grade, name, center, data } = req.body || {};
+    if (!grade || !name) return res.status(400).json({ ok: false, message: '학생 정보 필요' });
+    await WorldHistProgress.updateOne(
+      { grade, name },
+      { $set: { center: center || '', data: data || {}, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[worldhist/progress POST]', e.message);
+    res.status(500).json({ ok: false });
+  }
+});
+
 // 학생 상태 조회 + 일일 0시 보충(오늘 첫 접근 시 잔액을 baseline(10)으로)
 async function getOrInitLkState(grade, name) {
   let state = await LiteracyKingStudentState.findOne({ grade, name });
