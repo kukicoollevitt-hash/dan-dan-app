@@ -13588,7 +13588,7 @@ app.post("/admin/assign-series", async (req, res) => {
     }
 
     // 🔹 센터 권한과 무관하게 모든 센터에서 자유롭게 부여·해제 가능한 시리즈 (BRAIN 입문, BRAIN 서술형 등)
-    const ALWAYS_ALLOWED_VALUES = new Set(['BRAIN입문', 'BRAIN서술형']);
+    const ALWAYS_ALLOWED_VALUES = new Set(['BRAIN입문', 'BRAIN서술형', 'BRAIN내신비문학']);
 
     let finalSeries;
     if (!academyAllowedValues) {
