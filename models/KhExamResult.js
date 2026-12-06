@@ -8,6 +8,9 @@ const KhExamResultSchema = new mongoose.Schema({
   name: { type: String, required: true, index: true },
   phone: { type: String, default: '' },
   academyName: { type: String, default: '', index: true },
+  // 과목 구분: 'korhist'(한국사·기본값) / 'worldhist'(세계사). 세계사는 era('a'/'m'/'c')도 함께 저장
+  subject: { type: String, default: 'korhist', index: true },
+  era: { type: String, default: '' },
 
   // 시험 결과 요약
   score100: { type: Number, required: true, min: 0, max: 100 },  // 100점 환산 점수

@@ -47431,6 +47431,8 @@ app.get('/api/admin/kh-list', requireAdminLogin, async (req, res) => {
 
     const { search, grade, academy, sort = 'date', dir = 'desc', limit = 10, offset = 0 } = req.query;
     const query = {};
+    // 한국사(kh_, khadv_)만 — 세계사(a/m/c 단원)는 /api/admin/wh-list 로 분리
+    query.unit = { $regex: '^kh' };
     if (acFilter) query.academyName = acFilter.academyName;
     else if (academy && academy.trim()) query.academyName = { $regex: academy.trim(), $options: 'i' };
     if (grade && grade.trim()) query.grade = { $regex: grade.trim(), $options: 'i' };
@@ -47509,6 +47511,70 @@ app.get('/api/admin/kh-list', requireAdminLogin, async (req, res) => {
     });
   } catch (err) {
     console.error('[admin/kh-list] 오류:', err);
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
+// 관리자: BRAIN세계사 (타임머신) 학생·단원별 본문학습 완료 목록 — KhSubmission 재사용(단원코드 a/m/c)
+app.get('/api/admin/wh-list', requireAdminLogin, async (req, res) => {
+  try {
+    const acFilter = await getAdminAcademyFilter(req);
+    if (acFilter === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+
+    const { search, grade, academy, sort = 'date', dir = 'desc', limit = 10, offset = 0 } = req.query;
+    const query = {};
+    // 세계사 단원만 — a01~a20(고대중세) / m01~m20(근대) / c01~c20(현대)
+    query.unit = { $regex: '^[amc][0-9]{2}$' };
+    if (acFilter) query.academyName = acFilter.academyName;
+    else if (academy && academy.trim()) query.academyName = { $regex: academy.trim(), $options: 'i' };
+    if (grade && grade.trim()) query.grade = { $regex: grade.trim(), $options: 'i' };
+    if (search) query.name = { $regex: search.trim(), $options: 'i' };
+
+    const sortObj = {};
+    if (sort === 'date') sortObj.updatedAt = dir === 'asc' ? 1 : -1;
+    else if (sort === 'grade') sortObj.grade = dir === 'asc' ? 1 : -1;
+    else if (sort === 'academy') sortObj.academyName = dir === 'asc' ? 1 : -1;
+    else if (sort === 'name') sortObj.name = dir === 'asc' ? 1 : -1;
+    else if (sort === 'unit') sortObj.unit = dir === 'asc' ? 1 : -1;
+    else sortObj.updatedAt = -1;
+
+    const lim = Math.min(parseInt(limit) || 10, 200);
+    const off = Math.max(parseInt(offset) || 0, 0);
+
+    const total = await KhSubmission.countDocuments(query);
+    const items = await KhSubmission.find(query, {
+      grade: 1, name: 1, academyName: 1, unit: 1, updatedAt: 1,
+      'passage.completed': 1, 'passage.completedAt': 1,
+      'vocab.completed': 1, 'vocab.completedAt': 1, 'vocab.score': 1, 'vocab.total': 1,
+      'creative.submitted': 1, 'creative.submittedAt': 1
+    }).sort(sortObj).skip(off).limit(lim).lean();
+
+    const keys = [...new Set(items.map(i => `${i.grade}|${i.name}`))];
+    const users = await User.find({
+      $or: keys.map(k => { const [g, n] = k.split('|'); return { grade: g, name: n }; })
+    }, { grade: 1, name: 1, school: 1 }).lean();
+    const schoolMap = {};
+    users.forEach(u => { schoolMap[`${u.grade}|${u.name}`] = u.school || ''; });
+
+    res.json({
+      ok: true,
+      items: items.map(i => ({
+        grade: i.grade, name: i.name,
+        school: schoolMap[`${i.grade}|${i.name}`] || '',
+        academyName: i.academyName || '',
+        unit: i.unit,
+        unitTitle: UNIT_TITLES[i.unit] || i.unit,
+        completedAt: i.updatedAt,
+        passageDone: !!(i.passage && i.passage.completed),
+        vocabDone: !!(i.vocab && i.vocab.completed),
+        creativeDone: !!(i.creative && i.creative.submitted),
+        vocabScore: i.vocab?.score ?? null,
+        vocabTotal: i.vocab?.total ?? null
+      })),
+      total
+    });
+  } catch (err) {
+    console.error('[admin/wh-list] 오류:', err);
     res.status(500).json({ ok: false, message: '서버 오류' });
   }
 });
@@ -47846,7 +47912,7 @@ app.get('/api/admin/critique-student-detail', requireAdminLogin, async (req, res
 // 시험 결과 저장
 app.post('/api/kh/exam/save', async (req, res) => {
   try {
-    const { grade, name, phone, score100, correctCount, total, passed, durationSeconds, catStats, questions } = req.body;
+    const { grade, name, phone, score100, correctCount, total, passed, durationSeconds, catStats, questions, subject, era } = req.body;
     if (!grade || !name || typeof score100 !== 'number') {
       return res.status(400).json({ ok: false, message: '학생/점수 정보 필요' });
     }
@@ -47855,6 +47921,8 @@ app.post('/api/kh/exam/save', async (req, res) => {
     const doc = await KhExamResult.create({
       grade, name, phone: phone || '',
       academyName: _academyName,
+      subject: subject || 'korhist',   // 세계사='worldhist'
+      era: era || '',                   // 세계사 시대 a/m/c
       score100, correctCount, total,
       passed: !!passed,
       durationSeconds: durationSeconds || 0,
@@ -47872,9 +47940,12 @@ app.post('/api/kh/exam/save', async (req, res) => {
 // 학생 본인 시도 이력
 app.get('/api/kh/exam/my-results', async (req, res) => {
   try {
-    const { grade, name } = req.query;
+    const { grade, name, subject, era } = req.query;
     if (!grade || !name) return res.status(400).json({ ok: false, message: '학생 정보 필요' });
-    const results = await KhExamResult.find({ grade, name }, { __v: 0 })
+    const q = { grade, name };
+    if (subject === 'worldhist') { q.subject = 'worldhist'; if (era) q.era = era; }
+    else { q.$or = [ { subject: 'korhist' }, { subject: { $exists: false } }, { subject: null } ]; }  // 한국사(기존 기록 subject 없음 포함)
+    const results = await KhExamResult.find(q, { __v: 0 })
       .sort({ attemptedAt: -1 }).lean();
     res.json({ ok: true, results });
   } catch (err) {
@@ -48187,6 +48258,8 @@ app.get('/api/admin/kh-exam-list', requireAdminLogin, async (req, res) => {
 
     const { search, grade, academy, sort = 'date', dir = 'desc', limit = 10, offset = 0 } = req.query;
     const query = {};
+    // 한국사 단원평가만 — 세계사(subject:'worldhist')는 /api/admin/wh-exam-list 로 분리
+    query.$or = [{ subject: 'korhist' }, { subject: { $exists: false } }, { subject: null }];
     if (acFilter) query.academyName = acFilter.academyName;
     else if (academy && academy.trim()) query.academyName = { $regex: academy.trim(), $options: 'i' };
     if (grade && grade.trim()) query.grade = { $regex: grade.trim(), $options: 'i' };
@@ -48233,6 +48306,64 @@ app.get('/api/admin/kh-exam-list', requireAdminLogin, async (req, res) => {
     });
   } catch (err) {
     console.error('[admin/kh-exam-list] 오류:', err);
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
+// 관리자: BRAIN세계사 단원평가(20문항) 시도별 기록 — KhExamResult(subject:'worldhist')
+app.get('/api/admin/wh-exam-list', requireAdminLogin, async (req, res) => {
+  try {
+    const acFilter = await getAdminAcademyFilter(req);
+    if (acFilter === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+
+    const { search, grade, academy, sort = 'date', dir = 'desc', limit = 10, offset = 0 } = req.query;
+    const query = { subject: 'worldhist' };
+    if (acFilter) query.academyName = acFilter.academyName;
+    else if (academy && academy.trim()) query.academyName = { $regex: academy.trim(), $options: 'i' };
+    if (grade && grade.trim()) query.grade = { $regex: grade.trim(), $options: 'i' };
+    if (search) query.name = { $regex: search.trim(), $options: 'i' };
+
+    const sortObj = {};
+    if (sort === 'date') sortObj.attemptedAt = dir === 'asc' ? 1 : -1;
+    else if (sort === 'score') sortObj.score100 = dir === 'asc' ? 1 : -1;
+    else if (sort === 'name') sortObj.name = dir === 'asc' ? 1 : -1;
+    else if (sort === 'grade') sortObj.grade = dir === 'asc' ? 1 : -1;
+    else sortObj.attemptedAt = -1;
+
+    const lim = Math.min(parseInt(limit) || 10, 200);
+    const off = Math.max(parseInt(offset) || 0, 0);
+
+    const total = await KhExamResult.countDocuments(query);
+    const items = await KhExamResult.find(query, {
+      grade: 1, name: 1, academyName: 1, score100: 1, correctCount: 1,
+      total: 1, passed: 1, attemptedAt: 1, durationSeconds: 1, catStats: 1, era: 1
+    }).sort(sortObj).skip(off).limit(lim).lean();
+
+    const keys = [...new Set(items.map(i => `${i.grade}|${i.name}`))];
+    const users = await User.find({
+      $or: keys.map(k => { const [g, n] = k.split('|'); return { grade: g, name: n }; })
+    }, { grade: 1, name: 1, school: 1 }).lean();
+    const schoolMap = {};
+    users.forEach(u => { schoolMap[`${u.grade}|${u.name}`] = u.school || ''; });
+
+    res.json({
+      ok: true,
+      items: items.map(i => ({
+        id: i._id,
+        grade: i.grade, name: i.name,
+        school: schoolMap[`${i.grade}|${i.name}`] || '',
+        academyName: i.academyName || '',
+        era: i.era || '',
+        score100: i.score100,
+        correctCount: i.correctCount,
+        total: i.total,
+        passed: i.passed,
+        attemptedAt: i.attemptedAt
+      })),
+      total
+    });
+  } catch (err) {
+    console.error('[admin/wh-exam-list] 오류:', err);
     res.status(500).json({ ok: false, message: '서버 오류' });
   }
 });
