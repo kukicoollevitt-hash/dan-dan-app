@@ -346,8 +346,8 @@
           console.error('[saveUnitProgressToServer] 저장 실패:', result.message);
         }
 
-        // 🇰🇷 BRAIN한국사(kh_*, khadv_*) — 어휘/창의를 전용 KhSubmission에도 저장
-        if (typeof unit === 'string' && (unit.startsWith('kh_') || unit.startsWith('khadv_'))) {
+        // 🇰🇷 BRAIN한국사(kh_*, khadv_*) · 🌍 BRAIN세계사(a/m/c NN) — 어휘/창의를 전용 KhSubmission에도 저장
+        if (typeof unit === 'string' && (unit.startsWith('kh_') || unit.startsWith('khadv_') || /^[amc]\d{2}$/.test(unit))) {
           // 어휘
           if (data && data.vocabState) {
             const vs = data.vocabState;
@@ -459,8 +459,8 @@
         });
         const result = await res.json();
 
-        // 🇰🇷 BRAIN한국사(kh_*) 본문학습 — 전용 KhSubmission에도 저장
-        if (typeof unit === 'string' && unit.startsWith('kh_')) {
+        // 🇰🇷 BRAIN한국사(kh_*) · 🌍 BRAIN세계사(a/m/c NN) 본문학습 — 전용 KhSubmission에도 저장
+        if (typeof unit === 'string' && (unit.startsWith('kh_') || unit.startsWith('khadv_') || /^[amc]\d{2}$/.test(unit))) {
           try {
             await fetch('/api/kh/save-passage', {
               method: 'POST',
@@ -2184,7 +2184,7 @@
       const hintDiv = topicBox.querySelector('.creative-hint');
       if (hintDiv) {
         if (creative.hint) {
-          hintDiv.textContent = creative.hint;
+          hintDiv.innerHTML = creative.hint;   // <b> 등 강조 태그 렌더링 (힌트는 정적 콘텐츠)
           hintDiv.style.display = 'block';
         } else {
           // 힌트가 없으면 숨김
@@ -3214,7 +3214,7 @@
       // 🇰🇷 BRAIN한국사(kh_*, khadv_*) 어휘학습 — 전용 KhSubmission에 저장
       try {
         const _khUnit = window.CUR_UNIT || '';
-        if (typeof _khUnit === 'string' && (_khUnit.startsWith('kh_') || _khUnit.startsWith('khadv_'))) {
+        if (typeof _khUnit === 'string' && (_khUnit.startsWith('kh_') || _khUnit.startsWith('khadv_') || /^[amc]\d{2}$/.test(_khUnit))) {
           const _khStu = getCurrentStudent();
           if (_khStu) {
             const answers = Array.from(blanks).map(bw => (bw.querySelector('.blank-input').value || '').trim());
@@ -4179,7 +4179,7 @@
         // 🇰🇷 BRAIN한국사(kh_*) 창의활동 — 전용 KhSubmission에 저장
         try {
           const _khUnit = window.CUR_UNIT || '';
-          if (typeof _khUnit === 'string' && (_khUnit.startsWith('kh_') || _khUnit.startsWith('khadv_'))) {
+          if (typeof _khUnit === 'string' && (_khUnit.startsWith('kh_') || _khUnit.startsWith('khadv_') || /^[amc]\d{2}$/.test(_khUnit))) {
             const _khStu = getCurrentStudent();
             if (_khStu) {
               // 주제(질문) 추출
