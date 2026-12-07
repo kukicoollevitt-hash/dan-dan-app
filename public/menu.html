@@ -12176,6 +12176,42 @@ if (logoutConfirmBtn) {
       }
     }
 
+    // 🛡️ 불변식: 분야가 선택/저장돼 있는데 세부 과목 열이 비면 다시 그린다.
+    //   세부 과목 렌더가 여러 async 경로(상태복원 setTimeout · 유저정보 fetch 후 applySeriesRestrictions
+    //   · visibilitychange)에 흩어져 있어, 재활성화 때 '단원은 뜨는데 세부 과목만 빈' 레이스가 생김.
+    //   이 함수를 각 경로 끝에서 호출해 자가치유한다. (과목이 이미 있으면 no-op → 정상 상태 무손상)
+    function ensureSubjectsVisible() {
+      try {
+        if (!subjectList || subjectList.children.length > 0) return; // 이미 있으면 건드리지 않음
+        const seriesKey = currentSelectedSeries
+          || document.querySelector('#seriesList .series-item.active')?.dataset.series;
+        if (!seriesKey || seriesKey === 'WRITING100') return;
+        const domainData = domainsBySeries[seriesKey];
+        if (!domainData) return;
+        const savedDomainId = (currentSelectedDomain && currentSelectedDomain.id)
+          || localStorage.getItem('selectedMenuDomain');
+        if (!savedDomainId) return;
+        const dom = domainData.find(d => d.id === savedDomainId);
+        if (!dom) return;
+        // 시리즈가 비활성화 상태면 과목도 비활성 유지 (renderDomains 가드와 동일 기준)
+        const seriesItem = document.querySelector(`#seriesList .series-item[data-series="${seriesKey}"]`);
+        if (seriesItem && seriesItem.classList.contains('disabled')) return;
+        currentSelectedDomain = dom;
+        renderSubjects(seriesKey, dom);
+        // 저장된 세부 과목 다시 하이라이트
+        const savedSub = localStorage.getItem('selectedMenuSubject');
+        if (savedSub) {
+          const savedOff = localStorage.getItem('selectedMenuSubjectOffset');
+          const wantOff = savedOff ? parseInt(savedOff) : null;
+          document.querySelectorAll('.subject-item').forEach(li => {
+            const liOff = li.dataset.offset ? parseInt(li.dataset.offset) : null;
+            li.classList.toggle('active', li.dataset.sub === savedSub && liOff === wantOff);
+          });
+        }
+        console.log('🛡️ [ensureSubjectsVisible] 빈 세부 과목 열 복구:', seriesKey, savedDomainId);
+      } catch (e) { console.warn('[ensureSubjectsVisible] 실패:', e); }
+    }
+
     /* 7. 세부 과목 표시 */
     function renderSubjects(seriesKey, domainObj) {
       subjectList.innerHTML = "";
@@ -14571,6 +14607,8 @@ async function performLogout() {
             renderDomains(currentSeries);
           }
         }
+        // 🛡️ 분야 재적용 후 세부 과목 열이 비어버리는 레이스 자가치유
+        ensureSubjectsVisible();
       } catch (err) {
         console.error('❌ Error applying series restrictions:', err);
       }
@@ -18133,6 +18171,9 @@ async function performLogout() {
 
             // 메인 메뉴의 학습 완료 상태 및 별점 업데이트
             await updateAllLessonStatus();
+
+            // 🛡️ 다른 작업(단원 학습 등) 다녀온 뒤 세부 과목 열이 비어 있으면 복구
+            ensureSubjectsVisible();
 
             visibilityDebounceTimer = null;
           }, 500);
