@@ -99,11 +99,18 @@
         return;
       }
       injectStyle();
+      /* 🔒 재레이아웃(분할 클래스 off/on) 중 각 칸의 스크롤 위치 보존.
+         안 하면 .right-quiz가 흐름→스크롤칸으로 토글되며 scrollTop이 0으로 리셋되어
+         "서술형 작성 중 문제1번으로 화면이동"(태블릿 키보드 resize 유발)이 발생. */
+      var lp = el.querySelector('.left-passage'), rq = el.querySelector('.right-quiz');
+      var lpTop = lp ? lp.scrollTop : 0, rqTop = rq ? rq.scrollTop : 0;
       /* 레이아웃 상단의 문서 기준 위치 → 뷰포트에 딱 맞는 높이 계산 */
       root.classList.remove(CLS);            // 원래 흐름 기준으로 측정
       var top = el.getBoundingClientRect().top + window.scrollY;
       root.style.setProperty('--lc-split-top', Math.max(0, Math.round(top)) + 'px');
       root.classList.add(CLS);
+      if (lp) lp.scrollTop = lpTop;          // 스크롤 복원 (문제칸이 문제1로 튀지 않게)
+      if (rq) rq.scrollTop = rqTop;
       window.scrollTo(0, 0);                 // 페이지 스크롤은 0 고정 (칸 스크롤만 사용)
     }
 
@@ -112,7 +119,14 @@
     window.__lcReadingSplitResume = function () { paused = false; apply(); };
 
     var t = null;
-    function onResize() { clearTimeout(t); t = setTimeout(apply, 150); }
+    function onResize() {
+      /* ✍️ 입력 중(서술형 textarea·빈칸 input 등)에는 재레이아웃 건너뜀 — 태블릿 가상키보드가
+         resize를 유발해 문제칸이 문제1로 튀거나 분할이 해제되는 현상 방지.
+         입력을 끝내고 포커스가 빠지면 다음 resize/탭복귀에서 자연히 재적용됨. */
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT' || ae.isContentEditable)) return;
+      clearTimeout(t); t = setTimeout(apply, 150);
+    }
 
     function init() {
       if (!layoutEl()) return;               // 본문학습 구조 없는 페이지는 무시
