@@ -101,7 +101,7 @@ const shortMeaning = (m) => {
   return parts[0].trim();
 };
 
-// 배열 셔플 (시드 없이 · 결정적일 필요는 없음)
+// 배열 셔플 (시드 없이 · 결정적일 필요는 없음) — 어휘 연결 매칭 등 정답지와 무관한 곳에만 사용
 const shuffle = (arr) => {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -110,6 +110,21 @@ const shuffle = (arr) => {
   }
   return a;
 };
+
+// 🔒 Day별 결정적 셔플 — 학생/교사/정답지 PDF가 각각 따로 생성돼도 동일 순서가 나와야
+//    "활용하기(섞인 문제)"와 "정답지"의 번호-정답이 일치한다. seed = Day 번호.
+const shuffleSeeded = (arr, seed) => {
+  const a = [...arr];
+  let s = (Number(seed) >>> 0) || 1;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+// 단어활용(stage3) 문장 순서 — Day 시드로 고정. 문제 페이지와 정답지가 반드시 이 함수를 공유할 것.
+const stage3Ordered = (DATA) => shuffleSeeded(DATA.stage3 || [], Number(DATA.day) || 1);
 
 // stage2·stage3 문장 렌더 · 정답 자리(칸) 큰 초성 or 정답
 function renderFillSentence(text, target, mode) {
@@ -301,10 +316,10 @@ function pageWriting(DATA, mode, pageNum) {
 /* ═══ 페이지 4·5 · 단어문맥 / 단어활용 ═══ */
 function pageFillStage(DATA, mode, pageNum, stageKey, leftLine1, leftLine2, subtitle, shape) {
   let stage = DATA[stageKey] || [];
-  // 단어활용(stage3) · 문장 순서 랜덤 셔플 (본문 순서 유추 방지)
+  // 단어활용(stage3) · 문장 순서를 Day 시드로 고정 셔플 (본문 순서 유추 방지 + 정답지와 순서 일치)
   // 단어문맥(stage2) · 본문 순서 유지 (문단 흐름과 일치)
   if (stageKey === 'stage3') {
-    stage = shuffle(stage);
+    stage = stage3Ordered(DATA);
   }
   // vocab에서 target 어휘의 유의어/반의어 조회 (있는 것만 · 문장 끝에 인라인)
   const vocabByWord = Object.fromEntries((DATA.vocab || []).map(v => [v.word, v]));
@@ -578,7 +593,7 @@ function themeOf(DATA) {
 function pageAnswerKey(DATA) {
   const vocab = DATA.vocab || [];
   const stage2 = DATA.stage2 || [];
-  const stage3 = DATA.stage3 || [];
+  const stage3 = stage3Ordered(DATA);   // 🔒 문제 페이지(활용하기)와 동일한 Day 시드 순서로 정답 나열
 
   const vocabItems = vocab.map((v, i) => `
     <div class="ak-item">
