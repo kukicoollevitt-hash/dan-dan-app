@@ -349,9 +349,12 @@ async function sendParentNotification(studentName, parentPhone, type, additional
       //   예전엔 전체 URL(LMS 30원)이었음 → 짧게 해서 대부분 SMS 9원. 자체도메인이라 스팸무관.
       //   이름 5자+·입문 "둘다"(링크2개)는 90바이트 초과로 자동 LMS 폴백(안전).
       const grade = additionalInfo.grade || '';
-      const q = `g=${encodeURIComponent(grade)}&n=${encodeURIComponent(studentName)}`;
-      const shortMain = `https://brainmoon.kr/m?${q}`;   // 종합(문해) 리포트
-      const shortWr = `https://brainmoon.kr/w?${q}`;     // 쓰기문해 리포트
+      // 🔧 한글 학년·이름을 그대로 쿼리에 넣으면 %EC.. 인코딩으로 길어져(4자 이름=LMS 30원) 깨져 보임.
+      //   → "학년|이름"을 base64url로 압축해 ?d= 하나로. 전 학생 90바이트 이내(9원) + 모양 깔끔.
+      //   /m·/w 라우트는 ?d=(신)·?g=&n=(구) 둘 다 처리(기존 문자함 링크 호환).
+      const d = Buffer.from(`${grade}|${studentName}`, 'utf8').toString('base64url');
+      const shortMain = `https://brainmoon.kr/m?d=${d}`;   // 종합(문해) 리포트
+      const shortWr = `https://brainmoon.kr/w?d=${d}`;     // 쓰기문해 리포트
       // 🖋️ 입문(쓰기문해) 학생 판별 — assignedSeries의 BRAIN입문 (2026-10-19)
       let isWr100Student = false;
       try {
@@ -19040,16 +19043,24 @@ function isWr100User(grade, name) {
 //   로그아웃 알림 문자를 90바이트 이내(SMS 9원)로 유지하기 위한 축약 경로.
 //   /m = 종합(문해) 월간 리포트, /w = 쓰기문해 리포트. 쿼리 g=학년, n=이름.
 //   기존 리포트 페이지로 그대로 리다이렉트(동일 화면). 월간 뷰는 클릭 시점 달(月) 기준.
+// ?d=base64url("학년|이름")(신) 또는 ?g=&n=(구, 기존 문자함 링크 호환) 둘 다 지원
+function _decodeReportKey(req) {
+  if (req.query.d) {
+    try {
+      const parts = Buffer.from(String(req.query.d), 'base64url').toString('utf8').split('|');
+      return { g: parts[0] || "", n: parts[1] || "" };
+    } catch (e) { /* 디코드 실패 시 g/n 폴백 */ }
+  }
+  return { g: req.query.g || "", n: req.query.n || "" };
+}
 app.get("/m", (req, res) => {
-  const g = encodeURIComponent(req.query.g || "");
-  const n = encodeURIComponent(req.query.n || "");
+  const { g, n } = _decodeReportKey(req);
   const ms = getMonthStartKey();
-  res.redirect(`/my-learning?grade=${g}&name=${n}&monthly=true&monthStart=${ms}&shared=true`);
+  res.redirect(`/my-learning?grade=${encodeURIComponent(g)}&name=${encodeURIComponent(n)}&monthly=true&monthStart=${ms}&shared=true`);
 });
 app.get("/w", (req, res) => {
-  const g = encodeURIComponent(req.query.g || "");
-  const n = encodeURIComponent(req.query.n || "");
-  res.redirect(`/wr100-report.html?grade=${g}&name=${n}&shared=true`);
+  const { g, n } = _decodeReportKey(req);
+  res.redirect(`/wr100-report.html?grade=${encodeURIComponent(g)}&name=${encodeURIComponent(n)}&shared=true`);
 });
 
 // ===== 학생용 학습 이력 보기 (인증 불필요) =====
