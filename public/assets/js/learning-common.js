@@ -4681,6 +4681,55 @@
 (function initSequentialReadingEnforcer() {
   let alertActive = false;
 
+  // 🔒 이미 읽은(선택된) 문장 재클릭 시 '실수 해제' 방지 — 확인 팝업 (2026-12-09)
+  //   ⏪ 되돌리기: 아래 플래그만 false 로 바꾸면 기존 동작(재클릭 즉시 해제)으로 즉시 복귀
+  const DESELECT_CONFIRM_ENABLED = true;
+  let _deselectConfirmOpen = false;  // 팝업 중복 방지
+  let _deselectPass = false;         // 확인 후 재클릭 1회만 통과시키는 플래그
+
+  function showDeselectConfirm(onOk, onCancel) {
+    if (!document.getElementById('deselect-confirm-style')) {
+      const s = document.createElement('style');
+      s.id = 'deselect-confirm-style';
+      s.textContent = `
+        .deselect-confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 100000; animation: seqFadeIn 0.2s ease; }
+        .deselect-confirm-box { background: linear-gradient(145deg,#fffdf5 0%,#fff8e7 100%); padding: 28px 34px; border-radius: 18px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.25); animation: seqPop 0.3s cubic-bezier(0.175,0.885,0.32,1.275); max-width: 340px; width: 90%; }
+        .deselect-confirm-emoji { font-size: 40px; margin-bottom: 10px; }
+        .deselect-confirm-title { font-size: 17px; font-weight: 800; color: #5a4a3a; margin-bottom: 8px; }
+        .deselect-confirm-msg { font-size: 14px; color: #7a6a5a; line-height: 1.6; margin-bottom: 20px; }
+        .deselect-confirm-btns { display: flex; gap: 10px; justify-content: center; }
+        .deselect-confirm-btn { border: none; padding: 11px 26px; border-radius: 22px; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .deselect-confirm-btn.ok { background: linear-gradient(135deg,#ff8a5b,#ff6b3d); color:#fff; box-shadow: 0 4px 12px rgba(255,107,61,0.4); }
+        .deselect-confirm-btn.cancel { background: #ece6da; color: #6a5c4a; }
+      `;
+      document.head.appendChild(s);
+    }
+    const overlay = document.createElement('div');
+    overlay.className = 'deselect-confirm-overlay';
+    overlay.innerHTML = `
+      <div class="deselect-confirm-box">
+        <div class="deselect-confirm-emoji">📖</div>
+        <div class="deselect-confirm-title">이미 읽은 문장이에요</div>
+        <div class="deselect-confirm-msg">이 문장의 선택을 해제할까요?</div>
+        <div class="deselect-confirm-btns">
+          <button type="button" class="deselect-confirm-btn cancel">취소</button>
+          <button type="button" class="deselect-confirm-btn ok">해제</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return; done = true;
+      overlay.remove();
+      if (ok) { if (typeof onOk === 'function') onOk(); }
+      else { if (typeof onCancel === 'function') onCancel(); }
+    };
+    overlay.querySelector('.deselect-confirm-btn.ok').onclick = () => finish(true);
+    overlay.querySelector('.deselect-confirm-btn.cancel').onclick = () => finish(false);
+    overlay.onclick = (ev) => { if (ev.target === overlay) finish(false); }; // 배경 클릭 = 취소(안전)
+  }
+
   function showSequentialReadingAlert() {
     if (alertActive) return;
     alertActive = true;
@@ -4737,8 +4786,21 @@
   document.addEventListener('click', function(e) {
     const span = e.target && e.target.closest && e.target.closest('.passage-text .sentence');
     if (!span) return;
-    // 이미 선택된 문장을 다시 눌러 해제하는 경우는 허용 (뒤로 되돌리기)
-    if (span.classList.contains('selected')) return;
+    // 이미 선택된(읽은) 문장 재클릭 → 실수 해제 방지 확인 팝업 (2026-12-09)
+    //   (DESELECT_CONFIRM_ENABLED=false 면 기존 동작: 즉시 해제)
+    if (span.classList.contains('selected')) {
+      if (!DESELECT_CONFIRM_ENABLED) return;                 // 플래그 끄면 기존 동작
+      if (_deselectPass) { _deselectPass = false; return; }  // 확인 통과 재클릭 → 기존 해제 로직에 위임
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (_deselectConfirmOpen) return;                      // 팝업 중복 방지
+      _deselectConfirmOpen = true;
+      showDeselectConfirm(
+        function () { _deselectConfirmOpen = false; _deselectPass = true; span.click(); }, // 해제 → 재클릭으로 기존 로직 실행(해제+저장)
+        function () { _deselectConfirmOpen = false; }                                      // 취소 → 아무 변화 없음
+      );
+      return;
+    }
 
     const passageBox = span.closest('.passage-text');
     if (!passageBox) return;
