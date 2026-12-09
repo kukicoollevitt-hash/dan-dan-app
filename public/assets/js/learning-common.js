@@ -4683,7 +4683,7 @@
 
   // 🔒 이미 읽은(선택된) 문장 재클릭 시 '실수 해제' 방지 — 확인 팝업 (2026-12-09)
   //   ⏪ 되돌리기: 아래 플래그만 false 로 바꾸면 기존 동작(재클릭 즉시 해제)으로 즉시 복귀
-  const DESELECT_CONFIRM_ENABLED = true;
+  const DESELECT_CONFIRM_ENABLED = false; // ⏸️ 2026-12-09 격리: on_modern_02 다시풀기후 완독/문제잠금 이슈 원인 확인용(A안). 확인되면 B안 수정 후 재검토
   let _deselectConfirmOpen = false;  // 팝업 중복 방지
   let _deselectPass = false;         // 확인 후 재클릭 1회만 통과시키는 플래그
 
