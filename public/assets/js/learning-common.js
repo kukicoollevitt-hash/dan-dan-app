@@ -2,7 +2,7 @@
      텍스트 선택(드래그) 차단 — 지문·어휘 콘텐츠 복사 방지
      - 전 단원 페이지 자동 적용
      - 예외: input / textarea / [contenteditable] (빈칸 쓰기, 창의활동 등)
-     - 예외 학생: 화이트리스트 계정(초3 김윤슬 — 본사 테스트/QA용)
+     - 예외 학생: 화이트리스트 계정(초3 '김도슬' — 본사 테스트/QA용)
      - 정답체크·onclick·타이핑 등 학습 상호작용 무손상
      - 롤백 시 이 IIFE 통째로 삭제하면 즉시 원복
   ========================================================= */
@@ -11,7 +11,7 @@
     try {
       const user = JSON.parse(sessionStorage.getItem('user') || '{}');
       const TEXT_SELECT_ALLOWED = [
-        { grade: '초3', name: '김윤슬' }
+        { grade: '초3', name: '김도슬' }
       ];
       if (TEXT_SELECT_ALLOWED.some(t => t.grade === user.grade && t.name === user.name)) {
         return; // 드래그·선택 정상 허용
@@ -312,11 +312,11 @@
        - 관리자가 학생 목록에서 클릭해 들어온 view-as에서 학습하면 학생 기록이 오염/카운팅 부풀려지는 문제 방지.
        - 발동 조건(둘 다): sessionStorage.brainAdminViewAs==='1' AND 서버 /api/admin/info 가 관리자 세션 확인.
          → 진짜 학생(관리자 세션 없음)은 절대 안 걸림. 불확실하면 저장 허용(fail-open).
-       - 예외: 테스트 계정(초3 김윤슬) view-as는 허용 — admin→브레인문해원_테스트→김윤슬 시연 보존.
+       - 예외: 테스트 계정(초3 '김도슬') view-as는 허용 — admin→브레인문해원_테스트→'김도슬' 시연 보존.
        - ⚠️ 롤백: 아래 VIEW_AS_SAVE_BLOCK 를 false 로 바꾸면 즉시 전체 비활성(저장 원래대로).
     ========================================================= */
     const VIEW_AS_SAVE_BLOCK = true;
-    const VIEW_AS_SAVE_WHITELIST = [{ grade: '초3', name: '김윤슬' }];
+    const VIEW_AS_SAVE_WHITELIST = [{ grade: '초3', name: '김도슬' }];
     let _viewAsAdminCache = null; // null=미확인 캐시
     async function isViewAsSaveBlocked() {
       if (!VIEW_AS_SAVE_BLOCK) return false;
