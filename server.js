@@ -18881,7 +18881,7 @@ app.get("/api/unit-grades", async (req, res) => {
 });
 
 // ===================== 종합리포트 월간 뷰 =====================
-// (2026-07-03) '김도슬' 베타 검증 완료 → 전체 학생 오픈.
+// (2026-07-03) 김윤슬 베타 검증 완료 → 전체 학생 오픈.
 // 문제 발생 시 아래 함수를 `return false;` 로 바꿔 즉시 롤백 가능.
 const MONTHLY_REPORT_BETA_TESTERS = []; // 화이트리스트 유지 안 함 (전체 오픈)
 function isMonthlyReportBeta(grade, name) {
@@ -18892,9 +18892,9 @@ function isMonthlyReportBeta(grade, name) {
 // 화이트리스트 학생만 768px 이하에서 카드형 레이아웃 노출.
 // 전체 오픈 시 이 함수를 `return true;` 로 바꾸면 됨.
 const MOBILE_CARD_BETA_TESTERS = [
-  { grade: '초3', name: '김도슬' }
+  { grade: '초3', name: '김윤슬' }
 ];
-// 📱 모바일 카드 레이아웃 전체 오픈 (2026-09-21) — 문제 시 false로 바꾸면 '김도슬' 베타로 즉시 복귀
+// 📱 모바일 카드 레이아웃 전체 오픈 (2026-09-21) — 문제 시 false로 바꾸면 김윤슬 베타로 즉시 복귀
 const MOBILE_CARD_ALL_OPEN = true;
 function isMobileCardBeta(grade, name) {
   if (MOBILE_CARD_ALL_OPEN) return true;
@@ -18903,9 +18903,9 @@ function isMobileCardBeta(grade, name) {
 
 // ===================== 브레인입문 쓰기문해 사용자 판정 =====================
 // 이 학생이 쓰기문해(wr100)를 하는지 여부 · 로그아웃 SMS 리포트 URL 분기용
-// 현재는 '김도슬' 화이트리스트만 · 전체 확대 시 이 함수 확장
+// 현재는 김윤슬 화이트리스트만 · 전체 확대 시 이 함수 확장
 const WR100_USERS = [
-  { grade: '초3', name: '김도슬' }
+  { grade: '초3', name: '김윤슬' }
 ];
 function isWr100User(grade, name) {
   return WR100_USERS.some(t => t.grade === grade && t.name === name);
@@ -40447,7 +40447,7 @@ const MidtermEval = mongoose.model("MidtermEval", midtermEvalSchema);
 // 🧪 설명회 시연용 데모 계정 — 관문/중간평가에서 항상 정상 응답 보장
 // (완료 이력이 부족해도 안전한 프리셋으로 자동 보완)
 const GATE_QUIZ_DEMO_ACCOUNTS = [
-  { grade: '초3', name: '김도슬' }
+  { grade: '초3', name: '김윤슬' }
 ];
 function isGateQuizDemoAccount(grade, name) {
   return GATE_QUIZ_DEMO_ACCOUNTS.some(a => a.grade === grade && a.name === name);
@@ -45114,14 +45114,14 @@ app.get('/api/reading-time/:studentKey/:unitKey', async (req, res) => {
 });
 
 // ============================================
-// 🧪 설명회 시연용 — '김도슬'(초3) 생물01 단원만 학습 기록 초기화
+// 🧪 설명회 시연용 — 김윤슬(초3) 생물01 단원만 학습 기록 초기화
 // (관문·뱃지·고래·어휘·중간평가는 유지)
 // ============================================
 app.post('/api/student/reset-bio01', async (req, res) => {
   try {
     const { grade, name } = req.body || {};
-    // 화이트리스트: 초3 '김도슬'만 허용
-    if (grade !== '초3' || name !== '김도슬') {
+    // 화이트리스트: 초3 김윤슬만 허용
+    if (grade !== '초3' || name !== '김윤슬') {
       return res.status(403).json({ success: false, error: '허용되지 않은 학생입니다.' });
     }
 
@@ -47971,7 +47971,7 @@ app.get('/api/kh/exam/detail', async (req, res) => {
 // ===================== BRAIN한국사 예비검정시험 (5/4/3급) =====================
 // 베타 테스터 — 32강 완료·이전 급수 합격 검증 우회 (문제 점검용)
 const KH_CERT_BETA_TESTERS = [
-  { grade: '초3', name: '김도슬' }
+  { grade: '초3', name: '김윤슬' }
 ];
 function isKhCertBetaTester(grade, name) {
   return KH_CERT_BETA_TESTERS.some(t => t.grade === grade && t.name === name);
