@@ -332,6 +332,8 @@ async function sendParentNotification(studentName, parentPhone, type, additional
   }
 
   let message = '';
+  // 👀 학부모 표시용 이름(동명이인 "(N)" 제거). ⚠️ 링크 인코딩(d)·DB쿼리에는 쓰지 말고 원본 studentName 사용.
+  const dispName = baseName(studentName);
   // 한국 시간(KST, UTC+9)으로 변환
   const now = new Date();
   const kstOptions = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false };
@@ -341,7 +343,7 @@ async function sendParentNotification(studentName, parentPhone, type, additional
     case 'login':
       // [브레인문해력] 홍길동 학생이 16:47에 학습 시작했어요!
       // 함께 응원해 주세요!
-      message = `[브레인문해력] ${studentName} 학생이 ${timeStr}에 학습 시작했어요!\n함께 응원해 주세요!`;
+      message = `[브레인문해력] ${dispName} 학생이 ${timeStr}에 학습 시작했어요!\n함께 응원해 주세요!`;
       break;
     case 'logout': {
       // 리포트 링크 — SMS 단문(90바이트) 유지 위해 "짧은 자체도메인 라우트" 사용
@@ -394,14 +396,14 @@ async function sendParentNotification(studentName, parentPhone, type, additional
       // [브레인문해력] 홍길동 학생 "미켈란젤로" 학습 완료!
       let unitTitle = additionalInfo.unitTitle || additionalInfo.unitKey || '단원';
       // 기본 메시지 (단원명 제외) 바이트 계산
-      const baseMsg = `[브레인문해력] ${studentName} 학생 "" 학습 완료!`;
+      const baseMsg = `[브레인문해력] ${dispName} 학생 "" 학습 완료!`;
       const baseBytes = getByteLength(baseMsg);
       const availableBytes = 90 - baseBytes - 6; // 여유분 6바이트
       // 단원명이 길면 축약
       if (getByteLength(unitTitle) > availableBytes) {
         unitTitle = truncateUnitTitle(unitTitle, availableBytes - 6); // ... 포함
       }
-      message = `[브레인문해력] ${studentName} 학생 "${unitTitle}" 학습 완료!`;
+      message = `[브레인문해력] ${dispName} 학생 "${unitTitle}" 학습 완료!`;
       break;
     case 'wr100complete':
       // [브레인문해력] 홍길동 학생 Day 5 "생물과 무생물" 학습 완료!
@@ -409,18 +411,18 @@ async function sendParentNotification(studentName, parentPhone, type, additional
       const dayNum = additionalInfo.day || '';
       let topic = additionalInfo.topic || '';
       const dayLabel = dayNum ? `Day ${dayNum}` : '';
-      const wr100Base = `[브레인문해력] ${studentName} 학생 ${dayLabel} "" 학습 완료!`;
+      const wr100Base = `[브레인문해력] ${dispName} 학생 ${dayLabel} "" 학습 완료!`;
       const wr100BaseBytes = getByteLength(wr100Base);
       const wr100AvailBytes = 90 - wr100BaseBytes - 6;
       if (getByteLength(topic) > wr100AvailBytes) {
         topic = truncateUnitTitle(topic, wr100AvailBytes - 6);
       }
       message = topic
-        ? `[브레인문해력] ${studentName} 학생 ${dayLabel} "${topic}" 학습 완료!`
-        : `[브레인문해력] ${studentName} 학생 ${dayLabel} 학습 완료!`;
+        ? `[브레인문해력] ${dispName} 학생 ${dayLabel} "${topic}" 학습 완료!`
+        : `[브레인문해력] ${dispName} 학생 ${dayLabel} 학습 완료!`;
       break;
     default:
-      message = `[브레인문해력] ${studentName} 학생 알림`;
+      message = `[브레인문해력] ${dispName} 학생 알림`;
   }
 
   return await sendSMS(parentPhone, message);
@@ -522,6 +524,34 @@ async function sendHQAdminNotification(studentName, grade, type, additionalInfo 
 const LearningLog = require("./models/LearningLog");
 const UserProgress = require("./models/UserProgress");
 const DiagnosticTest = require("./models/DiagnosticTest");
+
+// ===== 🔑 동명이인(학년+이름) 중복 방지 — "이름(N)" 유일화 =====
+//  설계: UserProgress의 전역 {grade,name} 유니크를 그대로 활용. name 자체를 유일 키로 쓰고(예: "이지후(1)"),
+//        사람에게 보여줄 때만 baseName()으로 끝의 "(숫자)"를 뗀다. 학습데이터 조회/저장 632곳은 미변경.
+//  안전: baseName()은 "출력 직전"에만. DB 쿼리 조건에는 절대 쓰지 말 것(쓰면 조회가 깨짐).
+//  롤백: STUDENT_DEDUP_ON=false → 등록 시 (N) 미부여(기존과 동일). 로그인 관용·표시 strip은 가산적이라 무해.
+const STUDENT_DEDUP_ON = process.env.STUDENT_DEDUP_ON !== 'false'; // 기본 ON — 등록 시 "이름(N)" 유일화
+// 🛟 안전장치: 로그인 "(N) 관용 매칭"(이름만 입력해도 이름(N) 로그인) 끄기. false면 기존 정확일치로 복귀.
+//    (이미 만들어진 (N) 학생은 끄면 정확한 "이름(N)"을 입력해야 로그인됨 — 비상 복구용)
+const LOGIN_TOLERANT_NAME = process.env.LOGIN_TOLERANT_NAME !== 'false'; // 기본 ON
+function baseName(name) { return String(name == null ? '' : name).replace(/\(\d+\)$/, ''); }
+function escapeRegExpLocal(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+// 등록 시 유일 이름 배정: 전역 (grade+name) 기준, 삭제 포함 검사(유령데이터 키 재사용 방지)
+async function assignUniqueName(grade, rawName) {
+  const base = baseName(String(rawName == null ? '' : rawName).trim());
+  if (!base || !STUDENT_DEDUP_ON) return base;
+  // "base" 또는 "base(숫자)" 형태 전부 조회해 사용 중 이름 집합 구성
+  const re = new RegExp('^' + escapeRegExpLocal(base) + '(\\(\\d+\\))?$');
+  const taken = new Set(
+    (await User.find({ grade, name: re }).select('name').lean()).map(u => u.name)
+  );
+  if (!taken.has(base)) return base;                 // 안 겹치면 원래 이름 그대로
+  for (let n = 1; n <= 999; n++) {                   // 빈 번호 찾기
+    const cand = base + '(' + n + ')';
+    if (!taken.has(cand)) return cand;
+  }
+  return base + '(' + Date.now() + ')';              // 극단적 폴백(거의 불가)
+}
 const CourseApplication = require("./models/CourseApplication");
 const MockExamResult = require("./models/MockExamResult");
 const SuneungEventResult = require("./models/SuneungEventResult"); // 2027 온라인 수능 이벤트 결과
@@ -13368,10 +13398,12 @@ app.post("/signup", async (req, res) => {
   const pw = phone;
 
   try {
+    // 🔑 동명이인(학년+이름) 중복 방지: "이름(N)" 유일화
+    const uniqueName = await assignUniqueName(grade, name);
     // MongoDB 저장 (status는 기본값 'pending')
     const created = await User.create({
       grade,
-      name,
+      name: uniqueName,
       phone,
       id,
       pw,
@@ -13380,7 +13412,7 @@ app.post("/signup", async (req, res) => {
 
     // JSON 백업
     const users = JSON.parse(fs.readFileSync(USERS_FILE, "utf8"));
-    users.push({ grade, name, phone, id, pw, school });
+    users.push({ grade, name: uniqueName, phone, id, pw, school });
     fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
 
     console.log("✅ [POST] 회원가입 DB 저장 완료:", created.name);
@@ -18777,8 +18809,8 @@ app.get("/admin/logs-old-inline", async (req, res) => {
       <script>
         // 학습이력 전송 (mailto 방식)
         function openSendModal() {
-          const subject = \`[단단교실] ${grade} ${name} 학생 학습이력\`;
-          const body = \`안녕하세요,\\n\\n${grade} ${name} 학생의 학습이력 리포트를 전송합니다.\\n\\n📊 학습 분석 내용:\\n- 학습 기록 및 점수\\n- 단원별 문제별 레이더 차트\\n- 종합 분석 결과\\n\\n자세한 내용은 첨부된 PDF 파일을 확인해주세요.\\n\\n※ PDF 파일은 '다운로드' 버튼을 클릭하여 먼저 저장한 후 이메일에 첨부해주세요.\\n\\n감사합니다.\`;
+          const subject = \`[단단교실] ${grade} ${baseName(name)} 학생 학습이력\`;
+          const body = \`안녕하세요,\\n\\n${grade} ${baseName(name)} 학생의 학습이력 리포트를 전송합니다.\\n\\n📊 학습 분석 내용:\\n- 학습 기록 및 점수\\n- 단원별 문제별 레이더 차트\\n- 종합 분석 결과\\n\\n자세한 내용은 첨부된 PDF 파일을 확인해주세요.\\n\\n※ PDF 파일은 '다운로드' 버튼을 클릭하여 먼저 저장한 후 이메일에 첨부해주세요.\\n\\n감사합니다.\`;
 
           const mailtoLink = \`mailto:?subject=\${encodeURIComponent(subject)}&body=\${encodeURIComponent(body)}\`;
 
@@ -19170,11 +19202,11 @@ app.get("/my-learning", async (req, res) => {
     <head>
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>나의 AI 학습 분석 - ${grade} ${name}</title>
+      <title>나의 AI 학습 분석 - ${grade} ${baseName(name)}</title>
 
       <!-- Open Graph 메타태그 (링크 프리뷰용) -->
       <meta property="og:type" content="website" />
-      <meta property="og:title" content="📊 ${name} 학생의 학습 리포트" />
+      <meta property="og:title" content="📊 ${baseName(name)} 학생의 학습 리포트" />
       <meta property="og:description" content="브레인문해력 AI 학습 분석 리포트가 도착했습니다. 이번 주 학습 현황과 성취도를 확인해보세요!" />
       <meta property="og:image" content="https://brainmoon.kr/images/total-radar-chart-v2.png" />
       <meta property="og:url" content="https://brainmoon.kr/my-learning" />
@@ -21631,7 +21663,7 @@ app.get("/my-learning", async (req, res) => {
 
         <div class="header">
           <h1>나의 AI 학습 분석</h1>
-          <div class="subtitle">${grade} ${name} 학생</div>
+          <div class="subtitle">${grade} ${baseName(name)} 학생</div>
         </div>
 
         <div style="text-align: center;">
@@ -28203,7 +28235,7 @@ app.get("/my-learning", async (req, res) => {
 
               console.log('📦 컨테이너 요소 찾음:', target);
 
-              const filename = (((event.data.cover && event.data.cover.academyName) ? event.data.cover.academyName + '_' : '') + '${grade}_${name}_학습분석.pdf').replace(/[\\/:*?"<>|]/g, '');
+              const filename = (((event.data.cover && event.data.cover.academyName) ? event.data.cover.academyName + '_' : '') + '${grade}_${baseName(name)}_학습분석.pdf').replace(/[\\/:*?"<>|]/g, '');
               console.log('📁 파일명:', filename);
 
               // 캡처 전에 스크롤 영역 높이 자동 조정
@@ -28322,7 +28354,7 @@ app.get("/my-learning", async (req, res) => {
                   '<div style="font-size:20px;font-weight:800;letter-spacing:3px;color:#4f46e5;margin-bottom:24px;">✦ BRAIN 문해력 · AI 학습 분석 ✦</div>' +
                   '<div style="margin:0 auto 20px;"><span style="display:inline-block;padding:12px 34px;border-radius:999px;background:rgba(255,255,255,0.88);border:1.5px solid #4f46e5;color:#4338ca;font-size:26px;font-weight:800;">나의 AI 학습 분석</span></div>' +
                   '<div style="font-size:54px;font-weight:900;color:#1a1a1a;margin-bottom:34px;">성장 리포트</div>' +
-                  '<div style="font-size:72px;font-weight:900;color:#4338ca;">${grade} ${name}</div>' +
+                  '<div style="font-size:72px;font-weight:900;color:#4338ca;">${grade} ${baseName(name)}</div>' +
                   '<div style="font-size:20px;color:#555;margin-top:20px;">학습 기간 · ' + coverPeriod + '</div>' +
                   (coverInfo.academyName ? '<div style="font-size:22px;font-weight:800;color:#4f46e5;margin-top:30px;letter-spacing:0.5px;">' + coverEsc(coverInfo.academyName) + '</div>' : '');
                 document.body.appendChild(coverEl);
@@ -30033,16 +30065,23 @@ app.post("/login", async (req, res) => {
     //  - pw = 전화번호
     //  - phone = 전화번호
     //  - id   = 전화번호 (옛 구조)
-    const user = await User.findOne({
-      grade,
-      name,
-      deleted: { $ne: true },
-      $or: [
-        { pw: cleanPhone },
-        { phone: cleanPhone },
-        { id: cleanPhone },
-      ],
-    });
+    // 🔑 동명이인 "(N)" 관용 매칭: 번호(비번)+학년으로 후보를 찾고 baseName 일치로 특정
+    //    → 학생이 이름만("이지후") 입력해도, 저장 키가 "이지후(1)"이면 로그인됨. (번호가 유일하므로 1명으로 특정)
+    //    🛟 LOGIN_TOLERANT_NAME=false면 기존 정확일치로 복귀(비상 복구).
+    let user;
+    if (LOGIN_TOLERANT_NAME) {
+      const _cands = await User.find({
+        grade,
+        deleted: { $ne: true },
+        $or: [ { pw: cleanPhone }, { phone: cleanPhone }, { id: cleanPhone } ],
+      }).lean();
+      user = _cands.find(u => baseName(u.name) === baseName(name)) || null;
+    } else {
+      user = await User.findOne({
+        grade, name, deleted: { $ne: true },
+        $or: [ { pw: cleanPhone }, { phone: cleanPhone }, { id: cleanPhone } ],
+      });
+    }
 
     if (!user) {
       console.log("❌ 로그인 실패: 해당 학생 없음");
@@ -30146,11 +30185,13 @@ app.post("/academy-register", async (req, res) => {
       return res.redirect("/academy.html?loginError=duplicate");
     }
 
+    // 🔑 동명이인(학년+이름) 중복 방지: "이름(N)" 유일화
+    const uniqueName = await assignUniqueName(grade, name);
     // 3) 새 센터용 학생 생성
     const created = await User.create({
       academyName,
       grade,             // 🔹 학년 추가
-      name,
+      name: uniqueName,
       phone: cleanPhone,
       pw: cleanPhone,        // 🔥 전화번호 전체를 비밀번호로 사용
       userType: "academy",   // 🔹 센터용 타입
@@ -30223,18 +30264,22 @@ app.post("/academy-login", async (req, res) => {
       return res.redirect("/academy.html?loginError=1");
     }
 
-    // 센터용 사용자 찾기 (센터명 + 학년 + 이름 + 전화번호 전체)
-    const user = await User.findOne({
-      academyName,
-      grade,
-      name,
-      userType: "academy",
-      deleted: { $ne: true },
-      $or: [
-        { pw: cleanPhone },
-        { phone: cleanPhone },
-      ],
-    });
+    // 센터용 사용자 찾기 (센터명 + 학년 + 전화번호) — 🔑 이름은 "(N)" 관용(baseName) 매칭
+    //    번호가 유일하므로 (센터+학년+번호)로 1명 특정 → 이름만("이지후") 입력해도 "이지후(1)" 로그인됨.
+    //    🛟 LOGIN_TOLERANT_NAME=false면 기존 정확일치로 복귀(비상 복구).
+    let user;
+    if (LOGIN_TOLERANT_NAME) {
+      const _cands = await User.find({
+        academyName, grade, userType: "academy", deleted: { $ne: true },
+        $or: [ { pw: cleanPhone }, { phone: cleanPhone } ],
+      }).lean();
+      user = _cands.find(u => baseName(u.name) === baseName(name)) || null;
+    } else {
+      user = await User.findOne({
+        academyName, grade, name, userType: "academy", deleted: { $ne: true },
+        $or: [ { pw: cleanPhone }, { phone: cleanPhone } ],
+      });
+    }
 
     if (!user) {
       console.log("❌ 센터용 로그인 실패: 해당 사용자 없음");
@@ -31208,7 +31253,7 @@ app.post("/admin/send-learning-history", async (req, res) => {
     const mailOptions = {
       from: process.env.EMAIL_USER,
       to: email,
-      subject: `[단단교실] ${grade} ${name} 학생 학습이력`,
+      subject: `[단단교실] ${grade} ${baseName(name)} 학생 학습이력`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; margin-bottom: 30px;">
@@ -38109,10 +38154,12 @@ app.post("/api/admin/branch/add-student", async (req, res) => {
       return res.status(400).json({ success: false, message: "이미 등록된 번호입니다. (ID: " + autoPhone + ")" });
     }
 
+    // 🔑 동명이인(학년+이름) 중복 방지: "이름(N)" 유일화
+    const uniqueName = await assignUniqueName(adminGrade, name.trim());
     // 새 학생 생성
     const newUser = new User({
       grade: adminGrade,
-      name: name.trim(),
+      name: uniqueName,
       phone: autoPhone,
       school: school ? school.trim() : academyName,
       classNum: adminClassNum,
@@ -38207,10 +38254,12 @@ app.post("/api/admin/academy/add-student", async (req, res) => {
       return res.status(400).json({ success: false, message: "이미 등록된 전화번호입니다. (ID: " + phone + ")" });
     }
 
+    // 🔑 동명이인(학년+이름) 중복 방지: 이미 있으면 "이름(N)"으로 유일화해 저장(표시는 baseName로 숫자 숨김)
+    const uniqueName = await assignUniqueName(grade.trim(), name.trim());
     // 새 학생 생성
     const newUser = new User({
       grade: grade.trim(),
-      name: name.trim(),
+      name: uniqueName,
       phone: phone,
       academyName: adminAcademyName,  // 센터명 필드 사용
       userType: "academy",  // 센터용 학생 타입 필수!
@@ -38285,9 +38334,11 @@ app.post("/api/admin/diagnostic/add-student", async (req, res) => {
     if (existingUser) {
       return res.status(400).json({ success: false, message: "이미 등록된 전화번호입니다. (ID: " + phone + ")" });
     }
+    // 🔑 동명이인(학년+이름) 중복 방지: "이름(N)" 유일화
+    const uniqueName = await assignUniqueName(grade.trim(), name.trim());
     const newUser = new User({
       grade: grade.trim(),
-      name: name.trim(),
+      name: uniqueName,
       phone,
       academyName,
       userType: "academy",
@@ -45047,7 +45098,7 @@ app.post("/api/ai-learning-feedback", async (req, res) => {
       case "today_summary":
         const periodText1 = data.isWeeklyMode ? `이번 주 (${data.weekDateRange || ''})` : '오늘';
         const sectionText1 = data.isWeeklyMode ? '주간 나의 AI 학습 기록' : '오늘 나의 AI 학습 기록';
-        userPrompt = `다음은 ${grade} ${name} 학생의 ${periodText1} 학습 기록입니다.
+        userPrompt = `다음은 ${grade} ${baseName(name)} 학생의 ${periodText1} 학습 기록입니다.
 
 학습 데이터:
 - 총 학습 건수: ${data.completedCount || 0}건
@@ -45067,7 +45118,7 @@ ${data.completedCount > 0 ? `특히 "${data.units?.[0] || ''}"과 같은 단원�
         }
         const periodText2 = data.isWeeklyMode ? `이번 주 (${data.weekDateRange || ''})` : '오늘';
         const sectionText2 = data.isWeeklyMode ? '주간 완료한 단원별 문해력 AI 레이더' : '오늘 완료한 단원별 문해력 AI 레이더';
-        userPrompt = `다음은 ${grade} ${name} 학생의 ${periodText2} 완료한 단원별 문해력 AI 레이더 데이터입니다.
+        userPrompt = `다음은 ${grade} ${baseName(name)} 학생의 ${periodText2} 완료한 단원별 문해력 AI 레이더 데이터입니다.
 
 레이더 데이터:
 - 완료한 단원 수: ${data.chartCount || 0}개
@@ -45090,7 +45141,7 @@ ${data.completedCount > 0 ? `특히 "${data.units?.[0] || ''}"과 같은 단원�
         }
         const sectionText3 = data.isWeeklyMode ? '주간 문해력 성장 지수 변화' : '날짜별 문해력 성장 지수 변화';
 
-        userPrompt = `다음은 ${grade} ${name} 학생의 ${sectionText3} 데이터입니다.
+        userPrompt = `다음은 ${grade} ${baseName(name)} 학생의 ${sectionText3} 데이터입니다.
 
 5가지 문해력 지수:
 ${data.indexList || '데이터 없음'}
@@ -45113,7 +45164,7 @@ ${data.indexList || '데이터 없음'}
         }
         const sectionText4 = data.isWeeklyMode ? '주간 과목 평균 평점' : '날짜별 과목 평균 평점';
 
-        userPrompt = `다음은 ${grade} ${name} 학생의 ${sectionText4} 데이터입니다.
+        userPrompt = `다음은 ${grade} ${baseName(name)} 학생의 ${sectionText4} 데이터입니다.
 
 과목별 평균 평점:
 ${data.subjectList || '데이터 없음'}
@@ -45136,7 +45187,7 @@ ${data.subjectList || '데이터 없음'}
         }
         const periodText5 = data.isWeeklyMode ? `이번 주 (${data.weekDateRange || ''})` : '전체';
         const sectionText5 = data.isWeeklyMode ? '주간 어휘 점수 분석' : '어휘 점수 분석';
-        userPrompt = `다음은 ${grade} ${name} 학생의 ${periodText5} 어휘 퀴즈 점수 데이터입니다.
+        userPrompt = `다음은 ${grade} ${baseName(name)} 학생의 ${periodText5} 어휘 퀴즈 점수 데이터입니다.
 
 어휘 점수 현황:
 - 총 어휘 퀴즈 개수: ${data.summary?.totalCount || 0}개

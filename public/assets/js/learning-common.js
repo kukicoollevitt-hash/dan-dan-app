@@ -1262,8 +1262,10 @@
           console.log('[학습페이지] 학년 자동 입력:', stu.grade);
         }
         if (nameInput) {
-          nameInput.value = stu.name || '';
-          console.log('[학습페이지] 이름 자동 입력:', stu.name);
+          // 👀 표시 전용: 동명이인 "(N)" 숨김. 저장/채점은 getCurrentStudent(stu.name 풀키)를 쓰므로
+          //    이 입력칸값(getStudentInfo→제출오버레이·PDF 표시용)만 베이스 이름으로 둬도 데이터는 정상 분리됨.
+          nameInput.value = (stu.name || '').replace(/\(\d+\)$/, '');
+          console.log('[학습페이지] 이름 자동 입력(표시):', nameInput.value);
         }
         if (phoneWrap) phoneWrap.style.display = 'none';
       } else {
@@ -1279,6 +1281,22 @@
       if (monthInput) monthInput.value = today.getMonth() + 1; // 월은 0부터 시작하므로 +1
       if (dayInput) dayInput.value = today.getDate();
     });
+    // 🔑 동명이인 "(N)" — 각 단원 HTML의 인라인 핸들러가 #student-name을 풀네임("이름(N)")으로
+    //    다시 채우므로(1,897개 공통), 로드 이후 다시 베이스로 정리한다. 이 입력칸값은 getStudentInfo→
+    //    제출 오버레이·PDF 표시용으로만 읽히고, 저장/채점은 getCurrentStudent(풀키)라 데이터 분리엔 무관.
+    (function () {
+      function __stripStudentNameDisplay() {
+        try {
+          var ni = document.querySelector('#student-name');
+          if (ni && ni.value) { var b = ni.value.replace(/\(\d+\)$/, ''); if (b !== ni.value) ni.value = b; }
+        } catch (e) {}
+      }
+      window.addEventListener('load', __stripStudentNameDisplay);
+      setTimeout(__stripStudentNameDisplay, 0);
+      setTimeout(__stripStudentNameDisplay, 500);
+      setTimeout(__stripStudentNameDisplay, 1500);
+      window.__stripStudentNameDisplay = __stripStudentNameDisplay;
+    })();
     // 탭 이름 고정
     document.title = "BRAIN업 | 지리 01 지도를 통해 세상을 이해하다";
 
