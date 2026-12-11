@@ -49,6 +49,14 @@
       margin-bottom: 20px;
     }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .search-input {
+      flex: 1 1 200px; min-width: 170px; max-width: 300px;
+      padding: 8px 12px; border: 1.5px solid #fed7aa; border-radius: 8px;
+      font-size: 14px; font-family: inherit; color: #7c2d12; background: #fff;
+      outline: none; transition: border-color 0.15s;
+    }
+    .search-input:focus { border-color: #d97706; }
+    .search-input::placeholder { color: #c89b6a; }
     .filter-btn {
       padding: 8px 14px; border: 1.5px solid #fed7aa;
       background: #fff; color: #9a3412; border-radius: 8px;
@@ -485,6 +493,7 @@
         <button class="filter-btn" data-filter="delivery">배송 대기</button>
         <button class="filter-btn" data-filter="done">완료</button>
       </div>
+      <input type="text" id="searchInput" class="search-input" placeholder="🔍 학원명 또는 이름 검색" oninput="onSearchInput(this.value)" autocomplete="off">
       <div class="stats" id="stats">불러오는 중…</div>
     </div>
 
@@ -527,6 +536,7 @@
   <script>
     let allOrders = [];
     let currentFilter = 'all';
+    let searchQuery = '';
 
     function fmtMoney(n) {
       return (n || 0).toLocaleString('ko-KR') + '원';
@@ -577,8 +587,22 @@
         `총 <b>${total}</b>건 · 결제확인 <b>${pay}</b> · 주문확인 <b>${ord}</b> · 배송완료 <b>${ship}</b> · 금액합계 <b>${fmtMoney(amt)}</b> <span style="color:#94a3b8;">(VAT·배송비 포함)</span>`;
     }
 
+    // 🔍 학원명/이름 실시간 검색 (입력 즉시 필터)
+    function applySearch(orders) {
+      const q = searchQuery.trim().normalize('NFC').toLowerCase();
+      if (!q) return orders;
+      return orders.filter(o =>
+        (o.branchName || '').normalize('NFC').toLowerCase().includes(q) ||
+        (o.applicantName || '').normalize('NFC').toLowerCase().includes(q)
+      );
+    }
+    function onSearchInput(v) {
+      searchQuery = v || '';
+      renderList();
+    }
+
     function renderList() {
-      const list = applyFilter(allOrders);
+      const list = applySearch(applyFilter(allOrders));
       const el = document.getElementById('orderList');
       if (!list.length) {
         el.innerHTML = '<div class="empty">조건에 맞는 주문이 없습니다.</div>';
