@@ -8236,8 +8236,22 @@ canvas[id^="confetti-canvas"] {
           let isViewAs = false;
           try {
             const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}');
-            if (cs && cs.grade && cs.name && (cs.grade !== data.user.grade || cs.name !== data.user.name)) {
-              isViewAs = true;
+            if (cs && cs.grade && cs.name) {
+              const _bn = s => String(s || '').replace(/\(\d+\)$/, '');
+              // 🔑 동명이인 "(N)": 로그인 폼은 베이스 이름("이새롬")으로 currentStudent를 저장하지만
+              //    실제 계정 키는 세션의 이름("이새롬(1)")이다. 같은 학생이면 세션 키로 교정해
+              //    학습 데이터가 옛 동명이인(이새롬)과 섞이지 않게 한다. (번호 차이는 view-as 아님)
+              const sameStudent = cs.grade === data.user.grade && _bn(cs.name) === _bn(data.user.name);
+              if (sameStudent) {
+                if (cs.name !== data.user.name) {
+                  cs.name = data.user.name;
+                  localStorage.setItem('currentStudent', JSON.stringify(cs));
+                  try { if (typeof buildStudentKey === 'function') localStorage.setItem('currentStudentKey', buildStudentKey(cs)); } catch (e) {}
+                  console.log('🔑 [dedup] currentStudent.name 세션 실제 키로 교정:', data.user.name);
+                }
+              } else {
+                isViewAs = true;
+              }
             }
           } catch {}
 
@@ -13417,7 +13431,7 @@ if (logoutConfirmBtn) {
 
       const stu = getCurrentStudent();
       if (stu) {
-        infoTarget.textContent = `${stu.grade || ''} ${stu.name || ''}님 환영합니다!`.trim();
+        infoTarget.textContent = `${stu.grade || ''} ${String(stu.name || '').replace(/\(\d+\)$/, '')}님 환영합니다!`.trim();
       } else {
         infoTarget.textContent = "로그인이 필요합니다.";
       }
@@ -18487,7 +18501,7 @@ async function performLogout() {
                 Kakao.Share.sendDefault({
                   objectType: 'feed',
                   content: {
-                    title: `📊 ${grade} ${name} 학생 학습 분석 리포트`,
+                    title: `📊 ${grade} ${String(name || '').replace(/\(\d+\)$/, '')} 학생 학습 분석 리포트`,
                     description: 'AI 브레인 문해력 학습 분석 결과를 확인하세요\n\n📈 학습 기록 및 점수\n📊 단원별 문해력 레이더 차트\n✨ 종합 분석 결과',
                     imageUrl: 'https://project-2516060862411225169.web.app/images/report-share-thumbnail.png',
                     link: {
@@ -26207,7 +26221,7 @@ ${content}
             objectType: 'feed',
             content: {
               title: `📖 ${title}`,
-              description: `${user.name}님의 독서 감상문을 확인해보세요!`,
+              description: `${String(user.name || '').replace(/\(\d+\)$/, '')}님의 독서 감상문을 확인해보세요!`,
               imageUrl: imageUrl,
               link: {
                 mobileWebUrl: shareUrl,
@@ -36546,7 +36560,7 @@ ${content}
           '<div class="seosul-report" id="seosulReportBody">' +
           '<div class="sr-rep-head"><div class="sr-rep-logo">📊 서술형 내신문학 학습 리포트</div>' +
           '<div class="sr-rep-work">' + name + ' ' + vol + '권 · ' + (idx + 1) + '. ' + w.t + suffix + ' <span>— ' + w.a + '</span></div>' +
-          '<div class="sr-rep-meta">' + (g ? g + ' ' : '') + n + ' · ' + dateStr + ' 기준</div></div>' +
+          '<div class="sr-rep-meta">' + (g ? g + ' ' : '') + String(n || '').replace(/\(\d+\)$/, '') + ' · ' + dateStr + ' 기준</div></div>' +
           '<div class="sr-rep-cards">' +
           '<div class="sr-rep-card hi"><div class="sr-rep-k">종합 평균</div><div class="sr-rep-v">' + avgCell + '</div></div>' +
           '<div class="sr-rep-card"><div class="sr-rep-k">📖 어휘</div><div class="sr-rep-v">' + vocabCell + '</div></div>' +
@@ -37439,7 +37453,7 @@ ${content}
           '<div class="seosul-report" id="seosulReportBody">' +
           '<div class="sr-rep-head"><div class="sr-rep-logo">📊 서술형 내신비문학 학습 리포트</div>' +
           '<div class="sr-rep-work">' + name + ' ' + vol + '권 · ' + (idx + 1) + '. ' + w.t + suffix + ' <span>— ' + w.a + '</span></div>' +
-          '<div class="sr-rep-meta">' + (g ? g + ' ' : '') + n + ' · ' + dateStr + ' 기준</div></div>' +
+          '<div class="sr-rep-meta">' + (g ? g + ' ' : '') + String(n || '').replace(/\(\d+\)$/, '') + ' · ' + dateStr + ' 기준</div></div>' +
           '<div class="sr-rep-cards">' +
           '<div class="sr-rep-card hi"><div class="sr-rep-k">종합 평균</div><div class="sr-rep-v">' + avgCell + '</div></div>' +
           '<div class="sr-rep-card"><div class="sr-rep-k">📖 어휘</div><div class="sr-rep-v">' + vocabCell + '</div></div>' +
@@ -43106,7 +43120,7 @@ ${content}
             <div style="text-align:center;padding-bottom:14px;border-bottom:2px solid #66bb6a;">
               <div style="font-size:20px;font-weight:900;color:#2e7d32;">📊 쓰기문해 학습리포트</div>
               <div style="font-size:13px;color:#5a6b7a;margin-top:6px;">
-                ${cs.grade || ''} ${cs.name || ''} · ${yyyy}.${mm}.${dd} 기준
+                ${cs.grade || ''} ${String(cs.name || '').replace(/\(\d+\)$/, '')} · ${yyyy}.${mm}.${dd} 기준
               </div>
             </div>`;
           document.body.appendChild(headerNode);
@@ -46408,7 +46422,7 @@ ${content}
           body.innerHTML = '<div style="padding:40px;text-align:center;color:#c0392b;">학생 정보가 없습니다. 다시 로그인해 주세요.</div>';
           return;
         }
-        sub.textContent = `${stu.grade} ${stu.name} 학생`;
+        sub.textContent = `${stu.grade} ${String(stu.name || '').replace(/\(\d+\)$/, '')} 학생`;
 
         try {
           const res = await fetch(`/api/kh/report?grade=${encodeURIComponent(stu.grade)}&name=${encodeURIComponent(stu.name)}`);
@@ -46748,7 +46762,7 @@ ${content}
         ov.classList.add('show');
         const stu = getKhCurrentStudent();
         if (!stu) { body.innerHTML = '<div style="padding:40px;text-align:center;color:#c0392b;">학생 정보가 없습니다.</div>'; return; }
-        sub.textContent = `${stu.grade} ${stu.name} 학생 — 시도별 시험지`;
+        sub.textContent = `${stu.grade} ${String(stu.name || '').replace(/\(\d+\)$/, '')} 학생 — 시도별 시험지`;
         try {
           // 두 종류 시험 기록을 동시에 가져옴
           const [resExam, resCert] = await Promise.all([
@@ -47097,7 +47111,7 @@ ${content}
         const titleFileName = titleText.replace(/\s+/g, '_');
         const scrollBody = document.getElementById('khCertViewerBody');
         const stu = (typeof getKhCurrentStudent === 'function') ? getKhCurrentStudent() : null;
-        const subTitle = stu ? `${stu.grade} ${stu.name} 학생` : '';
+        const subTitle = stu ? `${stu.grade} ${String(stu.name || '').replace(/\(\d+\)$/, '')} 학생` : '';
         const orig = btn.textContent; btn.disabled = true; btn.textContent = '⏳ 생성 중…';
 
         // 🔧 스크롤 영역 임시 해제 (전체 콘텐츠 캡처용)
@@ -47167,7 +47181,7 @@ ${content}
         const body = document.getElementById('khExamHistoryBody');
         if (!body || !body.innerHTML.trim()) { alert('기록이 없어요.'); return; }
         const stu = (typeof getKhCurrentStudent === 'function') ? getKhCurrentStudent() : null;
-        const subTitle = stu ? `${stu.grade} ${stu.name} 학생 — 시험 기록 전체` : '시험 기록 전체';
+        const subTitle = stu ? `${stu.grade} ${String(stu.name || '').replace(/\(\d+\)$/, '')} 학생 — 시험 기록 전체` : '시험 기록 전체';
         const w = window.open('', '_blank');
         if (!w) { alert('팝업이 차단되었어요. 팝업 허용 후 다시 시도해 주세요.'); return; }
         w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>BRAIN한국사 시험 기록</title>
@@ -47191,7 +47205,7 @@ ${content}
         if (!body) return;
         const stu = (typeof getKhCurrentStudent === 'function') ? getKhCurrentStudent() : null;
         const fileTag = stu ? `${stu.grade}_${stu.name}` : '시험기록';
-        const subTitle = stu ? `${stu.grade} ${stu.name} 학생 — 시험 기록 전체` : '시험 기록 전체';
+        const subTitle = stu ? `${stu.grade} ${String(stu.name || '').replace(/\(\d+\)$/, '')} 학생 — 시험 기록 전체` : '시험 기록 전체';
         const orig = btn.textContent; btn.disabled = true; btn.textContent = '⏳ 생성 중…';
 
         // 🔧 스크롤 영역 임시 해제 (전체 콘텐츠 캡처용)
@@ -47279,7 +47293,7 @@ ${content}
 
       function renderKhExamViewer(body, subEl, r) {
         const dt = new Date(r.attemptedAt);
-        subEl.textContent = `${r.grade} ${r.name} · ${dt.toLocaleDateString('ko-KR')} ${dt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`;
+        subEl.textContent = `${r.grade} ${String(r.name || '').replace(/\(\d+\)$/, '')} · ${dt.toLocaleDateString('ko-KR')} ${dt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`;
         // 헤더: 점수
         const cover = `<div style="background:${r.passed ? 'linear-gradient(135deg,#eaf6e3,#d9eecf)' : 'linear-gradient(135deg,#f1f5f9,#e2e8f0)'};border:2px solid ${r.passed?'#2e9b3f':'#94a3b8'};border-radius:14px;padding:18px;text-align:center;margin-bottom:18px;">
           <div style="font-size:14px;color:${r.passed?'#1f4d12':'#475569'};font-weight:700;">${r.passed ? '🎉 통과! 잘했어요!' : '📚 조금만 더 도전해 봐요'}</div>
@@ -47374,7 +47388,7 @@ ${content}
         const content = document.getElementById('khExamViewerContent'); if (!content) return;
         const sub = document.getElementById('khExamViewerSub');
         const stu = (typeof getKhCurrentStudent === 'function') ? getKhCurrentStudent() : null;
-        const subTitle = stu ? `${stu.grade} ${stu.name} 학생` : (sub?.textContent || '');
+        const subTitle = stu ? `${stu.grade} ${String(stu.name || '').replace(/\(\d+\)$/, '')} 학생` : (sub?.textContent || '');
         const orig = btn.textContent; btn.disabled = true; btn.textContent = '⏳ 생성 중…';
 
         // 🔧 PDF 헤더(학년·이름) 임시 삽입
