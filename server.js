@@ -2580,6 +2580,18 @@ const dailyLoginSentSchema = new mongoose.Schema({
 dailyLoginSentSchema.index({ grade: 1, name: 1, date: 1 }, { unique: true });
 const DailyLoginSent = mongoose.model("DailyLoginSent", dailyLoginSentSchema);
 
+// 📱 학부모 학습완료 알림 "단원당 하루 1회" 기록 (date = 'YYYY-MM-DD:unit', KST)
+//   기존 5분 메모리 캐시 → 재시작/다중 인스턴스에도 안전한 DB 멱등 upsert로 보강
+const dailyCompleteSentSchema = new mongoose.Schema({
+  grade: String,
+  name: String,
+  date: String, // 'YYYY-MM-DD:unit' (KST 날짜 + 단원코드)
+  sentAt: { type: Date, default: Date.now },
+  type: { type: String, default: 'complete' }
+});
+dailyCompleteSentSchema.index({ grade: 1, name: 1, date: 1 }, { unique: true });
+const DailyCompleteSent = mongoose.model("DailyCompleteSent", dailyCompleteSentSchema);
+
 /* ====================================
  * ✅ 브랜치 관리자용 미들웨어
  * ==================================== */
@@ -16891,13 +16903,15 @@ app.post("/api/log", async (req, res) => {
       }
     }
 
-    // 📱 학부모 알림 발송 (학습 완료) - 5분 내 중복 발송 방지
+    // 📱 학부모/본사 알림 발송 (학습 완료) - DB 기반 "단원당 하루 1회" 중복 방지 (KST)
+    //   기존 5분 메모리 캐시 → 멱등 upsert(claimDailyNotify)로 교체.
+    //   · 같은 단원은 하루 1통(재완료·더블클릭·재시도·서버재시작·다중인스턴스 모두 안전)
+    //   · 다른 단원 완료는 각각 1통 / 날짜(KST) 바뀌면 다시 1통
+    //   · 로그인·리포트 알림과 동일한 claim-upfront 정책(발송 실패 시 당일 재시도는 없음)
     if (completed === true && unit) {
-      const smsKey = `sms-complete:${grade}:${name}:${unit}`;
-      const lastSent = cache.get(smsKey);
-
-      if (lastSent) {
-        console.log(`📱 [학습완료 SMS] 중복 방지: ${grade} ${name} ${unit} (5분 내 이미 발송됨)`);
+      const _firstCompleteToday = await claimDailyNotify(DailyCompleteSent, grade, name, 'complete', `${getKstDateKey()}:${unit}`);
+      if (!_firstCompleteToday) {
+        console.log(`📱 [학습완료 SMS] 중복 방지: ${grade} ${name} ${unit} (오늘 이미 발송됨)`);
       } else {
         try {
           const studentUser = await User.findOne({ grade, name, deleted: { $ne: true } });
@@ -16918,14 +16932,7 @@ app.post("/api/log", async (req, res) => {
 
           // 📱 학부모 알림 발송 (학부모 연락처가 있는 경우만)
           if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false) {
-            // SMS 발송 후 성공했을 때만 캐시 설정
             sendParentNotification(name, studentUser.parentPhone, 'complete', { unitKey: unit, unitTitle, subject })
-              .then(result => {
-                if (result && result.success) {
-                  cache.set(smsKey, Date.now(), 5 * 60 * 1000);
-                  console.log(`📱 [학습완료 SMS] 캐시 설정: ${smsKey}`);
-                }
-              })
               .catch(err => console.error('학부모 알림(학습완료) 실패:', err));
           }
 
