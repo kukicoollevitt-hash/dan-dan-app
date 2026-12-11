@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>교재 전체 현황 관리</title>
+  <title>교재 및 전체 현황 관리</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -455,6 +455,20 @@
       background: #d1d5db; color: #6b7280; cursor: not-allowed;
       box-shadow: none; transform: none;
     }
+    /* 상단 메뉴 탭 (교재 / 홍보물) */
+    .mgmt-tabs { display:flex; gap:8px; margin:0 0 18px; border-bottom:2px solid #fde68a; }
+    .mgmt-tab { appearance:none; border:none; background:transparent; cursor:pointer;
+      padding:11px 20px; font-size:15px; font-weight:800; color:#b45309;
+      border-radius:10px 10px 0 0; transform:translateY(2px); }
+    .mgmt-tab:hover { background:#fffbeb; }
+    .mgmt-tab.active { background:#f59e0b; color:#fff; }
+    /* 상단 요약 카드 (총 주문건수 / 총 금액) */
+    .summary-cards { display:flex; gap:14px; margin:0 0 18px; flex-wrap:wrap; }
+    .summary-card { flex:1; min-width:180px; background:#fff; border:1px solid #fde68a;
+      border-radius:14px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+    .summary-card .sc-label { font-size:13px; font-weight:700; color:#b45309; margin-bottom:6px; }
+    .summary-card .sc-value { font-size:26px; font-weight:900; color:#7c2d12; }
+    .summary-card.amount .sc-value { color:#15803d; }
   </style>
 </head>
 <body>
@@ -462,9 +476,24 @@
     <a href="/super/dashboard" class="back-btn">← 슈퍼관리자 대시보드로</a>
 
     <div class="header">
-      <h1>📚 교재 전체 현황 관리</h1>
-      <p>모든 센터의 교재 신청을 한 곳에서 일괄 관리합니다</p>
+      <h1>📚 교재 및 전체 현황 관리</h1>
+      <p>모든 센터의 교재 및 홍보물 신청을 한 곳에서 일괄 관리합니다</p>
     </div>
+
+    <!-- 📊 전체 합산 요약 (교재 + 홍보물) -->
+    <div class="summary-cards">
+      <div class="summary-card"><div class="sc-label">📦 총 주문건수 (교재+홍보물)</div><div class="sc-value" id="allCount">-</div></div>
+      <div class="summary-card amount"><div class="sc-label">💰 총 금액 (교재+홍보물)</div><div class="sc-value" id="allAmount">-</div></div>
+    </div>
+
+    <!-- 📑 상단 메뉴 탭 -->
+    <div class="mgmt-tabs">
+      <button class="mgmt-tab active" data-mtab="textbook" onclick="switchMgmtTab('textbook')">📚 교재 신청 내역</button>
+      <button class="mgmt-tab" data-mtab="promotion" onclick="switchMgmtTab('promotion')">🛍️ 홍보물 신청 내역</button>
+    </div>
+
+    <!-- ===== 📚 교재 신청 내역 탭 ===== -->
+    <div id="tab-textbook">
 
     <!-- 📦 잔여 재고 섹션 (실시간 재계산으로 대체되어 숨김 처리 2026-08-09) -->
     <div class="inv-section" style="display:none;">
@@ -513,6 +542,36 @@
     <div class="order-list" id="orderList">
       <div class="empty">불러오는 중…</div>
     </div>
+    </div><!-- /tab-textbook -->
+
+    <!-- ===== 🛍️ 홍보물 신청 내역 탭 ===== -->
+    <div id="tab-promotion" style="display:none;">
+      <div class="toolbar">
+        <div class="filters" id="promoFilters">
+          <button class="filter-btn active" data-pfilter="all">전체</button>
+          <button class="filter-btn" data-pfilter="신청완료">신청완료</button>
+          <button class="filter-btn" data-pfilter="확인중">확인중</button>
+          <button class="filter-btn" data-pfilter="제작중">제작중</button>
+          <button class="filter-btn" data-pfilter="발송완료">발송완료</button>
+          <button class="filter-btn" data-pfilter="취소">취소</button>
+        </div>
+        <input type="text" id="promoSearchInput" class="search-input" placeholder="🔍 센터명 또는 이름 검색" oninput="onPromoSearchInput(this.value)" autocomplete="off">
+        <div class="stats" id="promoStats">불러오는 중…</div>
+      </div>
+      <div class="toolbar" style="background:#f9fafb; border-color:#e5e7eb;">
+        <label class="select-all-wrap">
+          <input type="checkbox" id="promoSelectAll" onchange="togglePromoSelectAll(this)">
+          전체 선택
+        </label>
+        <div class="bulk-actions">
+          <span class="selected-count" id="promoSelectedCount">선택: 0건</span>
+          <button class="delete-btn" id="promoDeleteSelectedBtn" onclick="deletePromoSelected()" disabled>🗑 선택 삭제</button>
+        </div>
+      </div>
+      <div class="order-list" id="promoOrderList">
+        <div class="empty">불러오는 중…</div>
+      </div>
+    </div><!-- /tab-promotion -->
   </div>
 
   <!-- 📦 차감 확인 모달 -->
@@ -585,6 +644,7 @@
       const amt  = allOrders.reduce((s, o) => s + orderGrandTotal(o), 0);
       document.getElementById('stats').innerHTML =
         `총 <b>${total}</b>건 · 결제확인 <b>${pay}</b> · 주문확인 <b>${ord}</b> · 배송완료 <b>${ship}</b> · 금액합계 <b>${fmtMoney(amt)}</b> <span style="color:#94a3b8;">(VAT·배송비 포함)</span>`;
+      updateCombinedSummary();
     }
 
     // 🔍 학원명/이름 실시간 검색 (입력 즉시 필터)
@@ -802,10 +862,10 @@
       }
     }
 
-    // 필터 버튼 이벤트
-    document.querySelectorAll('.filter-btn').forEach(btn => {
+    // 필터 버튼 이벤트 (교재 탭 전용 — 홍보물 필터와 분리)
+    document.querySelectorAll('#tab-textbook .filter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#tab-textbook .filter-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentFilter = btn.dataset.filter;
         renderList();
@@ -1205,6 +1265,212 @@
     }
 
     loadInventory();
+
+    // ============ 🛍️ 홍보물 신청 내역 탭 ============
+    const PROMO_STATUSES = ['신청완료','확인중','제작중','발송완료','취소'];
+    let promoOrders = [];
+    let promoFilter = 'all';
+    let promoSearch = '';
+    let promoLoaded = false;
+
+    function switchMgmtTab(tab) {
+      document.querySelectorAll('.mgmt-tab').forEach(b => b.classList.toggle('active', b.dataset.mtab === tab));
+      document.getElementById('tab-textbook').style.display = (tab === 'textbook') ? '' : 'none';
+      document.getElementById('tab-promotion').style.display = (tab === 'promotion') ? '' : 'none';
+      if (tab === 'promotion' && !promoLoaded) { promoLoaded = true; loadPromoOrders(); }
+    }
+
+    function promoApplyFilter(list) {
+      if (promoFilter === 'all') return list;
+      return list.filter(o => (o.status || '신청완료') === promoFilter);
+    }
+    function promoApplySearch(list) {
+      const q = promoSearch.trim().normalize('NFC').toLowerCase();
+      if (!q) return list;
+      return list.filter(o =>
+        (o.branchName || '').normalize('NFC').toLowerCase().includes(q) ||
+        (o.applicantName || '').normalize('NFC').toLowerCase().includes(q));
+    }
+    function onPromoSearchInput(v) { promoSearch = v || ''; renderPromoList(); }
+
+    function renderPromoStats() {
+      const total = promoOrders.length;
+      const done = promoOrders.filter(o => o.status === '발송완료').length;
+      const amt = promoOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+      document.getElementById('promoStats').innerHTML =
+        `총 <b>${total}</b>건 · 발송완료 <b>${done}</b> · 금액합계 <b>${fmtMoney(amt)}</b>`;
+      updateCombinedSummary();
+    }
+
+    function renderPromoList() {
+      const list = promoApplySearch(promoApplyFilter(promoOrders));
+      const el = document.getElementById('promoOrderList');
+      if (!list.length) { el.innerHTML = '<div class="empty">조건에 맞는 신청이 없습니다.</div>'; return; }
+      el.innerHTML = list.map((o, i) => renderPromoRow(o, i + 1)).join('');
+    }
+
+    function promoStatusBadge(st) {
+      st = st || '신청완료';
+      const color = st === '취소' ? '#b91c1c' : (st === '발송완료' ? '#15803d' : (st === '신청완료' ? '#92400e' : '#b45309'));
+      return `<span class="badge on" style="background:${color};border-color:${color};color:#fff;">${escapeHtml(st)}</span>`;
+    }
+
+    function renderPromoRow(o, idx) {
+      const itemsRows = (o.items || []).map(it => `
+        <tr>
+          <td>${escapeHtml(it.categoryName)}</td>
+          <td>${escapeHtml(it.itemName)}</td>
+          <td>${it.quantity}개</td>
+          <td>${fmtMoney(it.unitPrice)}</td>
+          <td>${fmtMoney((it.quantity||0)*(it.unitPrice||0))}</td>
+        </tr>`).join('');
+      const statusBtns = PROMO_STATUSES.map(st =>
+        `<button class="status-btn ${(o.status||'신청완료')===st ? 'on':''}" onclick="setPromoStatus('${o._id}','${st}')">${st}</button>`
+      ).join('');
+      return `
+        <div class="order-row" data-pid="${o._id}">
+          <div class="order-summary" onclick="togglePromoRow('${o._id}')">
+            <div class="col-check" onclick="event.stopPropagation()">
+              <input type="checkbox" class="promo-check" data-id="${o._id}" onchange="updatePromoSelectedCount()">
+            </div>
+            <div class="col-idx">#${idx}</div>
+            <div class="col-branch">${escapeHtml(o.branchName)}</div>
+            <div class="col-name">${escapeHtml(o.applicantName)} · ${escapeHtml(o.phone)}</div>
+            <div class="col-amount">${fmtMoney(o.totalAmount)}</div>
+            <div class="col-badges">${promoStatusBadge(o.status)}</div>
+            <div class="col-date">${fmtDate(o.createdAt)}</div>
+            <div class="toggle-icon">▶</div>
+          </div>
+          <div class="order-detail">
+            <div class="detail-grid">
+              <div class="detail-item"><span class="label">센터:</span><span class="value">${escapeHtml(o.branchName)}</span></div>
+              <div class="detail-item"><span class="label">신청자:</span><span class="value">${escapeHtml(o.applicantName)}</span></div>
+              <div class="detail-item"><span class="label">연락처:</span><span class="value">${escapeHtml(o.phone)}</span></div>
+              <div class="detail-item"><span class="label">우편번호:</span><span class="value">${escapeHtml(o.postcode || '-')}</span></div>
+              <div class="detail-item full"><span class="label">주소:</span><span class="value">${escapeHtml(o.address || '-')}${o.addressDetail ? ' ' + escapeHtml(o.addressDetail) : ''}</span></div>
+              ${o.memo ? `<div class="detail-item full"><span class="label">메모:</span><span class="value">${escapeHtml(o.memo)}</span></div>` : ''}
+            </div>
+            <table class="items-table">
+              <thead><tr><th>분류</th><th>품목</th><th>수량</th><th>단가</th><th>소계</th></tr></thead>
+              <tbody>${itemsRows}</tbody>
+              <tfoot>
+                <tr><td colspan="4">품목 합계</td><td>${fmtMoney(o.subtotalAmount)}</td></tr>
+                <tr><td colspan="4">부가세(10%)</td><td>${fmtMoney(o.vatAmount)}</td></tr>
+                <tr><td colspan="4">총액 (${o.totalQuantity || 0}개)</td><td>${fmtMoney(o.totalAmount)}</td></tr>
+              </tfoot>
+            </table>
+            <div class="status-actions">${statusBtns}
+              <button class="status-btn" style="margin-left:auto;color:#b91c1c;border-color:#fecaca;" onclick="deletePromoOne('${o._id}')">🗑 삭제</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function togglePromoRow(id) {
+      const row = document.querySelector(`.order-row[data-pid="${id}"]`);
+      if (row) row.classList.toggle('expanded');
+    }
+
+    function updatePromoSelectedCount() {
+      const checked = document.querySelectorAll('.promo-check:checked');
+      const count = checked.length;
+      document.getElementById('promoSelectedCount').textContent = `선택: ${count}건`;
+      document.getElementById('promoDeleteSelectedBtn').disabled = (count === 0);
+      const all = document.querySelectorAll('.promo-check');
+      const box = document.getElementById('promoSelectAll');
+      if (all.length > 0 && count === all.length) { box.checked = true; box.indeterminate = false; }
+      else if (count === 0) { box.checked = false; box.indeterminate = false; }
+      else { box.checked = false; box.indeterminate = true; }
+    }
+    function togglePromoSelectAll(box) {
+      document.querySelectorAll('.promo-check').forEach(cb => { cb.checked = box.checked; });
+      updatePromoSelectedCount();
+    }
+
+    async function setPromoStatus(id, status) {
+      event && event.stopPropagation && event.stopPropagation();
+      try {
+        const res = await fetch(`/api/promotion-orders/${id}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+        if (!data.ok) { alert('상태 변경 실패: ' + (data.message || '')); return; }
+        const idx = promoOrders.findIndex(o => o._id === id);
+        if (idx >= 0) {
+          promoOrders[idx] = data.order;
+          const wasExpanded = document.querySelector(`.order-row[data-pid="${id}"]`)?.classList.contains('expanded');
+          renderPromoStats(); renderPromoList();
+          if (wasExpanded) { const r = document.querySelector(`.order-row[data-pid="${id}"]`); if (r) r.classList.add('expanded'); }
+        }
+      } catch (err) { alert('통신 오류: ' + err.message); }
+    }
+
+    async function deletePromoOne(id) {
+      event && event.stopPropagation && event.stopPropagation();
+      if (!confirm('이 홍보물 신청을 영구 삭제하시겠습니까?\n\n⚠️ 삭제 후 복원되지 않습니다.')) return;
+      await _deletePromoIds([id]);
+    }
+    async function deletePromoSelected() {
+      const ids = Array.from(document.querySelectorAll('.promo-check:checked')).map(cb => cb.dataset.id);
+      if (!ids.length) return;
+      if (!confirm(`선택한 ${ids.length}건의 홍보물 신청을 영구 삭제하시겠습니까?\n\n⚠️ 삭제 후 복원되지 않습니다.`)) return;
+      await _deletePromoIds(ids);
+    }
+    async function _deletePromoIds(ids) {
+      let ok = 0;
+      for (const id of ids) {
+        try {
+          const res = await fetch(`/api/promotion-orders/${id}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (data && data.ok) ok++;
+        } catch (e) {}
+      }
+      promoOrders = promoOrders.filter(o => !ids.includes(o._id));
+      const box = document.getElementById('promoSelectAll'); if (box) box.checked = false;
+      renderPromoStats(); renderPromoList(); updatePromoSelectedCount();
+      alert(`${ok}건 삭제 완료`);
+    }
+
+    async function loadPromoOrders() {
+      try {
+        const res = await fetch('/api/promotion-orders/all', { credentials: 'include' });
+        const data = await res.json();
+        const orders = Array.isArray(data) ? data : (data && Array.isArray(data.orders) ? data.orders : []);
+        promoOrders = orders;
+        promoOrders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        renderPromoStats(); renderPromoList();
+      } catch (err) {
+        document.getElementById('promoOrderList').innerHTML =
+          '<div class="empty">불러오는 중 오류가 발생했습니다: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    // 홍보물 필터 버튼 (홍보물 탭 전용)
+    document.querySelectorAll('#promoFilters .filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#promoFilters .filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        promoFilter = btn.dataset.pfilter;
+        renderPromoList();
+      });
+    });
+
+    // 📊 맨 상단 합산 요약 (교재 + 홍보물) — 두 데이터 모두 기준
+    function updateCombinedSummary() {
+      const tCount = allOrders.length;
+      const tAmt = allOrders.reduce((s, o) => s + orderGrandTotal(o), 0);
+      const pCount = promoOrders.length;
+      const pAmt = promoOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+      const cEl = document.getElementById('allCount');
+      const aEl = document.getElementById('allAmount');
+      if (cEl) cEl.textContent = (tCount + pCount).toLocaleString('ko-KR') + '건';
+      if (aEl) aEl.textContent = fmtMoney(tAmt + pAmt);
+    }
+
+    // 초기 로드: 홍보물도 함께 미리 로드(합산 요약 정확히 표시) — 탭 전환 시 재로드 안 함
+    promoLoaded = true;
+    loadPromoOrders();
   </script>
 </body>
 </html>

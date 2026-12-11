@@ -5652,6 +5652,9 @@ app.get("/api/textbook-orders/all", async (req, res) => {
   }
 });
 
+// 📱 교재 신청 알림 문자 수신 번호(본사 담당자) — 여기만 고치면 수신자 변경됨
+const TEXTBOOK_ORDER_SMS_RECIPIENTS = ['01038879967', '01020173439', '01094917118'];
+
 // ✅ 교재 신청 등록
 app.post("/api/textbook-orders", async (req, res) => {
   try {
@@ -5751,6 +5754,20 @@ app.post("/api/textbook-orders", async (req, res) => {
 
     await transporter.sendMail(mailOptions);
     console.log(`✅ 교재 신청 완료 & 메일 발송: ${branchName} - ${applicantName}`);
+
+    // 📱 교재 신청 간단 알림 문자 (9원 SMS · 본사 담당자) — "○○센터 총 N권" 수준만
+    //    발송 실패해도 주문 처리에는 영향 없음(fire-and-forget)
+    try {
+      const _shortBranch = String(branchName || '').replace(/^브레인문해력_/, '').slice(0, 20);
+      const _orderSmsText = `[교재신청] ${_shortBranch} 총 ${totalQuantity}권`;
+      for (const _num of TEXTBOOK_ORDER_SMS_RECIPIENTS) {
+        sendSMS(_num, _orderSmsText)
+          .catch(e => console.error('📱 교재신청 SMS 실패:', _num, e && e.message));
+      }
+      console.log(`📱 교재신청 알림문자: "${_orderSmsText}" → ${TEXTBOOK_ORDER_SMS_RECIPIENTS.join(', ')}`);
+    } catch (smsErr) {
+      console.warn('📱 교재신청 SMS 처리 오류:', smsErr.message);
+    }
 
     res.json({ ok: true, order });
   } catch (err) {
@@ -5973,6 +5990,20 @@ app.post("/api/promotion-orders", async (req, res) => {
 
     await transporter.sendMail(mailOptions);
     console.log(`✅ 홍보몰 신청 완료 & 메일 발송: ${branchName} - ${applicantName}`);
+
+    // 📱 홍보몰 신청 간단 알림 문자 (9원 SMS · 본사 담당자) — "○○센터 총 N개" 수준만
+    //    발송 실패해도 주문 처리에는 영향 없음(fire-and-forget)
+    try {
+      const _shortBranch = String(branchName || '').replace(/^브레인문해력_/, '').slice(0, 20);
+      const _orderSmsText = `[홍보몰신청] ${_shortBranch} 총 ${totalQuantity}개`;
+      for (const _num of TEXTBOOK_ORDER_SMS_RECIPIENTS) {
+        sendSMS(_num, _orderSmsText)
+          .catch(e => console.error('📱 홍보몰신청 SMS 실패:', _num, e && e.message));
+      }
+      console.log(`📱 홍보몰신청 알림문자: "${_orderSmsText}" → ${TEXTBOOK_ORDER_SMS_RECIPIENTS.join(', ')}`);
+    } catch (smsErr) {
+      console.warn('📱 홍보몰신청 SMS 처리 오류:', smsErr.message);
+    }
 
     res.json({ ok: true, order });
   } catch (err) {
