@@ -2348,9 +2348,39 @@ const adminSchema = new mongoose.Schema({
   currentCycleNumber: { type: Number, default: 0 },   // 현재 계약 사이클 번호 (0=첫해, 1=2년차, ...)
   lastSnapshotYearMonth: { type: String, default: null }, // 마지막 스냅샷 yearMonth ("2026-06")
   maxStudentLimit: { type: Number, default: 360 }, // 최대 학생 수 제한 (초기 도입 프로모션: 360명, 센터별 별도 지정 가능)
+
+  // 🔹 학부모 학습알림 문자 발송 on/off (센터 단위) — 기본 ON(전 센터 열림).
+  //    재계약 시 비용 낸 센터만 ON 유지, 미결제 센터는 슈퍼관리자가 OFF → 그 센터 학부모 문자 전면 중단.
+  //    (본사 관리자 모니터링 문자는 이 플래그와 무관하게 항상 발송)
+  parentSmsEnabled: { type: Boolean, default: true },
 });
 
 const Admin = mongoose.model("Admin", adminSchema);
+
+// 🔹 학부모 문자 OFF 센터 집합 캐시 (academyName + 별칭) — 발송 지점에서 동기 조회용
+//    페이지와 동일하게 phone별 최신 계약 문서 기준으로 판정 (재계약 신규문서는 기본 ON).
+let _parentSmsOffSet = new Set();
+async function refreshParentSmsOff() {
+  try {
+    const rows = await Admin.aggregate([
+      { $match: { deleted: { $ne: true }, userType: "academy" } },
+      { $sort: { contractStartDate: -1 } },
+      { $group: { _id: "$phone", doc: { $first: "$ROOT" } } },
+      { $replaceRoot: { newRoot: "$doc" } },
+      { $match: { parentSmsEnabled: false } },
+      { $project: { academyName: 1, academyAliases: 1 } }
+    ]);
+    const s = new Set();
+    rows.forEach(a => { if (a.academyName) s.add(a.academyName); (a.academyAliases || []).forEach(n => n && s.add(n)); });
+    _parentSmsOffSet = s;
+  } catch (e) { console.warn("[학부모문자] OFF 센터 캐시 갱신 실패:", e.message); }
+}
+// academyName이 OFF 센터면 false(발송 금지). 센터 불명이면 기본 허용(결제센터 오차단 방지).
+function parentSmsAllowed(academyName) {
+  return !(academyName && _parentSmsOffSet.has(academyName));
+}
+setInterval(refreshParentSmsOff, 60 * 1000);   // 1분마다 갱신
+setTimeout(refreshParentSmsOff, 5000);          // 기동 직후 1회(DB 연결 후)
 
 // ============================================
 // 🏆 브레인 KPI 자동관리시스템 - 계정/지사 모델
@@ -8172,6 +8202,30 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
               checkbox.checked = !isChecked;
             }
           }
+
+          // 🔹 센터별 학부모 학습알림 문자 발송 on/off
+          async function toggleParentSms(adminId, checkbox) {
+            const enabled = checkbox.checked;
+            const label = checkbox.closest('.series-checkbox-label');
+            try {
+              const res = await fetch('/super/api/toggle-parent-sms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ adminId, enabled })
+              });
+              const data = await res.json();
+              if (data.success) {
+                if (label) label.classList.toggle('checked', enabled);
+                if (label) label.childNodes.forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = enabled ? 'ON' : 'OFF'; });
+              } else {
+                alert('오류: ' + (data.message || '알 수 없는 오류'));
+                checkbox.checked = !enabled;
+              }
+            } catch (err) {
+              alert('서버 오류가 발생했습니다.');
+              checkbox.checked = !enabled;
+            }
+          }
         </script>
 
         <div class="table-header-row" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;">
@@ -8217,6 +8271,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
                 <th style="cursor: pointer;" onclick="sortByContractDate()" title="클릭하여 계약일 기준 정렬">계약일 <span id="contractSortIcon">↕</span></th>
                 <th>상태</th>
                 <th>시리즈</th>
+                <th title="학부모 학습알림 문자 발송 on/off (재계약 유료화용)">학부모문자</th>
                 <th>누적/현재/초과 수</th>
                 <th style="cursor: pointer;" onclick="sortByCreatedAt()" title="클릭하여 가입일 기준 정렬">가입일 <span id="createdSortIcon">▼</span></th>
                 <th>마지막 로그인</th>
@@ -8322,6 +8377,12 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
           </td>
           <td>
             ${seriesCheckboxes}
+          </td>
+          <td style="text-align:center; white-space:nowrap;">
+            <label class="series-checkbox-label ${a.parentSmsEnabled !== false ? 'checked' : ''}" style="cursor:pointer;" title="학부모 학습알림 문자 발송 on/off">
+              <input type="checkbox" ${a.parentSmsEnabled !== false ? 'checked' : ''} onchange="toggleParentSms('${a._id}', this)" />
+              ${a.parentSmsEnabled !== false ? 'ON' : 'OFF'}
+            </label>
           </td>
           <td style="white-space: nowrap;">
             ${(() => {
@@ -8550,6 +8611,21 @@ app.post("/super/api/toggle-series", requireSuperAdmin, async (req, res) => {
     res.json({ success: true, approvedSeries });
   } catch (err) {
     console.error("❌ /super/api/toggle-series 에러:", err);
+    res.json({ success: false, message: "서버 오류가 발생했습니다." });
+  }
+});
+
+// 🔹 센터별 학부모 학습알림 문자 발송 on/off 토글 (슈퍼관리자) — 재계약 유료화용
+app.post("/super/api/toggle-parent-sms", requireSuperAdmin, async (req, res) => {
+  try {
+    const { adminId, enabled } = req.body;
+    if (!adminId) return res.status(400).json({ success: false, message: "adminId 필요" });
+    await Admin.findByIdAndUpdate(adminId, { parentSmsEnabled: !!enabled });
+    await refreshParentSmsOff(); // 즉시 캐시 반영 (다음 발송부터 적용)
+    console.log("✅ 학부모문자 토글:", adminId, "→", !!enabled ? "ON" : "OFF");
+    res.json({ success: true, enabled: !!enabled });
+  } catch (err) {
+    console.error("❌ /super/api/toggle-parent-sms 에러:", err);
     res.json({ success: false, message: "서버 오류가 발생했습니다." });
   }
 });
@@ -13357,6 +13433,7 @@ app.get("/logout", async (req, res) => {
       const studentUser = await User.findOne({ grade, name, deleted: { $ne: true } });
       const _rcKey = studentUser ? reportPeriodKey(studentUser.reportCycle) : null;
       if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false
+          && parentSmsAllowed(academyName)
           && _rcKey && await claimDailyNotify(DailyReportSent, grade, name, 'logout', _rcKey)) {
         sendParentNotification(name, studentUser.parentPhone, 'logout', { grade })
           .catch(err => console.error('학부모 알림(로그아웃) 실패:', err));
@@ -17099,7 +17176,8 @@ app.post("/api/log", async (req, res) => {
           const subject = /^[amc][0-9]{2}$/i.test(unit) ? '세계사' : (subjectMap[subjectKey] || '');
 
           // 📱 학부모 알림 발송 (학부모 연락처가 있는 경우만)
-          if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false) {
+          if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false
+              && parentSmsAllowed(studentUser.academyName)) {
             sendParentNotification(name, studentUser.parentPhone, 'complete', { unitKey: unit, unitTitle, subject })
               .catch(err => console.error('학부모 알림(학습완료) 실패:', err));
           }
@@ -30068,6 +30146,7 @@ app.post("/logout", async (req, res) => {
       // 학부모 알림 발송 (reportCycle 주기별: 일/주/월말 — null이면 스킵)
       const _rcKey2 = studentUser ? reportPeriodKey(studentUser.reportCycle) : null;
       if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false
+          && parentSmsAllowed(studentUser.academyName)
           && _rcKey2 && await claimDailyNotify(DailyReportSent, sessionUser.grade, sessionUser.name, 'logout', _rcKey2)) {
         sendParentNotification(sessionUser.name, studentUser.parentPhone, 'logout', { grade: sessionUser.grade })
           .catch(err => console.error('학부모 알림 실패:', err));
@@ -30174,7 +30253,7 @@ await User.updateOne(
 );
 
 // 📱 학부모 알림 발송 (로그인) — 하루 1회만 (KST 기준)
-if (user.parentPhone && user.parentNotify !== false) {
+if (user.parentPhone && user.parentNotify !== false && parentSmsAllowed(user.academyName)) {
   claimDailyNotify(DailyLoginSent, user.grade, user.name).then(first => {
     if (first) sendParentNotification(user.name, user.parentPhone, 'login', { grade: user.grade })
       .catch(err => console.error('학부모 알림 실패:', err));
@@ -30375,7 +30454,7 @@ app.post("/academy-login", async (req, res) => {
     console.log("✅ 센터용 로그인 성공:", user.name, user.grade, user.academyName);
 
     // 📱 학부모 알림 발송 (센터 로그인) — 하루 1회만 (KST 기준)
-    if (user.parentPhone && user.parentNotify !== false) {
+    if (user.parentPhone && user.parentNotify !== false && parentSmsAllowed(user.academyName)) {
       claimDailyNotify(DailyLoginSent, user.grade, user.name).then(first => {
         if (first) sendParentNotification(user.name, user.parentPhone, 'login', { grade: user.grade })
           .catch(err => console.error('학부모 알림 실패:', err));
@@ -41106,7 +41185,7 @@ app.post("/api/gate-quiz/pass", async (req, res) => {
         const gateMessage = `[브레인문해력]\n${studentName} 학생이 ${gate}관문(형성평가)을 통과했습니다!\n축하해주세요!`;
 
         // 학부모에게 발송
-        if (user.parentPhone) {
+        if (user.parentPhone && parentSmsAllowed(user.academyName)) {
           sendSMS(user.parentPhone, gateMessage).catch(err => console.error('관문 통과 학부모 알림 발송 실패:', err));
           console.log(`📱 [gate-quiz/pass] 학부모 문자 발송: ${user.parentPhone}`);
         }
@@ -41561,7 +41640,7 @@ app.post("/api/midterm/submit", async (req, res) => {
           const location = user.academyName || user.school || '';
 
           // 학부모 문자 발송
-          if (user.parentPhone) {
+          if (user.parentPhone && parentSmsAllowed(user.academyName)) {
             const parentMessage = `[브레인문해력]\n${studentName} 학생이 중간평가를 통과했습니다! (${score}점)\n축하해주세요!`;
             sendSMS(user.parentPhone, parentMessage).catch(err => console.error('중간평가 통과 학부모 알림 발송 실패:', err));
             console.log(`📱 [midterm/submit] 학부모 문자 발송: ${user.parentPhone}`);
@@ -46925,7 +47004,8 @@ app.post('/api/writing100/save-progress', async (req, res) => {
           const studentUser = await User.findOne({ grade, name }).select('parentPhone parentNotify academyName school').lean();
           const wr100Info = { day: doc.day, topic: doc.topic || '' };
           // 학부모 알림
-          if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false) {
+          if (studentUser && studentUser.parentPhone && studentUser.parentNotify !== false
+              && parentSmsAllowed(studentUser.academyName)) {
             sendParentNotification(name, studentUser.parentPhone, 'wr100complete', wr100Info)
               .catch(err => console.error('학부모 알림(wr100 완료) 실패:', err));
           }
