@@ -549,6 +549,31 @@
     // 전역 변수: 오른쪽 5문제 오답 카운트 (다시풀기 포함 누적)
     window.problemErrorCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
+    // 전역 변수: 문단별 읽기 시간 (첫 문장 클릭 ~ 중심내용 정답까지, 오답 재독 시 누적)
+    window.paragraphReadTimes = {};     // { 문단번호: 누적 ms }
+    window.paragraphReadStartTs = {};   // { 문단번호: 시작 timestamp(ms) | null }
+    // 문단 첫 문장 클릭 시 호출 — 이미 진행 중이면(일시정지 아님) 무시
+    function recordParagraphReadStart(paragraphNo) {
+      if (!window.paragraphReadStartTs[paragraphNo]) {
+        window.paragraphReadStartTs[paragraphNo] = Date.now();
+      }
+    }
+    // 중심내용 정답/오답 시 호출 — 진행 중이던 시간을 누적하고 일시정지(오답이면 재독 때 다시 시작해 누적)
+    function recordParagraphReadEnd(paragraphNo /*, correct */) {
+      const st = window.paragraphReadStartTs[paragraphNo];
+      if (st) {
+        window.paragraphReadTimes[paragraphNo] = (window.paragraphReadTimes[paragraphNo] || 0) + (Date.now() - st);
+        window.paragraphReadStartTs[paragraphNo] = null;
+      }
+    }
+    function resetParagraphReadTimes() {
+      window.paragraphReadTimes = {};
+      window.paragraphReadStartTs = {};
+    }
+    window.recordParagraphReadStart = recordParagraphReadStart;
+    window.recordParagraphReadEnd = recordParagraphReadEnd;
+    window.resetParagraphReadTimes = resetParagraphReadTimes;
+
     // ===== AI 추천과제 여부 확인 및 본문학습 초기화 =====
     (function checkAndResetForAITask() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -560,6 +585,8 @@
         // 1. 오답 카운터 초기화
         window.paragraphQuizErrorCounts = {};
         window.problemErrorCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        window.paragraphReadTimes = {};
+        window.paragraphReadStartTs = {};
         console.log('[AI추천과제] 오답 카운터 초기화 완료');
 
         // 2. 전역 플래그 설정 (다른 곳에서 참조용)
@@ -683,8 +710,20 @@
         }
       }
 
+      // 문단별 읽기 시간 정리 (ms → 초 반올림)
+      const readTimeDetails = [];
+      let readTimeTotal = 0;
+      for (const [pNo, ms] of Object.entries(window.paragraphReadTimes || {})) {
+        if (ms > 0) {
+          const sec = Math.round(ms / 1000);
+          readTimeDetails.push({ paragraphNo: parseInt(pNo), seconds: sec });
+          readTimeTotal += sec;
+        }
+      }
+      readTimeDetails.sort((a, b) => a.paragraphNo - b.paragraphNo);
+
       // 데이터가 없으면 저장하지 않음
-      if (paragraphTotal === 0 && problemTotal === 0 && readingTimeSeconds === 0) {
+      if (paragraphTotal === 0 && problemTotal === 0 && readingTimeSeconds === 0 && readTimeDetails.length === 0) {
         console.log('[sendLearningBehavior] 저장할 데이터 없음, 전송 건너뜀');
         return;
       }
@@ -702,6 +741,10 @@
         problemErrors: {
           total: problemTotal,
           details: problemDetails
+        },
+        paragraphReadTimes: {
+          total: readTimeTotal,
+          details: readTimeDetails
         }
       };
 
@@ -4162,6 +4205,22 @@
           return;
         }
 
+        // ★ 본문 키워드 2개 이상 활용 체크 (제출 조건: 글자수 + 키워드 2개) — 전 단원 적용
+        //   키워드 칩이 있는 단원만 적용(없으면 자동 스킵). 칩 2개 미만이면 가능한 만큼만 요구.
+        //   판정은 syncCreativeKeywords와 동일(data-kw indexOf) → 초록 체크/"N/L 사용"과 일치
+        {
+          const _kwChips = document.querySelectorAll('.creative-keyword-box .kw-chip');
+          if (_kwChips.length > 0) {
+            const _need = Math.min(2, _kwChips.length);
+            let _used = 0;
+            _kwChips.forEach(function (c) { if (c.dataset.kw && text.indexOf(c.dataset.kw) !== -1) _used++; });
+            if (_used < _need) {
+              showCreativeAlert('본문에서 배운 키워드를 ' + _need + '개 이상 활용해서 작성해주세요. (현재 ' + _used + '개)');
+              return;
+            }
+          }
+        }
+
         // localStorage 저장
         saveCreativeState();
 
@@ -4599,6 +4658,9 @@
     document.querySelectorAll('.passage-text .sentence.selected').forEach(function(s) {
       s.classList.remove('selected');
     });
+
+    // 📏 문단별 읽기 시간 초기화 — 다시풀기(속독) 재독 시간은 반영하지 않음(옛 시간 중복전송 방지)
+    if (typeof window.resetParagraphReadTimes === 'function') window.resetParagraphReadTimes();
 
     // 어휘학습 렌더링 플래그 초기화
     if (typeof window._vocabFillRendered !== 'undefined') {

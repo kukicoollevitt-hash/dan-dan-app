@@ -5785,6 +5785,7 @@ function applyContentPack(unitKey) {
           const isCorrect = selectedText === correctAnswer;
 
           if (isCorrect) {
+            if (typeof window.recordParagraphReadEnd === 'function') window.recordParagraphReadEnd(paragraphIndex + 1, true);
             opt.classList.add('correct');
             options.forEach(o => o.style.pointerEvents = 'none');
             const feedback = document.createElement('div');
@@ -5812,6 +5813,7 @@ function applyContentPack(unitKey) {
             // ★ 중심문단 퀴즈 오답 기록
             if (typeof window.recordParagraphQuizError === 'function') {
               window.recordParagraphQuizError(paragraphIndex + 1);
+            if (typeof window.recordParagraphReadEnd === 'function') window.recordParagraphReadEnd(paragraphIndex + 1, false);
             }
             options.forEach(o => o.style.pointerEvents = 'none');
             const existingFeedback = popup.querySelector('.paragraph-popup-feedback'); if (existingFeedback) existingFeedback.remove();
@@ -5867,12 +5869,13 @@ function applyContentPack(unitKey) {
       localStorage.setItem(storageKey, JSON.stringify([...selectedSet]));
       const total = passageBox.querySelectorAll('.sentence').length;
       const selected = passageBox.querySelectorAll('.sentence.selected').length;
-      if (selected === 0) { const minInput = document.getElementById('minute-input'); const secInput = document.getElementById('second-input'); if (minInput) minInput.value = '00'; if (secInput) secInput.value = '00'; readingStartTime = null; localStorage.removeItem(timeKey); paragraphCompletedSet.clear(); localStorage.removeItem(paragraphCompletedKey); }
+      if (selected === 0) { const minInput = document.getElementById('minute-input'); const secInput = document.getElementById('second-input'); if (minInput) minInput.value = '00'; if (secInput) secInput.value = '00'; readingStartTime = null; localStorage.removeItem(timeKey); paragraphCompletedSet.clear(); if (typeof window.resetParagraphReadTimes === 'function') window.resetParagraphReadTimes(); localStorage.removeItem(paragraphCompletedKey); }
 
       // 문단별 완료 체크
       const currentParagraph = span.closest('p');
       const currentParagraphs = passageBox.querySelectorAll('p'); // 클릭 시점에 다시 조회
       const paragraphIdx = Array.from(currentParagraphs).indexOf(currentParagraph);
+      if (paragraphIdx >= 0 && span.classList.contains('selected') && typeof window.recordParagraphReadStart === 'function') { window.recordParagraphReadStart(paragraphIdx + 1); }
 
       // 문장 해제 시 해당 문단 완료 상태 리셋
       if (!span.classList.contains('selected') && paragraphCompletedSet.has(paragraphIdx)) {

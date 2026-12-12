@@ -2642,6 +2642,7 @@ function applyContentPack(unitKey) {
         opt.addEventListener('click', () => {
           const selectedText = opt.textContent; const isCorrect = selectedText === correctAnswer;
           if (isCorrect) {
+            if (typeof window.recordParagraphReadEnd === 'function') window.recordParagraphReadEnd(paragraphIndex + 1, true);
             opt.classList.add('correct'); options.forEach(o => o.style.pointerEvents = 'none');
             const feedback = document.createElement('div'); feedback.className = 'paragraph-popup-feedback correct'; feedback.textContent = '정답입니다! 👏'; popup.appendChild(feedback);
             if (!document.getElementById('fall-keyframes')) { const fk = document.createElement('style'); fk.id = 'fall-keyframes'; fk.textContent = '@keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: 0; transform: translateY(100vh) rotate(360deg); } }'; document.head.appendChild(fk); }
@@ -2654,6 +2655,7 @@ function applyContentPack(unitKey) {
             // ★ 중심문단 퀴즈 오답 기록
             if (typeof window.recordParagraphQuizError === 'function') {
               window.recordParagraphQuizError(paragraphIndex + 1);
+            if (typeof window.recordParagraphReadEnd === 'function') window.recordParagraphReadEnd(paragraphIndex + 1, false);
             }
             options.forEach(o => o.style.pointerEvents = 'none');
             const existingFeedback = popup.querySelector('.paragraph-popup-feedback'); if (existingFeedback) existingFeedback.remove();
@@ -2709,11 +2711,12 @@ function applyContentPack(unitKey) {
       localStorage.setItem(storageKey, JSON.stringify(selectedIndices));
       const total = currentSentences.length;
       const selected = passageBox.querySelectorAll('.sentence.selected').length;
-      if (selected === 0) { const minInput = document.getElementById('minute-input'); const secInput = document.getElementById('second-input'); if (minInput) minInput.value = '00'; if (secInput) secInput.value = '00'; readingStartTime = null; localStorage.removeItem(timeKey); paragraphCompletedSet.clear(); localStorage.removeItem(paragraphCompletedKey); }
+      if (selected === 0) { const minInput = document.getElementById('minute-input'); const secInput = document.getElementById('second-input'); if (minInput) minInput.value = '00'; if (secInput) secInput.value = '00'; readingStartTime = null; localStorage.removeItem(timeKey); paragraphCompletedSet.clear(); if (typeof window.resetParagraphReadTimes === 'function') window.resetParagraphReadTimes(); localStorage.removeItem(paragraphCompletedKey); }
 
       const currentParagraph = span.closest('p');
       const currentParagraphs = passageBox.querySelectorAll('p');
       const paragraphIdx = Array.from(currentParagraphs).indexOf(currentParagraph);
+      if (paragraphIdx >= 0 && span.classList.contains('selected') && typeof window.recordParagraphReadStart === 'function') { window.recordParagraphReadStart(paragraphIdx + 1); }
 
       if (!span.classList.contains('selected') && paragraphCompletedSet.has(paragraphIdx)) {
         paragraphCompletedSet.delete(paragraphIdx);
