@@ -2673,6 +2673,13 @@ const learningBehaviorSchema = new mongoose.Schema({
       errorCount: Number             // 해당 문제 오답 횟수
     }]
   },
+  paragraphReadTimes: {              // 문단별 읽기 시간 (첫 문장 클릭 ~ 중심내용 정답, 오답 재독 누적)
+    total: { type: Number, default: 0 },      // 총 읽기 시간 (초)
+    details: [{
+      paragraphNo: Number,           // 문단 번호
+      seconds: Number                // 해당 문단 읽기 시간 (초)
+    }]
+  },
   createdAt: { type: Date, default: Date.now }
 });
 const LearningBehavior = mongoose.model("LearningBehavior", learningBehaviorSchema);
@@ -4941,6 +4948,7 @@ app.get("/api/academy/learning-behaviors", requireAdminLogin, async (req, res) =
         readingTime: item.readingTime || 0,
         paragraphQuizErrors: item.paragraphQuizErrors || { total: 0, details: [] },
         problemErrors: item.problemErrors || { total: 0, details: [] },
+        paragraphReadTimes: item.paragraphReadTimes || { total: 0, details: [] },
         createdAt: item.createdAt
       }));
 
@@ -5261,6 +5269,7 @@ app.get("/api/super/learning-behaviors", requireSuperAdmin, async (req, res) => 
         readingTime: item.readingTime || 0,
         paragraphQuizErrors: item.paragraphQuizErrors || { total: 0, details: [] },
         problemErrors: item.problemErrors || { total: 0, details: [] },
+        paragraphReadTimes: item.paragraphReadTimes || { total: 0, details: [] },
         createdAt: item.createdAt
       };
     }));
@@ -17192,7 +17201,7 @@ app.post("/api/log", async (req, res) => {
 // ===== 학습 행동 데이터 저장 API (본문학습 오답 추적) =====
 app.post("/api/learning-behavior/save", async (req, res) => {
   try {
-    const { grade, name, unit, unitTitle, readingTime, paragraphQuizErrors, problemErrors } = req.body;
+    const { grade, name, unit, unitTitle, readingTime, paragraphQuizErrors, problemErrors, paragraphReadTimes } = req.body;
 
     console.log("[/api/learning-behavior/save] 받은 데이터:", { grade, name, unit, unitTitle, readingTime });
 
@@ -17215,6 +17224,7 @@ app.post("/api/learning-behavior/save", async (req, res) => {
       readingTime: readingTime || 0,
       paragraphQuizErrors: paragraphQuizErrors || { total: 0, details: [] },
       problemErrors: problemErrors || { total: 0, details: [] },
+      paragraphReadTimes: paragraphReadTimes || { total: 0, details: [] },
       createdAt: new Date()
     });
 
