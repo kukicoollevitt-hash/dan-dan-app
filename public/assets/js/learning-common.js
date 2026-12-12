@@ -2382,7 +2382,11 @@
       //  '꾸짖다' 등 고유 용언 → 표시는 그대로, 매칭은 어간 '꾸짖' (어간 2자 이상일 때만 — '식다'는 오인식 방지 위해 그대로)
       //  '마그마 바다'처럼 공백 있는 명사는 변환 안 함
       function kwForms(kw) {
-        const w = String(kw).trim();
+        let w = String(kw).trim();
+        // 끝의 괄호 보충설명 제거: "마그마(녹은 돌)"→"마그마", "지각(지구의 껍질)"→"지각"
+        //  (괄호 때문에 "마그마(녹은 돌)" 전체를 적어야 인식되던 문제 해소 — 표시·매칭 모두 낱말로)
+        const _noParen = w.replace(/\s*[\(（][^\(（\)）]*[\)）]\s*$/, '').trim();
+        if (_noParen) w = _noParen;
         if (w.indexOf(' ') === -1 && /다$/.test(w)) {
           if (/하다$/.test(w) && w.length >= 4) {
             const noun = w.slice(0, -2);
