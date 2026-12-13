@@ -32893,15 +32893,29 @@ app.post('/api/user-progress/study-room', async (req, res) => {
       return arr.filter((_, i) => !dropIdx.has(i));
     }
 
-    if (assignedTasks) {
-      progress.studyRoom = {
-        assignedTasks: dedupTasks(assignedTasks)
-      };
-    } else if (studyRoomData) {
-      if (studyRoomData && Array.isArray(studyRoomData.assignedTasks)) {
-        studyRoomData.assignedTasks = dedupTasks(studyRoomData.assignedTasks);
-      }
-      progress.studyRoom = studyRoomData;
+    // 🗑️ AI 추천과제 삭제 감지 → dismissedAIUnits 기록(크론 재부여 방지). 기존 studyRoom 필드(autoTaskSchedules 등)는 보존.
+    const _aiUnit = (t) => { const id = (t && (t.unitId || t.id)) || ''; const m = String(id).match(/([a-z]+\d*_\d+)\.html$/i); return m ? m[1] : String(id); };
+    const prevSR = (progress.studyRoom && (progress.studyRoom.toObject ? progress.studyRoom.toObject() : progress.studyRoom)) || {};
+    const prevAI = new Set((prevSR.assignedTasks || []).filter(t => t && t.isAI).map(_aiUnit).filter(Boolean));
+
+    let _newTasks = null;
+    if (assignedTasks) _newTasks = dedupTasks(assignedTasks);
+    else if (studyRoomData && Array.isArray(studyRoomData.assignedTasks)) _newTasks = dedupTasks(studyRoomData.assignedTasks);
+
+    if (_newTasks) {
+      const newAI = new Set(_newTasks.filter(t => t && t.isAI).map(_aiUnit).filter(Boolean));
+      const dmap = new Map((prevSR.dismissedAIUnits || []).filter(d => d && d.unit).map(d => [d.unit, { unit: d.unit, dismissedAt: d.dismissedAt }]));
+      // 기존 AI 과제엔 있었는데 새 목록에서 사라진 단원 = 사용자가 삭제 → dismiss 기록
+      for (const u of prevAI) if (!newAI.has(u)) dmap.set(u, { unit: u, dismissedAt: new Date() });
+      // 다시 과제에 들어온 단원은 dismiss 해제(재학습 등으로 재부여됨)
+      for (const u of newAI) if (dmap.has(u)) dmap.delete(u);
+
+      // 병합 저장(autoTaskSchedules·dismissedAIUnits 보존)
+      const merged = (studyRoomData && !assignedTasks) ? Object.assign({}, prevSR, studyRoomData) : Object.assign({}, prevSR);
+      merged.assignedTasks = _newTasks;
+      merged.dismissedAIUnits = Array.from(dmap.values());
+      progress.studyRoom = merged;
+      progress.markModified('studyRoom');
     }
 
     await progress.save();
@@ -33724,6 +33738,10 @@ async function assignAITasksDaily() {
         return taskId;
       }));
 
+      // 🗑️ 사용자가 삭제(dismiss)한 AI 단원 — 삭제 이후 재학습이 없으면 재부여 안 함
+      const dismissedMap = {};
+      (progress.studyRoom?.dismissedAIUnits || []).forEach(d => { if (d && d.unit) dismissedMap[d.unit] = d.dismissedAt; });
+
       let assignedCount = 0;
 
       // 디버그: 기존 학습실 AI 과제 ID 출력
@@ -33747,6 +33765,15 @@ async function assignAITasksDaily() {
         if (existingAIUnitIds.has(unitId)) {
           console.log(`⏭️ [${name}] ${unitId}: 이미 AI 추천과제로 있음 → 스킵`);
           continue;
+        }
+
+        // 🗑️ 사용자가 삭제한 단원: 삭제 시각 이후 추가 학습이 없으면 재부여 안 함(재학습 시엔 부여)
+        if (dismissedMap[unitId]) {
+          const dismissedTime = new Date(dismissedMap[unitId]).getTime();
+          if (dismissedTime >= finalCompletedAt.getTime()) {
+            console.log(`⏭️ [${name}] ${unitId}: 사용자 삭제(dismiss) 이후 재학습 없음 → 스킵`);
+            continue;
+          }
         }
 
         // 🔥 AI 복습 완료 도장이 있고, 그 도장 이후에 추가 학습이 없다면 → 이미 보완 완료한 단원으로 간주 → 부여 안 함
@@ -33887,6 +33914,10 @@ async function assignAITasksDaily() {
         return taskId;
       }));
 
+      // 🗑️ 사용자가 삭제(dismiss)한 AI 단원 (오답 경로에서도 재부여 방지)
+      const dismissedMap2 = {};
+      (progress.studyRoom?.dismissedAIUnits || []).forEach(d => { if (d && d.unit) dismissedMap2[d.unit] = d.dismissedAt; });
+
       let studentAssignedCount = 0;
 
       for (const behavior of behaviors) {
@@ -33904,6 +33935,16 @@ async function assignAITasksDaily() {
         if (existingAIUnitIds2.has(unitId)) {
           console.log(`⏭️ [오답] ${name}: ${unitId} 이미 AI 추천과제로 있음 → 스킵`);
           continue;
+        }
+
+        // 🗑️ 사용자가 삭제한 단원: 삭제 이후 새 오답(학습)이 없으면 재부여 안 함
+        if (dismissedMap2[unitId]) {
+          const dismissedTime = new Date(dismissedMap2[unitId]).getTime();
+          const behaviorTime = new Date(behavior.createdAt).getTime();
+          if (dismissedTime >= behaviorTime) {
+            console.log(`⏭️ [오답] ${name}: ${unitId} 사용자 삭제(dismiss) 이후 새 오답 없음 → 스킵`);
+            continue;
+          }
         }
 
         // 🔥 AI 복습 완료 도장이 있고, 그 이후 새 학습 기록이 없으면 → 부여 안 함 (재발 방지)

@@ -238,6 +238,12 @@ const userProgressSchema = new mongoose.Schema({
       },
       lastExecutedAt: Date, // 마지막 실행일시
       nextScheduledDate: Date // 다음 예정일시
+    }],
+
+    // 🗑️ 사용자가 삭제한 AI 추천과제 단원 — 크론 재부여 방지용 기록 (삭제 이후 재학습 시엔 다시 부여됨)
+    dismissedAIUnits: [{
+      unit: String,       // 단원 코드 (예: "bio_01")
+      dismissedAt: Date   // 삭제(제외)한 시각
     }]
   },
 
