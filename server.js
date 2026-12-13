@@ -35457,10 +35457,23 @@ app.get('/api/santa-monggeul/leaderboard', async (req, res) => {
         })) + 1;
       }
     }
+    const topRows = top.map((d, i) => ({ rank: i + 1, grade: d.grade, name: d.name, academyName: d.academyName || '', stage: d.stage, score: d.score || 0, words: d.words, timeMs: d.timeMs }));
+    // 🏷️ 센터명 보강 + 표시 정리 (2026-12-13) — 레코드에 센터 없으면 users 보강 + '브레인문해력_' 제거
+    const _need = topRows.filter(s => !s.academyName);
+    if (_need.length) {
+      const _us = await User.find(
+        { $or: _need.map(s => ({ grade: s.grade, name: s.name })) },
+        { grade: 1, name: 1, academyName: 1 }
+      ).lean();
+      const _umap = {};
+      _us.forEach(u => { _umap[`${u.grade}|${u.name}`] = u.academyName || ''; });
+      topRows.forEach(s => { if (!s.academyName) s.academyName = _umap[`${s.grade}|${s.name}`] || ''; });
+    }
+    topRows.forEach(s => { s.academyName = (s.academyName || '').replace(/^브레인문해력_/, ''); });
     res.json({
       ok: true, totalStudents, myRank,
       me: me ? { stage: me.stage, score: me.score || 0, words: me.words, timeMs: me.timeMs } : null,
-      top: top.map((d, i) => ({ rank: i + 1, grade: d.grade, name: d.name, academyName: d.academyName || '', stage: d.stage, score: d.score || 0, words: d.words, timeMs: d.timeMs }))
+      top: topRows
     });
   } catch (e) {
     console.error('⚠️ [산타몽글] 리더보드 조회 실패:', e.message);
@@ -35791,12 +35804,27 @@ app.get('/api/literacy-king/overall-ranking', async (req, res) => {
         // 단원 기여 = bestScore + 순위 보너스(rankToPoints)
         studentPoints[key] = (studentPoints[key] || 0) + (rec.bestScore || 0) + rankToPoints(rank);
         if (!studentMeta[key]) studentMeta[key] = { grade: rec.grade, name: rec.name, academyName: rec.academyName || '' };
+        else if (!studentMeta[key].academyName && rec.academyName) studentMeta[key].academyName = rec.academyName; // 🏷️ 첫 레코드가 빈 센터면 값 있는 레코드로 채움
       });
     }
     const sorted = Object.entries(studentPoints)
       .map(([k, p]) => ({ ...studentMeta[k], totalPoints: p }))
       .sort((a, b) => b.totalPoints - a.totalPoints);
     const topRanking = sorted.slice(0, 10);
+    // 🏷️ 센터명 보강 + 표시 정리 (2026-12-13)
+    //   ① 레코드에 academyName이 전혀 없는 top-10은 users에서 보강 → 모든 등수에 센터 표시
+    //   ② '브레인문해력_' 접두사 제거 → 센터명만 노출
+    const _needCenter = topRanking.filter(s => !s.academyName);
+    if (_needCenter.length) {
+      const _us = await User.find(
+        { $or: _needCenter.map(s => ({ grade: s.grade, name: s.name })) },
+        { grade: 1, name: 1, academyName: 1 }
+      ).lean();
+      const _umap = {};
+      _us.forEach(u => { _umap[`${u.grade}|${u.name}`] = u.academyName || ''; });
+      topRanking.forEach(s => { if (!s.academyName) s.academyName = _umap[`${s.grade}|${s.name}`] || ''; });
+    }
+    topRanking.forEach(s => { s.academyName = (s.academyName || '').replace(/^브레인문해력_/, ''); });
     let myRank = null, myPoints = 0;
     if (grade && name) {
       const idx = sorted.findIndex(s => s.grade === grade && s.name === name);
@@ -48866,6 +48894,8 @@ app.get('/api/word-battle/overall-ranking', async (req, res) => {
         studentPoints[key] = (studentPoints[key] || 0) + points;
         if (!studentMeta[key]) {
           studentMeta[key] = { grade: rec.grade, name: rec.name, academyName: rec.academyName || '' };
+        } else if (!studentMeta[key].academyName && rec.academyName) {
+          studentMeta[key].academyName = rec.academyName; // 🏷️ 첫 레코드가 빈 센터면 값 있는 레코드로 채움
         }
       });
     }
@@ -48875,6 +48905,18 @@ app.get('/api/word-battle/overall-ranking', async (req, res) => {
       .sort((a, b) => b.totalPoints - a.totalPoints);
 
     const topRanking = sortedStudents.slice(0, 10);
+    // 🏷️ 센터명 보강 + 표시 정리 (2026-12-13) — 모든 등수에 센터 표시 + '브레인문해력_' 제거
+    const _needCenter = topRanking.filter(s => !s.academyName);
+    if (_needCenter.length) {
+      const _us = await User.find(
+        { $or: _needCenter.map(s => ({ grade: s.grade, name: s.name })) },
+        { grade: 1, name: 1, academyName: 1 }
+      ).lean();
+      const _umap = {};
+      _us.forEach(u => { _umap[`${u.grade}|${u.name}`] = u.academyName || ''; });
+      topRanking.forEach(s => { if (!s.academyName) s.academyName = _umap[`${s.grade}|${s.name}`] || ''; });
+    }
+    topRanking.forEach(s => { s.academyName = (s.academyName || '').replace(/^브레인문해력_/, ''); });
 
     let myRank = null, myPoints = 0;
     if (grade && name) {
