@@ -33239,8 +33239,11 @@ app.post('/api/auto-task-settings', async (req, res) => {
           const unitId = task.unitId || task.id || '';
           const m = unitId.match(/([a-z0-9_]+_\d+)\.html$/i) || unitId.match(/([a-z0-9_]+_\d+)$/i);
           const code = (m ? m[1] : unitId).toLowerCase();
-          const base = code.replace(/^(fit_|on_|deep_)/, '');
-          return completedUnits.has(code) || completedBase.has(base);
+          // 🔧 시리즈별 '정확 코드' 매칭만 사용 (2026-12-13)
+          //   base(접두사 제거) 교차매칭은 다른 시리즈 완료(예: 업 physics_09)를
+          //   핏 과제(fit_physics_09) 완료로 오판 → 중단 시 미완료가 안 지워지던 버그.
+          //   화면(미완료 표시)과 동일 기준으로 통일. LearningLog는 시리즈 접두사 포함 저장이라 안전.
+          return completedUnits.has(code);
         };
 
         const keptTasks = userProgress.studyRoom.assignedTasks.filter(task => !task.isAutoAssigned || isTaskCompleted(task));
