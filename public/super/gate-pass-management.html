@@ -1617,7 +1617,7 @@
             <td>
               ${paragraphTotal > 0
                 ? `<span class="gate-badge" style="background: linear-gradient(135deg, #e57373 0%, #c62828 100%);" onclick="openParagraphDetail('${item._id}')">${paragraphTotal}회</span>`
-                : '<span style="color:#868e96;">0회</span>'}
+                : `<span class="gate-badge" style="background:#e9ecef; color:#495057; cursor:pointer;" onclick="openParagraphDetail('${item._id}')">0회</span>`}
             </td>
             <td>
               ${problemTotal > 0
@@ -1761,35 +1761,46 @@
 
       modalTitle.textContent = `${item.name} - 중심문단 퀴즈 오답 상세`;
 
-      const details = item.paragraphQuizErrors?.details || [];
-      if (details.length === 0) {
-        modalBody.innerHTML = '<div class="no-attempt-data">상세 오답 기록이 없습니다.</div>';
+      // 오답(paragraphQuizErrors) + 독해시간(paragraphReadTimes)을 문단 번호 기준으로 병합 (센터 문해행동패턴과 동일)
+      const byNo = {};
+      (item.paragraphQuizErrors?.details || []).forEach(d => {
+        byNo[d.paragraphNo] = byNo[d.paragraphNo] || { paragraphNo: d.paragraphNo, errorCount: 0, seconds: 0 };
+        byNo[d.paragraphNo].errorCount = d.errorCount || 0;
+      });
+      (item.paragraphReadTimes?.details || []).forEach(d => {
+        byNo[d.paragraphNo] = byNo[d.paragraphNo] || { paragraphNo: d.paragraphNo, errorCount: 0, seconds: 0 };
+        byNo[d.paragraphNo].seconds = d.seconds || 0;
+      });
+      const rows = Object.values(byNo).sort((a, b) => a.paragraphNo - b.paragraphNo);
+      if (rows.length === 0) {
+        modalBody.innerHTML = '<div class="no-attempt-data">상세 기록이 없습니다.</div>';
       } else {
         modalBody.innerHTML = `
           <div class="detail-section">
-            <div class="detail-section-title">문단별 오답 횟수</div>
+            <div class="detail-section-title">문단별 오답 횟수 · 독해시간</div>
             <table class="question-table">
               <thead>
                 <tr>
                   <th>문단 번호</th>
                   <th>오답 횟수</th>
+                  <th>독해시간</th>
                 </tr>
               </thead>
               <tbody>
-                ${details.map(d => `
+                ${rows.map(d => `
                   <tr>
                     <td>문단 ${d.paragraphNo}</td>
                     <td style="color:#c62828; font-weight:600;">${d.errorCount}회</td>
+                    <td style="color:#1971c2; font-weight:600;">${d.seconds ? formatTime(d.seconds) : '-'}</td>
                   </tr>
                 `).join('')}
+                <tr style="background:#f8f9fa; font-weight:700;">
+                  <td>총 합계</td>
+                  <td style="color:#c62828;">${item.paragraphQuizErrors?.total || 0}회</td>
+                  <td style="color:#1971c2;">${formatTime(item.paragraphReadTimes?.total || 0)}</td>
+                </tr>
               </tbody>
             </table>
-          </div>
-          <div class="detail-section">
-            <div class="detail-item" style="text-align:center;">
-              <div class="detail-label">총 오답 횟수</div>
-              <div class="detail-value" style="color:#c62828;">${item.paragraphQuizErrors?.total || 0}회</div>
-            </div>
           </div>
         `;
       }
