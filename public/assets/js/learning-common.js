@@ -4994,3 +4994,67 @@
     });
   }, true);
 })();
+
+/* ===== 🔧 정답 근거 하이라이트 — 문장 경계 걸침 교정 (2026-12-14) =====
+   원인: explain 근거가 문장 경계를 걸치면(예: "…했어요. 끝없이…") 런타임엔 각 문장이
+         <span class="sentence">로 감싸져, 매칭 문자열 안에 </span>가 들어감. 하이라이트 span으로
+         통째 감싸면 중간 </span>가 span을 조기 종료 → 번호배지/색이 span 밖으로 밀려 깨짐(q1·q4 등).
+   교정: 문장 경계에서 하이라이트 span을 '닫고 다시 열어' 유효한 중첩 유지.
+   - 단원별 highlightEvidence(1,761개)를 공용에서 한 번에 교체(no-cache 즉시 전파, mass-edit 불필요).
+   - ⏪ 되돌리기: 아래 EVIDENCE_FIX_ENABLED=false → 오버라이드 안 함(단원 원본 함수 그대로 유지).
+   - 안전: 전체 try/catch, 실패 시 하이라이트만 생략(읽기·채점·저장과 무관한 장식 기능). */
+(function evidenceHighlightBoundaryFix() {
+  var EVIDENCE_FIX_ENABLED = true;
+
+  function fixedHighlightEvidence() {
+    try {
+      var pack = window.CONTENTS && window.CONTENTS[window.CUR_UNIT];
+      if (!pack || !pack.explain) return;
+      if (typeof window.clearEvidenceHighlights === 'function') {
+        try { window.clearEvidenceHighlights(); } catch (e) {}
+      }
+      var qLabels = { q1: '1번', q2: '2번', q3: '3번', q4: '4번', q5: '5번' };
+      var areas = [document.querySelector('.passage-text'), document.getElementById('vocab-result')];
+      ['q1', 'q2', 'q3', 'q4'].forEach(function (qKey) {
+        // 앞뒤 공백 제거 — 근거가 ". "(마침표+공백)로 끝나면 끝 공백이 문장경계 </span>를 끌어와
+        //   하이라이트 span이 조기 종료되며 배지가 밖으로 나가는 문제 방지. 공백은 하이라이트 대상 아님.
+        var evidenceText = (pack.explain[qKey] || '').trim();
+        if (!evidenceText || evidenceText.length < 2) return;
+        var escaped = Array.from(evidenceText).map(function (c) { return c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+        var flexPattern = escaped.join('(?:<[^>]*>)*');
+        var open = '<span class="evidence-highlight evidence-' + qKey + '">';
+        var tag = '<span class="evidence-tag ' + qKey + '-tag">' + qLabels[qKey] + '</span>'; // 두 CSS 변형 모두 호환
+        areas.forEach(function (area) {
+          if (!area) return;
+          try {
+            var regex = new RegExp('(' + flexPattern + ')', 'g');
+            var html = area.innerHTML;
+            var newHtml = html.replace(regex, function (match) {
+              // 🔧 문장 경계에서 하이라이트 span을 닫고 다시 연다.
+              //   채점 시점엔 문장 span이 class="sentence selected"(또는 read)이므로 추가 클래스 허용([^"]*).
+              var fixed = match.replace(/(<\/span>)(\s*)(<span class="sentence[^"]*">)/g, '</span>$1$2$3' + open);
+              return open + fixed + tag + '</span>';
+            });
+            if (newHtml !== html) area.innerHTML = newHtml;
+          } catch (e) { /* 조용히 생략 */ }
+        });
+      });
+    } catch (e) { /* 전체 폴백 — 하이라이트만 생략 */ }
+  }
+
+  function installOverride() {
+    if (!EVIDENCE_FIX_ENABLED) return;
+    try {
+      if (!window.__evidenceFixOrig) window.__evidenceFixOrig = window.highlightEvidence;
+      window.highlightEvidence = fixedHighlightEvidence;
+      console.log('[learning-common.js] 근거 하이라이트 경계교정 오버라이드 설치됨');
+    } catch (e) {}
+  }
+
+  // 단원별 함수가 파싱 시점에 window.highlightEvidence 를 할당하므로, 그 이후(DOMContentLoaded)에 덮어쓴다.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', installOverride);
+  } else {
+    installOverride();
+  }
+})();
