@@ -85,6 +85,17 @@ const NHN_SMS_APPKEY = process.env.NHN_SMS_APPKEY || '';
 const NHN_SMS_SECRETKEY = process.env.NHN_SMS_SECRETKEY || '';
 const NHN_SMS_ON = !!(NHN_SMS_APPKEY && NHN_SMS_SECRETKEY);
 
+// 📱 NAVER Cloud SENS — NHN 발송 실패/한도초과 시 자동 백업 발송 (IP무관·API키 인증)
+//    4개 env 모두 있으면 활성화. NCP_SENS_FROM(발신번호)은 SENS 콘솔에 사전등록·승인된 번호여야 함.
+const NCP_SENS_ACCESS_KEY = process.env.NCP_SENS_ACCESS_KEY || '';
+const NCP_SENS_SECRET_KEY = process.env.NCP_SENS_SECRET_KEY || '';
+const NCP_SENS_SERVICE_ID = process.env.NCP_SENS_SERVICE_ID || '';
+const NCP_SENS_FROM = process.env.NCP_SENS_FROM || SMS_SENDER;
+const NCP_SENS_ON = !!(NCP_SENS_ACCESS_KEY && NCP_SENS_SECRET_KEY && NCP_SENS_SERVICE_ID);
+// 📱 발송 주력 공급사: 'sens'면 SENS 우선(실패 시 NHN 백업), 그 외/미설정이면 NHN 우선(실패 시 SENS 백업).
+//    SENS 발신번호 승인·한도 상향 후 env SMS_PRIMARY=sens 로 바꾸면 코드 재배포 없이 주력 전환.
+const SMS_PRIMARY = (process.env.SMS_PRIMARY || 'nhn').toLowerCase();
+
 // 본사 관리자 SMS 알림 설정 (모든 학생 상황 수신)
 const HQ_ADMIN_PHONES = process.env.HQ_ADMIN_PHONES
   ? process.env.HQ_ADMIN_PHONES.split(',').map(p => p.trim())
@@ -178,7 +189,25 @@ function removeEmoji(str) {
 
 // SMS 발송 함수 (Aligo)
 async function sendSMS(to, text) {
-  if (NHN_SMS_ON) return _nhnSend(to, text, null);  // NHN Cloud 우선(설정 시)
+  if (NHN_SMS_ON || NCP_SENS_ON) {
+    // 주력/백업 순서 결정 (SMS_PRIMARY=sens면 SENS 우선). 1순위 실패 시 2순위 자동 전환.
+    const sensFirst = (SMS_PRIMARY === 'sens' && NCP_SENS_ON);
+    const steps = sensFirst
+      ? [['SENS', () => _sensSend(to, text), NCP_SENS_ON], ['NHN', () => _nhnSend(to, text, null), NHN_SMS_ON]]
+      : [['NHN', () => _nhnSend(to, text, null), NHN_SMS_ON], ['SENS', () => _sensSend(to, text), NCP_SENS_ON]];
+    let last = null;
+    for (let i = 0; i < steps.length; i++) {
+      const [name, fn, on] = steps[i];
+      if (!on) continue;
+      const r = await fn();
+      if (r && r.success) return r;
+      last = r;
+      const next = steps[i + 1];
+      if (next && next[2]) console.warn(`[SMS] ${name} 발송 실패 → 백업 전환:`, String(to).replace(/-/g, ''));
+    }
+    console.error('[SMS] 모든 공급사 발송 실패');
+    return last || { success: false, error: 'no provider' };
+  }
   try {
     // 전화번호 정리 (하이픈 제거)
     const cleanTo = to.replace(/-/g, '');
@@ -225,7 +254,17 @@ async function sendSMS(to, text) {
 // 📱 MMS(이미지 첨부) 발송 — Aligo 같은 엔드포인트, multipart + msg_type=MMS
 //   imageBuffer 는 JPG(≤300KB)로 사전 변환돼 있어야 함 (sharp 처리 후 전달)
 async function sendMMS(to, text, imageBuffer, filename = 'image.jpg') {
-  if (NHN_SMS_ON) return _nhnSend(to, text, imageBuffer, filename);  // NHN Cloud 우선(설정 시)
+  if (NHN_SMS_ON) {
+    const r = await _nhnSend(to, text, imageBuffer, filename);  // NHN Cloud 우선
+    if (r && r.success) return r;
+    if (NCP_SENS_ON) {                           // NHN 실패 → SENS 백업(이미지 없이 텍스트만, degraded)
+      console.warn('[MMS] NHN 발송 실패 → SENS 백업(텍스트) 시도:', String(to).replace(/-/g, ''));
+      const r2 = await _sensSend(to, text);
+      if (r2 && r2.success) return r2;
+      return r2 || r;
+    }
+    return r;
+  }
   try {
     const FormDataLib = require('form-data');
     const cleanTo = String(to).replace(/-/g, '');
@@ -298,6 +337,38 @@ async function _nhnSend(to, text, imageBuffer, filename = 'image.jpg') {
     const errorData = error.response?.data ? JSON.stringify(error.response.data) : error.message;
     console.error(`📱 발송 오류 (NHN): ${errorData}`);
     return { success: false, error: error.response?.data || error.message };
+  }
+}
+
+// 📱 NAVER Cloud SENS 발송 (NHN 백업 전용) — SMS/LMS 텍스트만 지원 (MMS 이미지는 텍스트로 대체)
+//    인증: HMAC-SHA256( "{method} {uri}\n{timestamp}\n{accessKey}", secretKey ) → base64
+async function _sensSend(to, text) {
+  if (!NCP_SENS_ON) return { success: false, error: 'SENS 미설정' };
+  try {
+    const method = 'POST';
+    const uri = '/sms/v2/services/' + NCP_SENS_SERVICE_ID + '/messages';
+    const url = 'https://sens.apigw.ntruss.com' + uri;
+    const timestamp = Date.now().toString();
+    const sig = crypto.createHmac('sha256', NCP_SENS_SECRET_KEY)
+      .update(method + ' ' + uri + '\n' + timestamp + '\n' + NCP_SENS_ACCESS_KEY)
+      .digest('base64');
+    const cleanTo = String(to).replace(/-/g, '');
+    const cleanText = removeEmoji(text);
+    const type = getByteLength(cleanText) > 90 ? 'LMS' : 'SMS';
+    const body = { type, from: String(NCP_SENS_FROM).replace(/-/g, ''), content: cleanText, messages: [{ to: cleanTo }] };
+    if (type === 'LMS') body.subject = (cleanText.slice(0, 40) || '안내');
+    const r = await axios.post(url, body, { headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'x-ncp-apigw-timestamp': timestamp,
+      'x-ncp-iam-access-key': NCP_SENS_ACCESS_KEY,
+      'x-ncp-apigw-signature-v2': sig,
+    } });
+    const sc = r.data && r.data.statusCode;
+    if (sc === '202' || sc === 202) { console.log(`📱 ${type} 발송 성공 (SENS 백업): ${cleanTo}`); return { success: true, result: r.data }; }
+    console.error(`📱 발송 실패 (SENS): ${JSON.stringify(r.data)}`); return { success: false, error: r.data };
+  } catch (error) {
+    const errorData = error.response?.data ? JSON.stringify(error.response.data) : error.message;
+    console.error(`📱 발송 오류 (SENS): ${errorData}`); return { success: false, error: error.response?.data || error.message };
   }
 }
 
