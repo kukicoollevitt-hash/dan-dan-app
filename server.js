@@ -2247,7 +2247,7 @@ async function refreshParentSmsOff() {
     const rows = await Admin.aggregate([
       { $match: { deleted: { $ne: true }, userType: "academy" } },
       { $sort: { contractStartDate: -1 } },
-      { $group: { _id: "$phone", doc: { $first: "$ROOT" } } },
+      { $group: { _id: "$phone", doc: { $first: "$$ROOT" } } },
       { $replaceRoot: { newRoot: "$doc" } },
       { $match: { parentSmsEnabled: false } },
       { $project: { academyName: 1, academyAliases: 1 } }
@@ -4844,7 +4844,18 @@ app.get("/api/academy/learning-behaviors", requireAdminLogin, async (req, res) =
 
     // 3. 모든 행동 데이터 조회
     const LearningBehaviorModel = mongoose.model("LearningBehavior");
-    const behaviors = await LearningBehaviorModel.find({}).sort({ createdAt: -1 }).lean();
+    const allBehaviors = await LearningBehaviorModel.find({}).sort({ createdAt: 1 }).lean();
+    // 🎯 학생-단원별 '첫 읽기(earliest)' 1건만 — 다시풀기 재시도 행 제외 (슈퍼와 동일)
+    const firstReadMap = new Map();
+    for (const b of allBehaviors) {
+      const key = `${b.grade}||${b.name}||${b.unit}`;
+      const existing = firstReadMap.get(key);
+      if (!existing) { firstReadMap.set(key, b); continue; } // ASC → 첫 등장 = 최초 읽기
+      const exHas = (existing.paragraphReadTimes?.total || 0) > 0;
+      const bHas = (b.paragraphReadTimes?.total || 0) > 0;
+      if (!exHas && bHas) firstReadMap.set(key, b); // 측정된 기록 우선(가장 이른 측정)
+    }
+    const behaviors = Array.from(firstReadMap.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     // 4. Set을 이용해 빠르게 필터링 (추가 DB 호출 없음)
     const enrichedData = behaviors
@@ -5162,7 +5173,20 @@ app.get("/api/super/learning-behaviors", requireSuperAdmin, async (req, res) => 
     const LearningBehaviorModel = mongoose.model("LearningBehavior");
 
     // 모든 학습 행동 데이터 조회
-    const behaviors = await LearningBehaviorModel.find({}).sort({ createdAt: -1 }).lean();
+    const allBehaviors = await LearningBehaviorModel.find({}).sort({ createdAt: 1 }).lean();
+    // 🎯 학생-단원별 '첫 읽기(earliest)' 1건만 — 다시풀기 재시도 행 제외
+    //   (문단별 독해시간은 첫 읽기에서만 측정됨 + 재시도는 독해시간이 누적돼 '보완단원' 오표기 유발)
+    const firstReadMap = new Map();
+    for (const b of allBehaviors) {
+      const key = `${b.grade}||${b.name}||${b.unit}`;
+      const existing = firstReadMap.get(key);
+      if (!existing) { firstReadMap.set(key, b); continue; } // ASC라 첫 등장 = 최초 읽기
+      // 최초가 측정값 없고 이후 측정된 기록이 있으면 그걸 우선(가장 이른 측정 기록). 둘 다 동일하면 최초 유지
+      const exHas = (existing.paragraphReadTimes?.total || 0) > 0;
+      const bHas = (b.paragraphReadTimes?.total || 0) > 0;
+      if (!exHas && bHas) firstReadMap.set(key, b);
+    }
+    const behaviors = Array.from(firstReadMap.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); // 표시용 최신순
 
     // 학교명/센터명을 가져오기 위해 User 정보와 매칭
     const enrichedData = await Promise.all(behaviors.map(async (item, index) => {
@@ -8088,6 +8112,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
               const data = await res.json();
               if (data.success) {
                 if (label) label.classList.toggle('checked', enabled);
+                // ON/OFF 글자 갱신 (체크박스 다음 텍스트 노드)
                 if (label) label.childNodes.forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = enabled ? 'ON' : 'OFF'; });
               } else {
                 alert('오류: ' + (data.message || '알 수 없는 오류'));
