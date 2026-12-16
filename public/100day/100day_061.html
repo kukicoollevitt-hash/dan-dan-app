@@ -620,6 +620,7 @@
     font-weight: 600;
     text-align: left;
     word-break: keep-all;
+    white-space: pre-line;
     max-height: 34vh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -2158,7 +2159,7 @@ function openRecModal(paraIdx, paraText) {
   _recCurrentParaIdx = paraIdx;
   const recPassage = document.getElementById('recPassage');
   if (recPassage) {
-    const txt = (paraText || '').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+    const txt = (paraText || '').replace(/\|/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     if (txt) { recPassage.textContent = txt; recPassage.style.display = 'block'; recPassage.scrollTop = 0; }
     else { recPassage.style.display = 'none'; }
   }
@@ -2814,7 +2815,8 @@ function renderStage4(card) {
           const wholeChunks = DATA.paragraphs.flatMap(pp => pp.sentences.flatMap(sentenceToChunks));
           const ttsBtn = document.getElementById('ttsBtnS5');
           ttsBtn.onclick = () => playTts(wholeChunks, ttsBtn, autoTtsSpeed(wholeChunks));
-          document.getElementById('recBtnS5').onclick = () => openRecModal(-1);   // -1 = 전체 지문
+          const _wholeText = DATA.paragraphs.map(pp => pp.sentences.map(cleanSentence).join(' ')).join('\n\n');
+          document.getElementById('recBtnS5').onclick = () => openRecModal(-1, _wholeText);   // -1 = 전체 지문
         }
       } else {
         zone.classList.add('wrong');
