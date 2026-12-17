@@ -35615,7 +35615,7 @@ app.post('/api/santa-monggeul/submit', async (req, res) => {
   try {
     const { grade, name, academyName } = req.body || {};
     if (!grade || !name) return res.status(400).json({ ok: false, message: '학년·이름이 필요합니다.' });
-    const stage = Math.max(0, Math.min(120, Math.round(Number(req.body.stage) || 0)));
+    const stage = Math.max(0, Math.min(240, Math.round(Number(req.body.stage) || 0)));
     const score = Math.max(0, Math.round(Number(req.body.score) || 0));
     const words = Math.max(0, Math.round(Number(req.body.words) || 0));
     const timeMs = Math.max(0, Math.round(Number(req.body.timeMs) || 0));
@@ -35652,7 +35652,7 @@ app.post('/api/santa-snack-apply', async (req, res) => {
     const { grade, name, academyName, itemName } = req.body || {};
     const milestone = parseInt(req.body.milestone, 10);
     if (!grade || !name) return res.status(400).json({ ok: false, message: '학년·이름이 필요합니다.' });
-    if (!(milestone % 10 === 0 && milestone >= 10 && milestone <= 120)) return res.status(400).json({ ok: false, message: '잘못된 단계입니다.' });
+    if (!(milestone % 10 === 0 && milestone >= 10 && milestone <= 240)) return res.status(400).json({ ok: false, message: '잘못된 단계입니다.' });
     if (SANTA_SNACKS.indexOf(itemName) < 0) return res.status(400).json({ ok: false, message: '잘못된 과자입니다.' });
     // 단계 도달 검증(서버 기록 기준) — 조작 방지
     const sc = await SantaMonggeulScore.findOne({ grade, name }).lean();
