@@ -192,7 +192,7 @@
     <div id="hud">
       <div class="hud-title">🎄 <b>문학블록팡팡</b></div>
       <div class="hud-spacer"></div>
-      <div class="hud-chip"><span class="lb">단계</span><span id="stageTxt">0 / 120</span></div>
+      <div class="hud-chip"><span class="lb">단계</span><span id="stageTxt">0 / 240</span></div>
       <div class="hud-chip"><span class="lb">생명</span><span id="lives">❤️❤️❤️</span></div>
       <div class="hud-chip"><span class="lb">어휘</span><span id="words2">0</span></div>
       <div class="hud-chip"><span class="lb">점수</span><span id="score">0</span></div>
@@ -246,12 +246,21 @@
   function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function seededShuffle(arr, rng) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
   var STAGES = (function () {
-    var arr = [];
-    for (var w = 0; w < WORKS.length; w++) for (var c = 0; c < 5; c++) arr.push({ w: w, c: c });
+    var base = [];
+    for (var w = 0; w < WORKS.length; w++) for (var c = 0; c < 5; c++) base.push({ w: w, c: c });
     var stu = getStudent(); var key = (stu.grade || '') + '|' + (stu.name || '');
-    return key.length > 1 ? seededShuffle(arr, mulberry32(hashStr(key + '|santa120'))) : shuffle(arr);
+    // 240단계 = 24편×5를 2바퀴. 1바퀴(1~120)는 기존 시드 그대로(이미 깬 학생 진도·순서 보존),
+    // 2바퀴(121~240)는 같은 어휘를 다른 순서 + 더 빠른 속도(아래 속도 램프)로 재도전.
+    var lap1, lap2;
+    if (key.length > 1) {
+      lap1 = seededShuffle(base.slice(), mulberry32(hashStr(key + '|santa120')));
+      lap2 = seededShuffle(base.slice(), mulberry32(hashStr(key + '|santa240b')));
+    } else {
+      lap1 = shuffle(base.slice()); lap2 = shuffle(base.slice());
+    }
+    return lap1.concat(lap2);
   })();
-  var TOTAL_STAGES = STAGES.length; // 120
+  var TOTAL_STAGES = STAGES.length; // 240 (24편×5 × 2바퀴)
 
   // ===== DOM =====
   var field = document.getElementById('field'), wordsEl = document.getElementById('words'), fx = document.getElementById('fx');
@@ -300,7 +309,7 @@
   // ===== HUD =====
   function renderLives() { livesEl.textContent = '❤️'.repeat(G.lives) + '🖤'.repeat(Math.max(0, 3 - G.lives)); }
   function renderScore() { scoreEl.textContent = G.score; }
-  function renderWords() { words2.textContent = G.learned; learnedCount.textContent = G.learned + ' / 1200'; }
+  function renderWords() { words2.textContent = G.learned; learnedCount.textContent = G.learned + ' / 2400'; }
   function renderStageTxt() { stageTxt.textContent = (G.stageIdx + 1) + ' / ' + TOTAL_STAGES; }
   function renderWhirl() { whirlBtn.innerHTML = '🌪️<span class="pu-lb">회오리</span><span class="pu-ct">x' + G.whirl + '</span>'; whirlBtn.classList.toggle('empty', G.whirl <= 0); }
   function renderHint() { hintBtn.innerHTML = '💡<span class="pu-lb">힌트</span><span class="pu-ct">x' + G.hint + '</span>'; hintBtn.classList.toggle('empty', G.hint <= 0); }
@@ -350,8 +359,8 @@
       '<button class="ov-rank-btn" id="applyBtnStart" style="top:58px;">🎟️ 응모기록</button>' +
       '<div class="ov-emoji">🎅🎄</div>' +
       '<div class="ov-title">산타 몽글이와 함께하는<br>크리스마스 — 문학블록팡팡</div>' +
-      '<div class="ov-sub">선물상자에 담긴 <b>뜻</b>이 눈처럼 쏟아져요!<br>아래 <b>낱말</b>을 눌러 <b>눈덩이</b>로 맞혀 터뜨리세요.<br>24편 어휘로 <b>1~120단계</b>에 도전! 🎁</div>' +
-      '<div class="help-row"><span>🎯 120단계</span><span>❤️ 생명 3</span><span>🌪️ 회오리 · 💡 힌트</span></div>' +
+      '<div class="ov-sub">선물상자에 담긴 <b>뜻</b>이 눈처럼 쏟아져요!<br>아래 <b>낱말</b>을 눌러 <b>눈덩이</b>로 맞혀 터뜨리세요.<br>24편 어휘 2바퀴로 <b>1~240단계</b>에 도전! 🎁</div>' +
+      '<div class="help-row"><span>🎯 240단계</span><span>❤️ 생명 3</span><span>🌪️ 회오리 · 💡 힌트</span></div>' +
       (bad ? '<div class="ov-sub" style="color:#ff9bb0">⚠️ 어휘 데이터를 불러오지 못했습니다.</div>' : '') +
       '<div id="resumeHint" class="help-row" style="display:none;"></div>' +
       '<button class="ov-btn green" id="startBtn">시작하기 🎁</button>'
@@ -373,7 +382,7 @@
         fetch('/api/santa-snack-apply/mine?grade=' + encodeURIComponent(st.grade) + '&name=' + encodeURIComponent(st.name))
           .then(function (r) { return r.json(); }).then(function (md) {
             var applied = {}; ((md && md.rows) || []).forEach(function (r) { applied[r.milestone] = true; });
-            var cnt = 0; for (var m = 10; m <= 120; m += 10) { if (done >= m && !applied[m]) cnt++; }
+            var cnt = 0; for (var m = 10; m <= 240; m += 10) { if (done >= m && !applied[m]) cnt++; }
             var ab = document.getElementById('applyBtnStart');
             if (ab && cnt > 0) {
               ab.innerHTML = '🎟️ 응모기록 <span style="display:inline-flex;min-width:17px;height:17px;padding:0 4px;align-items:center;justify-content:center;background:#e2464a;color:#fff;border-radius:999px;font-size:11px;font-weight:900;margin-left:2px;">' + cnt + '</span>';
@@ -449,7 +458,7 @@
       var applied = {}; rows.forEach(function (r) { applied[r.milestone] = true; });
       // 받을 수 있는 선물 = 도달한 10단위 중 아직 응모 안 한 것
       var claimable = [];
-      for (var m = 10; m <= 120; m += 10) { if (stage >= m && !applied[m]) claimable.push(m); }
+      for (var m = 10; m <= 240; m += 10) { if (stage >= m && !applied[m]) claimable.push(m); }
       var gc = document.getElementById('giftClaim');
       if (gc) {
         gc.innerHTML = claimable.length ? (
@@ -486,11 +495,18 @@
     makeParticles(XMAS[idx % XMAS.length]);
     BLOCK_IC = XMAS[idx % XMAS.length];
 
-    // 속도 램프: 1단계 18초 → 120단계 5.5초
-    var p = idx / Math.max(1, (TOTAL_STAGES - 1));
-    fallSec = 18 - (18 - 5.5) * p;
-    spawnEvery = 2000 - (2000 - 950) * p;
-    maxOnScreen = (idx >= 80) ? 5 : 4;
+    // 속도 램프(2바퀴): 1~120은 기존(18초→5.5초), 121~240은 더 빠르게(5.5초→3.0초)
+    if (idx < 120) {
+      var p = idx / 119;
+      fallSec = 18 - (18 - 5.5) * p;
+      spawnEvery = 2000 - (2000 - 950) * p;
+      maxOnScreen = (idx >= 80) ? 5 : 4;
+    } else {
+      var p2 = Math.min(1, (idx - 120) / 119);
+      fallSec = 5.5 - (5.5 - 3.0) * p2;
+      spawnEvery = 950 - (950 - 650) * p2;
+      maxOnScreen = (idx >= 180) ? 6 : 5;
+    }
 
     var words = chunkWords(work.id, st.c);
     pendingWords = {}; spawnQueue = shuffle(words.slice());
@@ -739,7 +755,7 @@
     loadLeaderboard(st, 20);
   }
 
-  // 120단계 완주
+  // 240단계 완주
   function gameWin() {
     stopLoop();
     var st = getStudent();
@@ -747,9 +763,9 @@
     showOverlay(
       '<button class="ov-rank-btn" id="winRank">🏆 순위</button>' +
       '<div class="ov-emoji">🏆🎄</div>' +
-      '<div class="ov-title">120단계 완주! 대단해요!</div>' +
-      '<div class="ov-sub">모든 작품 어휘를 선물로 받았어요! 🎁</div>' +
-      '<div class="ov-stat"><div>완료 단계<b>120 / 120</b></div><div>외운 어휘<b>' + G.learned + '</b></div><div>총 시간<b>' + fmtTime(G.runMs) + '</b></div></div>' +
+      '<div class="ov-title">240단계 완주! 대단해요!</div>' +
+      '<div class="ov-sub">모든 작품 어휘를 두 바퀴 선물로 받았어요! 🎁</div>' +
+      '<div class="ov-stat"><div>완료 단계<b>240 / 240</b></div><div>외운 어휘<b>' + G.learned + '</b></div><div>총 시간<b>' + fmtTime(G.runMs) + '</b></div></div>' +
       '<div class="lb-box"><div class="lb-head"><span>🏅 전체 순위</span><span id="lbMine"></span></div><div id="lbRows">불러오는 중…</div></div>' +
       '<button class="ov-btn green" id="replayBtn">처음부터 다시 🎁</button>' +
       '<button class="ov-btn sub" id="finishBtn">완료하기</button>'
