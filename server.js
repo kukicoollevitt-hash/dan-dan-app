@@ -83,6 +83,13 @@ const HQ_ADMIN_PHONES = process.env.HQ_ADMIN_PHONES
   ? process.env.HQ_ADMIN_PHONES.split(',').map(p => p.trim())
   : ['01038879967']; // 기본값: 본사 관리자 번호
 
+// 📉 본사가 받을 '학생 활동' 알림 종류 (볼륨 절감). 기본 login만.
+//    env HQ_STUDENT_NOTIFY=login,logout,complete 로 조절(재배포 불필요). 응모·신규등록 등 저빈도 이벤트는 이 필터와 무관하게 항상 발송.
+const HQ_STUDENT_NOTIFY = new Set(
+  (process.env.HQ_STUDENT_NOTIFY || 'login').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+);
+const HQ_ACTIVITY_TYPES = new Set(['login', 'logout', 'complete', 'wr100complete']);
+
 const crypto = require('crypto');
 
 // TinyURL 단축 URL 생성 함수
@@ -373,6 +380,12 @@ const hqNotifyCache = new Map();
 // 본사 관리자 알림 발송 함수 (모든 학생 상황 수신)
 async function sendHQAdminNotification(studentName, grade, type, additionalInfo = {}) {
   if (!HQ_ADMIN_PHONES || HQ_ADMIN_PHONES.length === 0) {
+    return;
+  }
+
+  // 📉 학생 활동 알림(로그인/완료/로그아웃 등)은 HQ_STUDENT_NOTIFY에 포함된 종류만 본사 발송 (볼륨 절감).
+  //    응모(snackOrder/몽글)·신규등록(studentAdded) 등 저빈도 이벤트는 이 필터와 무관하게 항상 발송.
+  if (HQ_ACTIVITY_TYPES.has(type) && !HQ_STUDENT_NOTIFY.has(type)) {
     return;
   }
 
