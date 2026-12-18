@@ -33681,7 +33681,9 @@ async function assignAITasksDaily() {
         if (unitInfo.aiReviewCompletedAt) {
           const aiReviewTime = new Date(unitInfo.aiReviewCompletedAt).getTime();
           const lastLearnTime = finalCompletedAt.getTime();
-          if (aiReviewTime >= lastLearnTime) {
+          // 🛡️ 같은 완료 1건에서 도장(aiReviewCompletedAt)이 로그 timestamp보다 찰나(초단위) 먼저 찍혀
+          //    재부여가 반복되던 버그 방지 — 허용오차 10분(진짜 재학습은 보통 수시간~수일 뒤라 안전)
+          if (aiReviewTime >= lastLearnTime - 10 * 60 * 1000) {
             console.log(`⏭️ [${name}] ${unitId}: AI 복습 도장 있음 (도장=${unitInfo.aiReviewCompletedAt}, 마지막학습=${finalCompletedAt.toISOString()}) → 스킵`);
             continue;
           }
@@ -33854,7 +33856,8 @@ async function assignAITasksDaily() {
           if (llog?.aiReviewCompletedAt) {
             const aiReviewTime = new Date(llog.aiReviewCompletedAt).getTime();
             const lastLearnTime = llog.timestamp ? new Date(llog.timestamp).getTime() : 0;
-            if (aiReviewTime >= lastLearnTime) {
+            // 🛡️ 같은 완료 1건에서 도장이 로그 timestamp보다 찰나 먼저 찍혀 재부여 반복되던 버그 방지(허용오차 10분)
+            if (aiReviewTime >= lastLearnTime - 10 * 60 * 1000) {
               console.log(`⏭️ [오답] ${name}: ${unitId} AI 복습 도장 있음 → 스킵`);
               continue;
             }
