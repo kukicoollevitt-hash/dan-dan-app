@@ -47166,11 +47166,12 @@ const WR100_SEASONS = [
 async function buildSeasonMergedPdf(season, type) {
   const fs = require('fs');
   const path = require('path');
-  const { PDFDocument } = require('pdf-lib');
+  const { PDFDocument, rgb, StandardFonts } = require('pdf-lib');
   const cfg = WR100_SEASONS.find(s => s.c === season);
   if (!cfg) throw new Error('invalid season');
   const dir = path.join(__dirname, 'uploads', 'wr100-guides');
-  const cachePath = path.join(dir, `season-${season}-${type}.pdf`);
+  // -v4: 본문 페이지 번호("- N -" 형태, 색 없음, Day 표지 제외) · 버전업으로 구버전 캐시 자동 무효화
+  const cachePath = path.join(dir, `season-${season}-${type}-v4.pdf`);
 
   // Day PDF 목록 + 실제 페이지수 + Day 메타 (topic·writingType)
   const dayFiles = [];
@@ -47312,15 +47313,36 @@ async function buildSeasonMergedPdf(season, type) {
     const tocPages = await merged.copyPages(tocDoc, tocDoc.getPageIndices());
     tocPages.forEach(p => merged.addPage(p));
   }
-  // Day PDFs 붙이기
+  // Day PDFs 붙이기 (각 Day 표지(첫 장) 인덱스 기록 → 표지엔 번호 제외)
+  const bodyStartIndex = merged.getPageCount();
+  const dayTitleIndices = new Set();
   for (const { fp } of dayFiles) {
+    dayTitleIndices.add(merged.getPageCount()); // 이 Day의 첫 페이지 = Day 표지
     const bytes = fs.readFileSync(fp);
     const src = await PDFDocument.load(bytes);
     const pages = await merged.copyPages(src, src.getPageIndices());
     pages.forEach(p => merged.addPage(p));
   }
+  const bodyEndIndex = merged.getPageCount();
   // 뒷표지
   await addCoverPage(merged, backImgPath, false);
+
+  // 📍 페이지 번호 · 본문(Day) 페이지에 "- N -" 형태 (하단 중앙, 색 없음)
+  //   · 제외: 앞표지·계획표·안내·목차·뒷표지 + 각 Day의 표지(첫 장) · 나머지 본문만 1부터 연속
+  //   · 숫자·하이픈뿐이라 기본 Helvetica 폰트로 충분
+  const badgeFont = await merged.embedFont(StandardFonts.HelveticaBold);
+  const FONT_SIZE = 11, MARGIN_BOTTOM = 20;
+  const lineRgb = rgb(0.25, 0.25, 0.25); // 진회색 (시즌 색 없음)
+  let pageNo = 0;
+  for (let i = bodyStartIndex; i < bodyEndIndex; i++) {
+    if (dayTitleIndices.has(i)) continue; // Day 표지엔 번호 없음
+    pageNo++;
+    const page = merged.getPage(i);
+    const { width } = page.getSize();
+    const text = `- ${pageNo} -`;
+    const tw = badgeFont.widthOfTextAtSize(text, FONT_SIZE);
+    page.drawText(text, { x: width / 2 - tw / 2, y: MARGIN_BOTTOM, size: FONT_SIZE, font: badgeFont, color: lineRgb });
+  }
 
   const outBytes = await merged.save();
   fs.writeFileSync(cachePath, outBytes);
