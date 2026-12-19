@@ -38838,6 +38838,9 @@ app.post("/api/unit-progress/reset", async (req, res) => {
       return res.status(400).json({ success: false, message: "grade, name, unit은 필수입니다." });
     }
 
+    // 어휘·창의 제출 기록(KhSubmission)도 삭제 — 재학습 완전 초기화(세계사/한국사 공용)
+    try { await KhSubmission.deleteOne({ grade, name, unit }); } catch (e) { console.warn("[unit reset] KhSubmission 삭제 실패:", e?.message); }
+
     const userProgress = await UserProgress.findOne({ grade, name });
 
     if (!userProgress) {
