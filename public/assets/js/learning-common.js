@@ -4319,15 +4319,30 @@
   if (window._creativeCopyGuardAttached) return;
   window._creativeCopyGuardAttached = true;
 
+  // 🧪 본사 테스트/QA 계정(초3 김윤슬)은 본문(.passage-text) 복사 허용 (콘텐츠 검수·복사용).
+  //    창의활동 영역(AI 결과·예시·입력칸) 차단은 전원 그대로 유지. 상단 disableTextSelection() 화이트리스트와 동일 기준.
+  let _allowPassageCopy = false;
+  try {
+    const _u = JSON.parse(sessionStorage.getItem('user') || '{}');
+    const _PASSAGE_COPY_ALLOWED = [{ grade: '초3', name: '김윤슬' }];
+    _allowPassageCopy = _PASSAGE_COPY_ALLOWED.some(t => t.grade === _u.grade && t.name === _u.name);
+  } catch (e) { /* sessionStorage 실패 시 기본 차단 유지 */ }
+
+  // 가드 대상 선택자 — 김윤슬이면 .passage-text 제외
+  const _guardSel = _allowPassageCopy
+    ? '#ai-feedback-result, .creative-examples-box'
+    : '#ai-feedback-result, .creative-examples-box, .passage-text';
+  const _cssSel = _allowPassageCopy
+    ? '#ai-feedback-result, #ai-feedback-result *, .creative-examples-box, .creative-examples-box *'
+    : '#ai-feedback-result, #ai-feedback-result *, .creative-examples-box, .creative-examples-box *, .passage-text, .passage-text *';
+
   // 1) CSS — 텍스트 선택 자체 차단
   const styleId = 'creative-copy-guard-style';
   if (!document.getElementById(styleId)) {
     const style = document.createElement('style');
     style.id = styleId;
     style.textContent = `
-      #ai-feedback-result, #ai-feedback-result *,
-      .creative-examples-box, .creative-examples-box *,
-      .passage-text, .passage-text * {
+      ${_cssSel} {
         -webkit-user-select: none !important;
         -moz-user-select: none !important;
         -ms-user-select: none !important;
@@ -4370,7 +4385,7 @@
   // 3) 출력 영역(AI 결과 + 예시) — 복사/잘라내기/우클릭/드래그 차단
   function isGuardedOutputArea(target) {
     if (!target || !target.closest) return false;
-    return !!target.closest('#ai-feedback-result, .creative-examples-box, .passage-text');
+    return !!target.closest(_guardSel);
   }
 
   ['copy', 'cut'].forEach(function(evt) {
