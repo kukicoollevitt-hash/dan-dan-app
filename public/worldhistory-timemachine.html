@@ -212,7 +212,9 @@
   .store-hd .logo{font-size:26px}
   .store-hd h2{margin:0;font-size:19px;letter-spacing:-.3px}
   .store-hd .sub2{font-size:11px;color:var(--mut);font-weight:700;margin-top:1px}
-  .store-wallet{margin-left:auto;text-align:right;background:rgba(0,0,0,.25);border:1px solid rgba(255,207,92,.4);border-radius:12px;padding:6px 12px}
+  .store-hist-btn{margin-left:auto;background:rgba(0,0,0,.25);border:1px solid rgba(127,212,255,.45);border-radius:12px;padding:8px 13px;color:#bfe0ff;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .store-hist-btn:hover{background:rgba(127,212,255,.18)}
+  .store-wallet{margin-left:8px;text-align:right;background:rgba(0,0,0,.25);border:1px solid rgba(255,207,92,.4);border-radius:12px;padding:6px 12px}
   .store-wallet b{color:var(--gold);font-size:18px} .store-wallet small{display:block;font-size:10px;color:var(--mut);font-weight:700}
   .store-x{position:absolute;top:12px;right:12px;z-index:5;width:34px;height:34px;border-radius:9px;
     background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);
@@ -790,43 +792,64 @@ function updateHud(){
 function setCg(cg,gv,p,val){ const e=document.getElementById(cg); if(e) e.style.setProperty('--p',p);
   const v=document.getElementById(gv); if(v) v.textContent=val; }
 // === 우주 편의점 ===
-function openStore(ev){ if(ev) ev.stopPropagation(); renderStore(); document.getElementById('storeOv').classList.add('show'); }
+let serverOrders=[];   // 🛸 서버 응모 내역(영속)
+async function loadStoreOrders(){
+  if(!STU.grade||!STU.name){ serverOrders=[]; return; }
+  try{ const r=await fetch('/api/worldhist/snack-orders?grade='+encodeURIComponent(STU.grade)+'&name='+encodeURIComponent(STU.name));
+    const j=await r.json(); serverOrders=(j&&j.ok&&Array.isArray(j.orders))?j.orders:[]; }catch(e){ serverOrders=[]; }
+}
+async function openStore(ev){ if(ev) ev.stopPropagation(); renderStore(); document.getElementById('storeOv').classList.add('show'); await loadStoreOrders(); renderStore(); }
+// 📋 내 응모기록 — 전체 내역 팝업(상점 위, 최근 20건)
+async function showMyOrders(){
+  await loadStoreOrders();
+  const ov=whOverlay();
+  const rows = serverOrders.length
+    ? serverOrders.map(o=>{ const it=(o.items&&o.items[0])||{}; const em=(SHOP.find(s=>s.nm===it.name)||{}).e||'🛒';
+        const st=o.status==='delivered'?'✅ 전달완료':'🕒 접수됨'; const when=(typeof whDate==='function'?whDate(o.createdAt):'');
+        return `<div class="ord"><span>${em} ${it.name||'간식'}</span><span>🛂 ${o.totalBadges} · ${st}${when?' · '+when:''}</span></div>`; }).join('')
+    : '<div style="opacity:.7;text-align:center;padding:24px">아직 응모 내역이 없어요.<br>단원을 완료해 스탬프를 모아 응모해 보세요! 🛒</div>';
+  ov.innerHTML=`<div class="wh-box"><button class="wh-x">✕</button>
+    <div class="wh-hd"><h2>📋 내 응모기록</h2><span class="wh-sub">우주 편의점 응모 내역 · 최근 ${serverOrders.length}건</span></div>
+    <div style="max-height:56vh;overflow-y:auto;margin-top:8px;font-size:13px;color:#dfe7ff">${rows}</div>
+    <button class="wh-btn" id="whOrdClose">닫기</button></div>`;
+  ov.querySelector('#whOrdClose').onclick=()=>whClose(ov);
+}
+window.showMyOrders=showMyOrders;
 window.closeStore=()=>document.getElementById('storeOv').classList.remove('show');
 function renderStore(){
   const items=SHOP.map((it,i)=>{ const price=stampsOf(it.won), ok=wallet>=price;
     return `<div class="item"><div class="ie">${it.e}</div><div class="inm">${it.nm}</div>
       <div class="iwon">${it.won.toLocaleString()}원</div><div class="ist">🛂 ${price}스탬프</div>
       <button class="ibuy" ${ok?'':'disabled'} onclick="buyItem(${i})">${ok?'응모하기':'스탬프 부족'}</button></div>`; }).join('');
-  const orders = myOrders.length
-    ? myOrders.slice(-6).reverse().map(o=>`<div class="ord"><span>${o.e} ${o.nm}</span><span>🛂 ${o.price} · ${o.when}</span></div>`).join('')
+  const orders = serverOrders.length
+    ? serverOrders.slice(0,6).map(o=>{ const it=(o.items&&o.items[0])||{}; const em=(SHOP.find(s=>s.nm===it.name)||{}).e||'🛒';
+        const st=o.status==='delivered'?'✅ 전달완료':'🕒 접수됨'; const when=(typeof whDate==='function'?whDate(o.createdAt):'');
+        return `<div class="ord"><span>${em} ${it.name||'간식'}</span><span>🛂 ${o.totalBadges} · ${st}${when?' · '+when:''}</span></div>`; }).join('')
     : '<div style="opacity:.7">아직 응모 내역이 없어요. 단원을 완료해 스탬프를 모아보세요!</div>';
   document.getElementById('storeBox').innerHTML=`
     <button class="store-x" onclick="closeStore()">✕</button>
     <div class="store-hd"><span class="logo">🛸</span>
       <div><h2>우주 편의점 <span style="font-size:12px;color:var(--mut)">· CU SPACE</span></h2>
         <div class="sub2">스탬프로 간식을 응모해요 · 100원 = 1스탬프</div></div>
+      <button class="store-hist-btn" onclick="showMyOrders()">📋 내 응모기록</button>
       <div class="store-wallet"><small>내 스탬프</small><b>🛂 ${wallet}</b></div>
     </div>
     <div class="shop-grid">${items}</div>
     <div class="store-ft"><b>📋 내 응모 내역</b> <span style="font-size:11px">(응모 시 CU 편의점 관리자에 접수)</span>${orders}</div>`;
 }
-function buyItem(i){ const it=SHOP[i], price=stampsOf(it.won);
+async function buyItem(i){ const it=SHOP[i], price=stampsOf(it.won);
   if(wallet<price) return;
-  wallet-=price; saveProgress();
-  const order={ e:it.e, nm:it.nm, won:it.won, price, when:'방금' };
-  myOrders.push(order);
-  syncToCU(order);                 // 실앱 이식 시 여기서 /api/snack-order 로 전송
-  updateHud(); renderStore();
-  conquerFx(it.nm+' 응모 완료! 🎉');
-}
-// 🔌 실제 앱 이식 지점: 응모를 CU 편의점 관리자(SnackOrder)에 쌓기.
-//    아티팩트(프로토타입)에선 외부 호출 차단이라 로컬 기록만. 앱에선 아래를 fetch로 교체.
-function syncToCU(order){
+  if(!STU.grade||!STU.name){ alert('로그인 정보가 없어 응모할 수 없어요.'); return; }
   try{
-    // fetch('/api/snack-order', {method:'POST', headers:{'Content-Type':'application/json'},
-    //   body: JSON.stringify({ item: order.nm, price: order.won, source:'worldtour-game', grade, name })});
-    console.log('[CU 편의점 응모 접수(모의)]', order);
-  }catch(e){}
+    const r=await fetch('/api/worldhist/snack-order',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ grade:STU.grade, name:STU.name, school:STU.center||'', item:{ name: it.nm }, cost: price })});
+    const j=await r.json();
+    if(!j||!j.ok){ conquerFx((j&&j.message)||'응모 실패'); if(typeof j?.wallet==='number'){ wallet=j.wallet; updateHud(); renderStore(); } return; }
+    if(typeof j.wallet==='number') wallet=j.wallet;   // 서버가 스탬프 차감 → 동기화
+    updateHud();
+    await loadStoreOrders(); renderStore();
+    conquerFx(it.nm+' 응모 완료! 🎉');
+  }catch(e){ conquerFx('응모 중 오류가 발생했어요'); }
 }
 window.openStore=openStore; window.buyItem=buyItem;
 // 시대 선택기

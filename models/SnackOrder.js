@@ -10,6 +10,7 @@ const snackOrderSchema = new mongoose.Schema({
     quantity: { type: Number, default: 1 }
   }],
   totalBadges: { type: Number, required: true },
+  source: { type: String, default: '' },   // '' = 어휘(몽글), 'worldhist' = 세계사 타임머신 스탬프
   status: {
     type: String,
     enum: ['pending', 'delivered'],
