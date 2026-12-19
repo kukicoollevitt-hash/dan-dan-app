@@ -35438,6 +35438,46 @@ app.post('/api/worldhist/progress', async (req, res) => {
   }
 });
 
+// 🛸 세계사 우주 편의점 — 간식 응모 접수(스탬프 차감 + SnackOrder 생성 → 슈퍼관리자 CU 목록에 쌓임)
+app.post('/api/worldhist/snack-order', async (req, res) => {
+  try {
+    const { grade, name, school, item, cost } = req.body || {};
+    if (!grade || !name || !item || !item.name || typeof cost !== 'number' || cost <= 0) {
+      return res.status(400).json({ ok: false, message: '필수 정보 누락' });
+    }
+    const wp = await WorldHistProgress.findOne({ grade, name });
+    const wallet = (wp && wp.data && typeof wp.data.wallet === 'number') ? wp.data.wallet : 0;
+    if (wallet < cost) return res.status(400).json({ ok: false, message: '스탬프가 부족합니다', wallet });
+    const newWallet = wallet - cost;
+    await WorldHistProgress.updateOne({ grade, name }, { $set: { 'data.wallet': newWallet, updatedAt: new Date() } });
+    const _user = await User.findOne({ grade, name }, { school: 1, academyName: 1 }).lean();
+    await new SnackOrder({
+      grade, name, school: school || _user?.school || '',
+      items: [{ name: item.name, price: cost, quantity: 1 }],
+      totalBadges: cost, source: 'worldhist', status: 'pending'
+    }).save();
+    console.log(`🛸 [세계사 편의점] 응모: ${grade} ${name} - ${item.name} (${cost}스탬프) → 잔여 ${newWallet}`);
+    res.json({ ok: true, wallet: newWallet });
+  } catch (e) {
+    console.error('[worldhist/snack-order POST]', e.message);
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
+// 🛸 세계사 간식 응모 내역(학생 본인) — 편의점 "내 응모 내역"용
+app.get('/api/worldhist/snack-orders', async (req, res) => {
+  try {
+    const { grade, name } = req.query;
+    if (!grade || !name) return res.status(400).json({ ok: false, message: '학생 정보 필요' });
+    const orders = await SnackOrder.find({ grade, name, source: 'worldhist' },
+      { items: 1, totalBadges: 1, status: 1, createdAt: 1 }).sort({ createdAt: -1 }).limit(20).lean();
+    res.json({ ok: true, orders });
+  } catch (e) {
+    console.error('[worldhist/snack-orders GET]', e.message);
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
 // 학생 상태 조회 + 일일 0시 보충(오늘 첫 접근 시 잔액을 baseline(10)으로)
 async function getOrInitLkState(grade, name) {
   let state = await LiteracyKingStudentState.findOne({ grade, name });
