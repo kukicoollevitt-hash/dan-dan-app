@@ -8057,8 +8057,8 @@ canvas[id^="confetti-canvas"] {
         <li class="series-item daily-special" data-series="BRAINCRITIQUE"><span>BRAIN비평</span><span class="meta">시사문해</span></li>
         <li class="series-item monthly-special" data-series="BRAINMONTHLY"><span>BRAIN모고</span><span class="meta">월말평가</span></li>
         <li class="series-item summer-special kh-coming-soon" data-series="BRAINKORHIST"><span>BRAIN한국사</span><span class="meta">역사특강</span></li>
-        <!-- 🌍 BRAIN세계사(역사특강) — 초3 김윤슬 QA 화이트리스트만 노출, 클릭 시 인트로 영상 팝업(12월 말 오픈 예정) -->
-        <li class="series-item world-special" data-series="BRAINWORLDHIST" id="worldHistSeriesItem" style="display:none;"><span>BRAIN세계사</span><span class="meta">역사특강</span></li>
+        <!-- 🌍 BRAIN세계사(세계특강) — 전체 학생 오픈(디폴트 on, 센터가 비활성화하면 숨김). 클릭 시 인트로 → 타임머신 게임 -->
+        <li class="series-item world-special" data-series="BRAINWORLDHIST" id="worldHistSeriesItem" style="display:none;"><span>BRAIN세계사</span><span class="meta">세계특강</span></li>
         <!-- 🧭 국어 개념 원정대 (문법) — 김윤슬 QA 화이트리스트만 노출, 클릭 시 원정대 팝업 -->
         <li class="series-item grammar-special" data-series="BRAINGRAMMAR" id="grammarSeriesItem" style="display:none;"><span>BRAIN문법</span><span class="meta">개념특강</span></li>
         <!-- 👑 BRAIN최상위(수능 최상위과정) — 초3 김윤슬 QA 화이트리스트만 노출, 클릭 시 수능 과정 페이지 -->
@@ -11804,17 +11804,8 @@ if (logoutConfirmBtn) {
           return;
         }
 
-        // 🌍 BRAINWORLDHIST (BRAIN세계사 · 역사특강) — 초3 김윤슬 전용, 인트로 영상 팝업 → "12월 말 오픈 예정"
+        // 🌍 BRAINWORLDHIST (BRAIN세계사 · 세계특강) — 전체 학생 진입
         if (series === 'BRAINWORLDHIST') {
-          try {
-            const u = JSON.parse(sessionStorage.getItem('user') || '{}');
-            const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}');
-            const g = cs.grade || u.grade, n = cs.name || u.name;
-            if (g !== '초3' || n !== '김윤슬') {
-              alert('BRAIN세계사는 현재 테스트 학생(초3 김윤슬)에게만 열려 있어요.');
-              return;
-            }
-          } catch { return; }
           if (typeof window.showWorldHistSeriesPopup === 'function') window.showWorldHistSeriesPopup();
           return;
         }
@@ -14422,6 +14413,7 @@ async function performLogout() {
           'BRAIN입문': 'WRITING100',
           'BRAIN서술형': 'BRAINSEOSUL',
           'BRAIN내신비문학': 'BRAINSEOSULNF',
+          'BRAIN세계사': 'BRAINWORLDHIST',
           'BRAIN은': 'BRAINON',
           'BRAIN암': 'BRAINUP',
           'BRAIN빛': 'BRAINFIT',
@@ -14509,13 +14501,11 @@ async function performLogout() {
             return;
           }
 
-          // 🌍 BRAIN세계사(BRAINWORLDHIST · 역사특강) — 초3 김윤슬 테스트계정에만 노출 (BRAINTOP과 동일 게이트)
+          // 🌍 BRAIN세계사(BRAINWORLDHIST · 세계특강) — 전체 학생 오픈(디폴트 on). 센터가 비활성화하면 숨김
           if (seriesId === 'BRAINWORLDHIST') {
-            let g = user.grade, n = user.name;
-            try { const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}'); if (cs.grade) g = cs.grade; if (cs.name) n = cs.name; } catch {}
-            const isYunseul = (g === '초3' && n === '김윤슬');
-            li.style.display = isYunseul ? '' : 'none';
-            if (isYunseul) li.classList.remove('disabled');
+            if (isDisabled('BRAIN세계사')) { li.style.display = 'none'; return; }
+            li.style.display = '';
+            li.classList.remove('disabled');
             return;
           }
 
