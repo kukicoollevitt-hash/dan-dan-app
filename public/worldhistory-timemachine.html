@@ -183,8 +183,8 @@
   .dbtn .dn{font-weight:800;font-size:14px} .dbtn .dp{font-size:11px;color:var(--mut);font-weight:700}
   .dbtn.done{opacity:.6} .dbtn.done .dn::after{content:' 🛂';}
   .dbtn .era{margin-left:auto;font-size:10px;font-weight:800;color:#0b1430;background:var(--gold);padding:2px 8px;border-radius:999px}
-  .passport{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px}
-  .stamp{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:21px;background:rgba(255,255,255,.06);border:2px dashed var(--line);opacity:.4}
+  .passport{display:flex;gap:6px;flex-wrap:nowrap;justify-content:center;margin-top:14px}
+  .stamp{flex:1 1 0;min-width:0;max-width:44px;aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:21px;background:rgba(255,255,255,.06);border:2px dashed var(--line);opacity:.4}
   .stamp.on{opacity:1;border-style:solid;border-color:var(--gold);background:rgba(255,207,92,.12);animation:st .4s}
   @keyframes st{0%{transform:scale(1.6) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
   .foot{text-align:center;color:var(--mut);font-size:11px;margin-top:12px}
@@ -723,6 +723,8 @@ async function loadProgress(){ if(!STU.grade||!STU.name) return;
 let wallet=0;                          // 🛂 스탬프 지갑(서버 저장 로드로 덮어씀)
 const myOrders=[];                     // 응모 내역(프로토타입 로컬 — 실앱에선 CU SnackOrder로 전송)
 const AMMO_MAX=50;                      // 🔫 레이저 탄약 한도
+// 🧪 본사 테스트/QA 계정(초3 김윤슬)은 탄약 무제한 — 항상 50 유지(시연·검수용)
+const AMMO_UNLIMITED=(STU.grade==='초3'&&STU.name==='김윤슬');
 let ammo=AMMO_MAX;                      // 격추용. 단원 완료 시 재장전
 const bonusSet=new Set();              // 🏅 보너스 이모티콘 수집 완료한 단원키(1회성)
 function spawnUnitFloat(k,e){          // 완료 단원 이모티콘을 우주에 띄움
@@ -735,7 +737,8 @@ function spawnUnitFloat(k,e){          // 완료 단원 이모티콘을 우주�
   el.style.animation='flyAcross '+(20+Math.random()*16)+'s linear infinite';
   sp.appendChild(el);
 }
-function updateAmmo(){ const f=document.getElementById('ammoFill'), n=document.getElementById('ammoNum'), w=document.getElementById('ammoWrap');
+function updateAmmo(){ if(AMMO_UNLIMITED) ammo=AMMO_MAX;   // 테스트 계정: 발사해도 항상 가득
+  const f=document.getElementById('ammoFill'), n=document.getElementById('ammoNum'), w=document.getElementById('ammoWrap');
   if(!f) return; f.style.width=(Math.max(0,ammo)/AMMO_MAX*100)+'%'; n.textContent=Math.max(0,ammo);
   w.classList.toggle('low', ammo<=15 && ammo>0); w.classList.toggle('empty', ammo<=0); }
 function warnAmmo(){ const w=document.getElementById('ammoWrap'); if(!w) return; w.classList.remove('warn'); void w.offsetWidth; w.classList.add('warn'); }
@@ -1047,8 +1050,13 @@ function warpOff(){ const w=document.getElementById('warp'); if(w) w.classList.r
 function wrapParentLeft(){ return document.querySelector('.globe-wrap').getBoundingClientRect().left; }
 function wrapParentTop(){ return document.querySelector('.globe-wrap').getBoundingClientRect().top; }
 
-// 🔤 핀 클릭 진입점: 먼저 '어휘 관문'을 통과해야 본문(다이브)으로 들어감
+// 🔧 [검수용 스위치] 어휘 관문 ON/OFF — false면 핀 클릭 시 어휘 건너뛰고 바로 본문 진입.
+//   본문 검수가 끝나 "다시 열어" 하면 아래를 true 로 되돌리면 됩니다.
+const VOCAB_GATE_ON = true;
+
+// 🔤 핀 클릭 진입점: (관문 ON일 때) '어휘 관문'을 통과해야 본문(다이브)으로 들어감
 function flyTo_(i){ if(flying) return; if(document.querySelector('.voc-ov')) return;
+  if(!VOCAB_GATE_ON){ _diveToUnit(i); return; }   // 검수 모드: 어휘 건너뛰고 바로 본문
   vocabGate(i, ()=>_diveToUnit(i)); }
 window.flyTo_=flyTo_;
 // 실제 지구본 다이브 + 본문 진입(어휘 관문 통과 후 호출)
