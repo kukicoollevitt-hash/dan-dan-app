@@ -50843,6 +50843,119 @@ app.post("/api/creative-ocr", async (req, res) => {
   }
 });
 
+// 🔍 수해력 명탐정 심층보고서 OCR — 4문항(①②③④) 손글씨 답안을 각각 전사해 answers[4]로 반환
+//    창의활동 OCR과 동일 패턴(이미지 미저장, workbookVisionOcr 재사용).
+app.post("/api/suhae-report-ocr", async (req, res) => {
+  try {
+    const { imageBase64 } = req.body || {};
+    if (!imageBase64) {
+      return res.status(400).json({ ok: false, message: "이미지가 전송되지 않았습니다." });
+    }
+    const dataUrl = imageBase64.startsWith('data:')
+      ? imageBase64
+      : `data:image/jpeg;base64,${imageBase64}`;
+
+    const systemPrompt = `당신은 한글 손글씨 OCR 전문가입니다.
+첨부된 사진은 "수해력 명탐정 심층보고서" 손글씨 답안지입니다.
+보고서에는 번호가 매겨진 4개의 서술형 문항(①②③④ 또는 1·2·3·4)이 있고, 각 문항 아래 또는 옆에 학생이 손으로 쓴 답이 있습니다.
+
+== 인식 원칙 ==
+- 문항별로 학생이 쓴 손글씨 답안만 한 글자 한 글자 보이는 그대로 전사하세요. 인쇄된 질문·라벨·번호는 제외.
+- 이것은 "전사(transcription)" 작업입니다. **절대 문장을 다듬거나 자연스럽게 고치지 마세요.** 비문·오타도 그대로.
+- **사진에 없는 내용을 지어내지 마세요.** 안 보이는 글자는 □로 비우세요. 종이 비침은 무시.
+- 띄어쓰기·줄바꿈·문장부호는 학생이 쓴 그대로. 줄바꿈은 \\n.
+- 어떤 문항에 답이 없으면 그 자리는 빈 문자열("").
+- 문항 순서(①→②→③→④)를 지켜 배열에 담으세요.
+
+응답은 반드시 다음 JSON 한 객체로만 (다른 설명 없이):
+{ "answers": ["①번 답", "②번 답", "③번 답", "④번 답"] }`;
+
+    const ocr = await workbookVisionOcr({
+      systemPrompt,
+      userText: "이 심층보고서 사진에서 ①②③④ 4개 문항의 손글씨 답안을 각각 한 글자씩 그대로 전사해 answers 배열(정확히 4개)로 JSON 응답해주세요. 인쇄된 질문은 제외하고, 문장을 다듬거나 지어내지 마세요.",
+      dataUrl,
+      maxTokens: 2000
+    });
+    const aiResponse = ocr.text;
+    console.log(`📷 [suhae-report-ocr] engine=${ocr.engine} 응답 길이:`, aiResponse.length);
+
+    let parsed;
+    try { parsed = JSON.parse(aiResponse); }
+    catch (e) { const m = aiResponse.match(/\{[\s\S]*\}/); parsed = m ? JSON.parse(m[0]) : null; }
+    if (!parsed || !Array.isArray(parsed.answers)) {
+      return res.status(500).json({ ok: false, message: "AI 응답을 파싱하지 못했습니다.", raw: aiResponse });
+    }
+    const answers = parsed.answers.slice(0, 4);
+    while (answers.length < 4) answers.push('');
+    res.json({ ok: true, answers, usage: ocr.usage });
+  } catch (err) {
+    console.error("❌ [suhae-report-ocr] 오류:", err);
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// 🔍 수해력 심층보고서 자동 채점 — 학생 답안을 모범답안과 비교해 문항별 0~100점 + 피드백
+app.post("/api/suhae-report-grade", async (req, res) => {
+  try {
+    const { items } = req.body || {};
+    if (!Array.isArray(items) || !items.length) {
+      return res.status(400).json({ ok: false, message: "채점할 답안이 없습니다." });
+    }
+    // 🤖 AI 채점 (Claude 텍스트)
+    if (process.env.ANTHROPIC_API_KEY) {
+      try {
+        const Anthropic = require('@anthropic-ai/sdk');
+        const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+        const list = items.map((it, i) =>
+          `[문항 ${i + 1}]\n질문: ${it.q}\n모범답안: ${it.model}\n학생답안: ${it.answer}`
+        ).join('\n\n');
+        const system = `당신은 초등 저학년(1~2학년) 서술형 답안을 채점하는 친절한 선생님입니다.
+각 문항마다 학생답안을 모범답안의 "핵심 내용"과 비교해 0~100점으로 채점하세요.
+채점 기준(너그럽게):
+- 핵심 개념을 맞게 담았으면 85~100점
+- 핵심 중 일부만 담았으면 60~84점
+- 관련은 있으나 핵심이 약하면 30~59점
+- 거의 관련 없거나 성의 없으면 0~29점
+맞춤법·띄어쓰기·문장이 어색해도 "내용"이 맞으면 감점하지 마세요. 초1~2 눈높이로 관대하게.
+피드백은 한 문장으로, 따뜻한 격려 + 한 가지 보완점을, 반말로 써 주세요.
+반드시 아래 JSON 한 객체로만 답하세요(다른 설명 없이):
+{ "results": [ { "score": 정수0~100, "feedback": "..." }, ... ] }`;
+        const response = await anthropic.messages.create({
+          model: 'claude-sonnet-5',
+          max_tokens: 1200,
+          system,
+          messages: [{ role: 'user', content: list + '\n\n위 각 문항을 채점해 results 배열(문항 수와 같은 개수)로 JSON 응답하세요.' }]
+        });
+        let text = (response.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+        let parsed; try { parsed = JSON.parse(text); } catch (e) { const m = text.match(/\{[\s\S]*\}/); parsed = m ? JSON.parse(m[0]) : null; }
+        if (parsed && Array.isArray(parsed.results)) {
+          const results = parsed.results.map(r => ({
+            score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))),
+            feedback: String(r.feedback || '').slice(0, 200)
+          }));
+          while (results.length < items.length) results.push({ score: 0, feedback: '답을 조금 더 자세히 써 볼까?' });
+          const total = Math.round(results.reduce((a, b) => a + b.score, 0) / results.length);
+          console.log(`📝 [report-grade] engine=claude total=${total}`);
+          return res.json({ ok: true, results: results.slice(0, items.length), total, engine: 'claude' });
+        }
+      } catch (e) {
+        console.error('[report-grade] AI 채점 실패, 폴백:', e && e.message);
+      }
+    }
+    // 폴백: 길이 기반 간이 채점
+    const results = items.map(it => {
+      const len = String(it.answer || '').trim().length;
+      const sc = len >= 60 ? 90 : (len >= 45 ? 78 : (len >= 30 ? 62 : (len >= 15 ? 40 : 10)));
+      return { score: sc, feedback: '잘 썼어! 핵심 내용을 조금만 더 담아 보자.' };
+    });
+    const total = Math.round(results.reduce((a, b) => a + b.score, 0) / results.length);
+    res.json({ ok: true, results, total, engine: 'fallback' });
+  } catch (err) {
+    console.error("❌ [suhae-report-grade] 오류:", err);
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 // 🎤 겨울학기 작사왕 OCR — 손글씨 도전지에 쓴 "노래 가사"를 그대로 전사해 단일 텍스트로 반환
 // 창의활동 OCR과 동일 패턴(이미지 미저장, workbookVisionOcr 재사용). 가사는 줄바꿈이 핵심이라 \n 보존.
 app.post("/api/lyricist-ocr", async (req, res) => {
