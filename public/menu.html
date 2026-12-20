@@ -8061,6 +8061,8 @@ canvas[id^="confetti-canvas"] {
         <li class="series-item world-special" data-series="BRAINWORLDHIST" id="worldHistSeriesItem" style="display:none;"><span>BRAIN세계사</span><span class="meta">세계특강</span></li>
         <!-- 🧭 국어 개념 원정대 (문법) — 김윤슬 QA 화이트리스트만 노출, 클릭 시 원정대 팝업 -->
         <li class="series-item grammar-special" data-series="BRAINGRAMMAR" id="grammarSeriesItem" style="display:none;"><span>BRAIN문법</span><span class="meta">개념특강</span></li>
+        <!-- 🔍 BRAIN수해력(수학특강 · 수해력 명탐정) — 초3 김윤슬 QA 화이트리스트만 노출, 클릭 시 팝업영상 → 명탐정 사무실 -->
+        <li class="series-item suhaeryeok-special" data-series="BRAINSUHAE" id="suhaeryeokSeriesItem" style="display:none;"><span>BRAIN수해력</span><span class="meta">초등수학</span></li>
         <!-- 👑 BRAIN최상위(수능 최상위과정) — 초3 김윤슬 QA 화이트리스트만 노출, 클릭 시 수능 과정 페이지 -->
         <li class="series-item top-special" data-series="BRAINTOP" id="topSeriesItem" style="display:none;"><span>BRAIN최상위</span><span class="meta">수능특강</span></li>
         <!-- 📚 BRAIN서술형(내신문학 특강) — 초3 김윤슬 QA 화이트리스트만 노출, 클릭 시 인트로 영상 팝업(학습 준비 중) -->
@@ -11804,6 +11806,21 @@ if (logoutConfirmBtn) {
           return;
         }
 
+        // 🔍 BRAINSUHAE (BRAIN수해력 · 수학특강 · 명탐정) — 초3 김윤슬 전용, 팝업영상 → 사무실 입장
+        if (series === 'BRAINSUHAE') {
+          try {
+            const u = JSON.parse(sessionStorage.getItem('user') || '{}');
+            const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}');
+            const g = cs.grade || u.grade, n = cs.name || u.name;
+            if (g !== '초3' || n !== '김윤슬') {
+              alert('BRAIN수해력은 현재 테스트 학생(초3 김윤슬)에게만 열려 있어요.');
+              return;
+            }
+          } catch { return; }
+          if (typeof window.showSuhaeryeokSeriesPopup === 'function') window.showSuhaeryeokSeriesPopup();
+          return;
+        }
+
         // 🌍 BRAINWORLDHIST (BRAIN세계사 · 세계특강) — 전체 학생 진입
         if (series === 'BRAINWORLDHIST') {
           if (typeof window.showWorldHistSeriesPopup === 'function') window.showWorldHistSeriesPopup();
@@ -14501,6 +14518,16 @@ async function performLogout() {
             return;
           }
 
+          // 🔍 BRAIN수해력(BRAINSUHAE · 수학특강 · 명탐정) — 초3 김윤슬 테스트계정에만 노출
+          if (seriesId === 'BRAINSUHAE') {
+            let g = user.grade, n = user.name;
+            try { const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}'); if (cs.grade) g = cs.grade; if (cs.name) n = cs.name; } catch {}
+            const isYunseul = (g === '초3' && n === '김윤슬');
+            li.style.display = isYunseul ? '' : 'none';
+            if (isYunseul) li.classList.remove('disabled');
+            return;
+          }
+
           // 🌍 BRAIN세계사(BRAINWORLDHIST · 세계특강) — 전체 학생 오픈(디폴트 on). 센터가 비활성화하면 숨김
           if (seriesId === 'BRAINWORLDHIST') {
             if (isDisabled('BRAIN세계사')) { li.style.display = 'none'; return; }
@@ -14657,6 +14684,9 @@ async function performLogout() {
         // 📄 BRAIN내신비문학 — 초3 김윤슬 테스트계정에만 노출
         const seosulNfItem = document.getElementById('seosulNfSeriesItem');
         if (seosulNfItem && isReviewer) seosulNfItem.style.display = '';
+        // 🔍 BRAIN수해력(수학특강 · 명탐정) — 초3 김윤슬 테스트계정에만 노출
+        const suhaeryeokItem = document.getElementById('suhaeryeokSeriesItem');
+        if (suhaeryeokItem && isReviewer) suhaeryeokItem.style.display = '';
         // 🎄 크리스마스 문학블록팡팡 이벤트 배너 — 전체 학생 오픈(2026-12-08)
         const santaBanner = document.getElementById('santaEventBanner');
         if (santaBanner) santaBanner.style.display = 'block';
@@ -37757,6 +37787,134 @@ ${content}
     }
     window.showWorldHistGamePopup = showWorldHistGamePopup;
 
+    // 🔍 BRAIN수해력(수학특강 · 명탐정) 인트로 영상 팝업 — 하단 "수해력 사무실 입장" 버튼 → 사무실 메인
+    function showSuhaeryeokSeriesPopup() {
+      const existing = document.getElementById('suhaeryeokIntroOverlay');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'suhaeryeokIntroOverlay';
+      overlay.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center;
+        z-index: 10005; backdrop-filter: blur(6px);
+      `;
+
+      const box = document.createElement('div');
+      box.style.cssText = `
+        position: relative; display: inline-block; background: #000;
+        border: 2px solid #e0a93a; border-radius: 16px; overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+        animation: grammarIntroPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); line-height: 0;
+      `;
+
+      const closeBtn = document.createElement('button');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.title = '닫기';
+      closeBtn.style.cssText = `
+        position: absolute; top: 10px; right: 12px; z-index: 3;
+        width: 36px; height: 36px; border-radius: 50%;
+        background: rgba(0,0,0,0.55); color: #fff; border: none;
+        font-size: 22px; font-weight: 700; cursor: pointer; line-height: 1; backdrop-filter: blur(6px);
+      `;
+      closeBtn.onclick = () => overlay.remove();
+
+      const video = document.createElement('video');
+      video.src = '/images/수해력명탐정/수해력명탐정_팝업영상.mp4?v=20261220';
+      video.autoplay = true; video.loop = true; video.muted = true;
+      video.setAttribute('playsinline', '');
+      video.style.cssText = `display: block; max-width: 90vw; max-height: 86vh; height: auto; width: auto; background: #000;`;
+
+      const actions = document.createElement('div');
+      actions.style.cssText = `
+        position: absolute; bottom: 0; left: 0; right: 0; z-index: 2;
+        padding: 18px 16px 16px; display: flex; gap: 10px; justify-content: center; align-items: center;
+        flex-wrap: wrap; line-height: 1.2;
+        background: linear-gradient(0deg, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 100%);
+      `;
+
+      const enterBtn = document.createElement('button');
+      enterBtn.innerHTML = '🔍 수해력 사무실 입장';
+      enterBtn.style.cssText = `
+        padding: 14px 34px;
+        background: linear-gradient(135deg, #ffd271 0%, #e0a93a 100%);
+        color: #3a2600; border: none; border-radius: 14px;
+        font-size: 17px; font-weight: 900; cursor: pointer;
+        box-shadow: 0 6px 18px rgba(224,169,58,0.5); letter-spacing: 0.3px; transition: transform .12s;
+      `;
+      enterBtn.onmouseenter = () => enterBtn.style.transform = 'translateY(-2px) scale(1.03)';
+      enterBtn.onmouseleave = () => enterBtn.style.transform = 'none';
+      enterBtn.onclick = () => { try { video.pause(); } catch {} overlay.remove(); showSuhaeryeokGamePopup(); };
+      actions.appendChild(enterBtn);
+
+      box.appendChild(closeBtn);
+      box.appendChild(video);
+      box.appendChild(actions);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) { try { video.pause(); } catch {} overlay.remove(); }
+      });
+    }
+    window.showSuhaeryeokSeriesPopup = showSuhaeryeokSeriesPopup;
+
+    // 🔍 수해력 명탐정 사무실 — 큰 팝업(iframe)으로 실행
+    function showSuhaeryeokGamePopup() {
+      const old = document.getElementById('suhaeryeokGameOverlay');
+      if (old) old.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'suhaeryeokGameOverlay';
+      overlay.style.cssText = `
+        position: fixed; inset: 0; z-index: 10010;
+        background: rgba(8,11,20,0.92); backdrop-filter: blur(4px);
+        display: flex; align-items: center; justify-content: center; padding: 1.5vh 1vw;
+      `;
+      const frameWrap = document.createElement('div');
+      frameWrap.style.cssText = `
+        position: relative; width: 97vw; height: 96vh; max-width: 1280px;
+        border: 2px solid #e0a93a; border-radius: 16px; overflow: hidden;
+        box-shadow: 0 30px 80px rgba(0,0,0,0.6); background: #0c111c;
+        animation: grammarIntroPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      `;
+      const iframe = document.createElement('iframe');
+      let _cs = {}; try { _cs = JSON.parse(localStorage.getItem('currentStudent') || '{}'); } catch (e) {}
+      const _p = new URLSearchParams({
+        v: '20261221j',
+        name: _cs.name || '',
+        grade: _cs.grade || '',
+        center: _cs.academyName || _cs.academy || ''
+      });
+      iframe.src = '/suhaeryeok-detective.html?' + _p.toString();
+      iframe.title = '수해력 명탐정';
+      iframe.allow = 'fullscreen; autoplay';
+      iframe.style.cssText = `width: 100%; height: 100%; border: none; display: block;`;
+      const closeBtn = document.createElement('button');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.title = '닫기';
+      closeBtn.style.cssText = `
+        position: absolute; top: 10px; right: 12px; z-index: 3;
+        width: 40px; height: 40px; border-radius: 50%;
+        background: rgba(0,0,0,0.6); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+        font-size: 24px; font-weight: 700; cursor: pointer; line-height: 1; backdrop-filter: blur(6px);
+      `;
+      // 🔍 학습 화면(사건 조사/분석) 진입 시 X 숨김 — iframe 메시지로 토글(실수 종료 방지)
+      const _suhaeMsg = (e) => {
+        if (!e.data || typeof e.data !== 'object') return;
+        if (e.data.suhae === 'lesson-open') closeBtn.style.display = 'none';
+        else if (e.data.suhae === 'lesson-close') closeBtn.style.display = '';
+      };
+      window.addEventListener('message', _suhaeMsg);
+      const _suhaeCleanup = () => window.removeEventListener('message', _suhaeMsg);
+      closeBtn.onclick = () => { _suhaeCleanup(); overlay.remove(); };
+      frameWrap.appendChild(iframe);
+      frameWrap.appendChild(closeBtn);
+      overlay.appendChild(frameWrap);
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) { _suhaeCleanup(); overlay.remove(); } });
+    }
+    window.showSuhaeryeokGamePopup = showSuhaeryeokGamePopup;
+
     // ===== 실시간 단어배틀 =====
     // 👑 전국 문해왕 선발전 — iframe 모달 진입 (단원 카드 버튼에서 호출)
     function openLiteracyKingGame(opts) {
@@ -39139,6 +39297,22 @@ ${content}
       border-radius: 12px;
       font-weight: 700;
       box-shadow: 0 2px 6px rgba(47, 111, 174, 0.4);
+      letter-spacing: 0.3px;
+    }
+    /* 🔍 BRAIN수해력 (수학특강 · 명탐정) — 우상단 배지, 황동 램프 골드 테마 */
+    .suhaeryeok-special { position: relative; }
+    .suhaeryeok-special::after {
+      content: '🔍 수학특강';
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      background: linear-gradient(135deg, #ffd271 0%, #e0a93a 100%);
+      color: #fff;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(224, 169, 58, 0.45);
       letter-spacing: 0.3px;
     }
     /* 📚 BRAIN서술형 (내신문학 특강) — 우상단 배지, 서술형내신 주황 테마 */
