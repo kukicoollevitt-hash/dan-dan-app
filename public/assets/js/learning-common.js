@@ -1213,6 +1213,24 @@
         }, 100);
       }
 
+      // ★ 옛 저장 기록 점수 헤더 재계산 (서술형 포함·분모=문항수) — DB 미변경, 표시만 교정
+      //   과거 코드가 "N / 4"(서술형 제외)로 저장한 기록도, 복원된 ⭕✖(5문항)로 "N / 5"로 일관 표시
+      //   마크가 복원된 경우(q1ok형식·results배열)만 실행 (자동 재채점 경로는 gradeQuiz가 알아서 처리)
+      if (window.READING_SCORE_RECALC !== false && (hasGradingData || hasResultsArray)) {
+        try {
+          const rb = document.getElementById("grade-result");
+          const blocks = document.querySelectorAll('#tab-reading .quiz-block');
+          if (rb && blocks.length > 0) {
+            let correct = 0;
+            blocks.forEach(b => { const n = b.querySelector('.quiz-num'); if (n && n.classList.contains('correct')) correct++; });
+            const strong = rb.querySelector('strong');
+            if (strong && strong.textContent.indexOf('점수:') === 0) {
+              strong.textContent = '점수: ' + correct + ' / ' + blocks.length;
+            }
+          }
+        } catch (e) { console.warn('[restoreReadingStateFromServer] 점수 재계산 skip:', e); }
+      }
+
       console.log('[restoreReadingStateFromServer] 복원 완료');
     }
 
