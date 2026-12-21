@@ -7054,16 +7054,32 @@
           quiz[`q${i}_html`] = htmlMatch[1];
         }
 
-        // q{i}_opts 추출 (배열)
-        const optsRegex = new RegExp(`q${i}_opts:\\s*\\[([\\s\\S]*?)\\]`);
-        const optsMatch = quizBlock.match(optsRegex);
-        if (optsMatch) {
-          const optsContent = optsMatch[1];
+        // q{i}_opts 추출 (배열) — 따옴표 상태를 추적하는 스캐너로 '진짜 배열 닫힘 ]'를 찾는다.
+        //   보기 텍스트 속 [](예: -log[H⁺], [가])·단일/다중라인·따옴표 품은 '"..."' 모두 안전.
+        //   (구 정규식 /\[([\s\S]*?)\]/ 은 보기 속 첫 ]에서 조기 종료 → 뒷 보기 유실, 옵션 사이 콤마·공백도 가짜 보기로 오매칭)
+        const _optsStart = quizBlock.match(new RegExp(`q${i}_opts:\\s*\\[`));
+        if (_optsStart) {
+          const _s = _optsStart.index + _optsStart[0].length;
+          let _q = null, _depth = 1, _j = _s;
+          for (; _j < quizBlock.length; _j++) {
+            const ch = quizBlock[_j];
+            if (_q) { if (ch === _q && quizBlock[_j - 1] !== '\\') _q = null; }
+            else if (ch === "'" || ch === '"' || ch === '`') _q = ch;
+            else if (ch === '[') _depth++;
+            else if (ch === ']') { _depth--; if (_depth === 0) break; }
+          }
+          const optsContent = quizBlock.slice(_s, _j);
           const opts = [];
-          const optRegex = /['"`]([^'"`]+)['"`]/g;
+          // JS 문자열 리터럴 단위로 매칭
+          const optRegex = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
           let optMatch;
           while ((optMatch = optRegex.exec(optsContent)) !== null) {
-            opts.push(optMatch[1]);
+            let v = optMatch[1] !== undefined ? optMatch[1]
+                  : (optMatch[2] !== undefined ? optMatch[2] : optMatch[3]);
+            if (v == null) continue;
+            // 표시용: 값이 다시 따옴표로 감싸져 있으면 한 겹 제거 ('"..."' → ...)
+            v = v.replace(/^(["'])([\s\S]*)\1$/, '$2').trim();
+            if (v) opts.push(v);
           }
           quiz[`q${i}_opts`] = opts;
         }
