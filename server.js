@@ -94,7 +94,11 @@ const NCP_SENS_FROM = process.env.NCP_SENS_FROM || SMS_SENDER;
 const NCP_SENS_ON = !!(NCP_SENS_ACCESS_KEY && NCP_SENS_SECRET_KEY && NCP_SENS_SERVICE_ID);
 // 📱 발송 주력 공급사: 'sens'면 SENS 우선(실패 시 NHN 백업), 그 외/미설정이면 NHN 우선(실패 시 SENS 백업).
 //    SENS 발신번호 승인·한도 상향 후 env SMS_PRIMARY=sens 로 바꾸면 코드 재배포 없이 주력 전환.
-const SMS_PRIMARY = (process.env.SMS_PRIMARY || 'nhn').toLowerCase();
+// 📌 2026-12: 네이버 클라우드 SENS 서비스 종료 예정(2027-02-10) → 주력을 NHN으로 전환.
+//    Render env에 SMS_PRIMARY=sens가 남아있어도 코드에서 nhn으로 강제(종료 전까지 SENS는 백업 유지).
+//    SENS 완전 종료 후엔 NCP_SENS_* env 제거 → 코드 변경 없이 NHN 단독 동작.
+let SMS_PRIMARY = (process.env.SMS_PRIMARY || 'nhn').toLowerCase();
+if (SMS_PRIMARY === 'sens') SMS_PRIMARY = 'nhn';
 
 // 본사 관리자 SMS 알림 설정 (모든 학생 상황 수신)
 const HQ_ADMIN_PHONES = process.env.HQ_ADMIN_PHONES
