@@ -2393,6 +2393,9 @@ const adminSchema = new mongoose.Schema({
   lastLogin: Date,
   createdAt: { type: Date, default: Date.now },
 
+  // 📝 슈퍼 관리자 센터별 이슈 메모
+  memo: { type: String, default: '' },
+
   // 🔐 브랜치 관리자 PIN (6자리)
   pin: { type: String, default: null },
 
@@ -8129,12 +8132,59 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
           </div>
         </div>
 
+        <!-- 📝 센터 메모(이슈) 모달 -->
+        <div class="modal-overlay" id="memoModal">
+          <div class="modal-card">
+            <h2>📝 센터 메모 <span id="memoModalName" style="font-size:15px; color:#2563eb; font-weight:700;"></span></h2>
+            <p class="modal-desc">이 센터의 이슈·특이사항을 기록하세요. (슈퍼 관리자만 보임)</p>
+            <textarea id="memoText" rows="9" placeholder="예) 12/22 결제완료 · 학부모 환불문의 · 교재 추가주문 예정 …" style="width:100%; box-sizing:border-box; padding:11px 13px; border:1.5px solid #e2e8f0; border-radius:10px; font-size:14px; line-height:1.6; resize:vertical; font-family:inherit;"></textarea>
+            <div class="modal-btns">
+              <button type="button" class="cancel-btn" onclick="closeMemoModal()">취소</button>
+              <button type="button" class="submit-btn" onclick="saveMemo()">저장</button>
+            </div>
+          </div>
+        </div>
+
         <script>
           function openAddModal() {
             document.getElementById('addModal').classList.add('show');
           }
           function closeAddModal() {
             document.getElementById('addModal').classList.remove('show');
+          }
+          // 📝 센터 메모 모달
+          let _memoAdminId = null, _memoBtn = null;
+          function openMemoModal(adminId, btn) {
+            _memoAdminId = adminId; _memoBtn = btn;
+            document.getElementById('memoText').value = (btn && btn.dataset.memo) || '';
+            document.getElementById('memoModalName').textContent = (btn && btn.dataset.name) || '';
+            document.getElementById('memoModal').classList.add('show');
+            setTimeout(function(){ try { document.getElementById('memoText').focus(); } catch(e){} }, 50);
+          }
+          function closeMemoModal() {
+            document.getElementById('memoModal').classList.remove('show');
+            _memoAdminId = null; _memoBtn = null;
+          }
+          async function saveMemo() {
+            if (!_memoAdminId) return;
+            const memo = document.getElementById('memoText').value;
+            try {
+              const res = await fetch('/super/api/academy-memo', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ adminId: _memoAdminId, memo: memo })
+              });
+              const data = await res.json();
+              if (!data.success) { alert('저장 실패: ' + (data.message || '')); return; }
+              if (_memoBtn) {
+                _memoBtn.dataset.memo = memo;
+                const has = memo.trim().length > 0;
+                _memoBtn.textContent = has ? '📝 메모' : '＋ 메모';
+                _memoBtn.style.borderColor = has ? '#f59e0b' : '#cbd5e1';
+                _memoBtn.style.background = has ? '#fff7ed' : '#f8fafc';
+                _memoBtn.style.color = has ? '#b45309' : '#64748b';
+              }
+              closeMemoModal();
+            } catch (e) { alert('저장 중 오류가 발생했습니다.'); }
           }
           // 모달 배경 클릭 시 닫기
           document.getElementById('addModal').addEventListener('click', function(e) {
@@ -8388,6 +8438,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
                 <th>누적/현재/초과 수</th>
                 <th style="cursor: pointer;" onclick="sortByCreatedAt()" title="클릭하여 가입일 기준 정렬">가입일 <span id="createdSortIcon">▼</span></th>
                 <th>마지막 로그인</th>
+                <th>메모</th>
                 <th>수정</th>
                 <th>삭제</th>
               </tr>
@@ -8518,6 +8569,9 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
           </td>
           <td>${createdAt}</td>
           <td>${lastLogin}</td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" onclick="openMemoModal('${a._id}', this)" data-memo="${String(a.memo || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'&#10;')}" data-name="${String(a.academyName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}" style="border:1px solid ${a.memo ? '#f59e0b' : '#cbd5e1'}; background:${a.memo ? '#fff7ed' : '#f8fafc'}; color:${a.memo ? '#b45309' : '#64748b'}; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:700; cursor:pointer;">${a.memo ? '📝 메모' : '＋ 메모'}</button>
+          </td>
           <td>
             <a class="link" href="/super/academy-admin-edit?id=${a._id}">수정</a>
           </td>
@@ -8739,6 +8793,19 @@ app.post("/super/api/toggle-parent-sms", requireSuperAdmin, async (req, res) => 
     res.json({ success: true, enabled: !!enabled });
   } catch (err) {
     console.error("❌ /super/api/toggle-parent-sms 에러:", err);
+    res.json({ success: false, message: "서버 오류가 발생했습니다." });
+  }
+});
+
+// 🔹 센터 메모(이슈) 저장
+app.post("/super/api/academy-memo", requireSuperAdmin, async (req, res) => {
+  try {
+    const { adminId, memo } = req.body;
+    if (!adminId) return res.status(400).json({ success: false, message: "adminId 필요" });
+    await Admin.findByIdAndUpdate(adminId, { $set: { memo: String(memo == null ? "" : memo) } });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("❌ /super/api/academy-memo 에러:", err);
     res.json({ success: false, message: "서버 오류가 발생했습니다." });
   }
 });
