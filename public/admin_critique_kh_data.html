@@ -123,6 +123,7 @@
         <option value="name-asc">이름 가나다순</option>
       </select>
       <button class="reset-btn" onclick="resetCritFilter()">초기화</button>
+      <button onclick="openCritOmr()" style="margin-left:auto;padding:8px 16px;border:none;border-radius:8px;background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;">📷 비평 입력·자동채점</button>
     </div>
     <div class="table-wrap">
       <table>
@@ -446,6 +447,7 @@
         <option value="name-asc">이름 가나다순</option>
       </select>
       <button class="reset-btn" onclick="resetMockFilter()">초기화</button>
+      <button onclick="openOmrInput()" style="margin-left:auto;padding:8px 16px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;">📷 OMR 입력</button>
     </div>
     <div class="table-wrap">
       <table>
@@ -603,6 +605,135 @@
     </div>
   </div>
 </div>
+
+<!-- 📷 OMR 입력·채점 모달 -->
+<div id="omrInputOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;max-width:640px;width:95%;max-height:92vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+    <div style="padding:15px 22px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <h3 style="margin:0;font-size:16px;font-weight:800;">📷 OMR 입력 · 채점</h3>
+      <button onclick="closeOmrInput()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;">×</button>
+    </div>
+    <div style="padding:16px 22px;overflow-y:auto;flex:1;">
+      <label style="font-size:12.5px;font-weight:800;color:#475569;">① 학생 선택</label>
+      <div style="position:relative;">
+        <input id="omrStuSearch" type="text" placeholder="학생 이름 검색…" autocomplete="off" oninput="omrStudentSearch()" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;" />
+        <div id="omrStuResults" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:5;background:#fff;border:1px solid #e2e8f0;border-radius:8px;max-height:210px;overflow-y:auto;box-shadow:0 8px 20px rgba(0,0,0,0.12);"></div>
+      </div>
+      <div id="omrStuSelected" style="margin-top:6px;font-size:13px;color:#0f766e;font-weight:700;min-height:16px;"></div>
+
+      <div style="display:flex;gap:10px;margin-top:12px;">
+        <div style="flex:1;">
+          <label style="font-size:12.5px;font-weight:800;color:#475569;">② 등급</label>
+          <select id="omrExamGrade" onchange="omrOnExamParamsChange()" style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;margin-top:3px;">
+            <option value="">선택</option>
+            <option value="elem34">온 (초1~4)</option>
+            <option value="elem">업 (초5~6)</option>
+            <option value="mid">핏 (중등)</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12.5px;font-weight:800;color:#475569;">③ 회차</label>
+          <select id="omrRound" onchange="omrOnExamParamsChange()" style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;margin-top:3px;">
+            <option value="">선택</option>
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+            <option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option>
+          </select>
+        </div>
+      </div>
+
+      <label style="display:block;font-size:12.5px;font-weight:800;color:#475569;margin-top:12px;">④ OMR 사진 업로드 → 자동 판독(OCR)</label>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
+        <input id="omrFile" type="file" accept="image/*" style="flex:1;font-size:13px;" />
+        <button id="omrOcrBtn" onclick="omrRunOcr()" style="padding:8px 14px;border:none;border-radius:8px;background:#0ea5e9;color:#fff;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">판독</button>
+      </div>
+
+      <div id="omrAnswersWrap" style="display:none;margin-top:12px;">
+        <label style="font-size:12.5px;font-weight:800;color:#475569;">⑤ 판독된 답안 (빈칸·오판은 직접 수정)</label>
+        <div id="omrAnswersGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px;"></div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label style="font-size:12.5px;font-weight:800;color:#475569;">소요시간(분, 선택)</label>
+        <input id="omrDurMin" type="number" min="0" placeholder="예: 30" style="width:90px;padding:7px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;margin-left:8px;" />
+      </div>
+      <div id="omrStatus" style="margin-top:10px;font-size:13px;color:#64748b;min-height:18px;"></div>
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid #e5e7eb;text-align:right;">
+      <button onclick="closeOmrInput()" style="padding:9px 16px;border:1.5px solid #cbd5e1;background:#fff;color:#64748b;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;margin-right:8px;">취소</button>
+      <button id="omrSaveBtn" onclick="omrSave()" style="padding:9px 20px;border:none;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-radius:9px;font-size:13px;font-weight:800;cursor:pointer;">✦ 채점·저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 📷 비평 입력·자동채점 모달 -->
+<div id="critOmrOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;max-width:680px;width:95%;max-height:92vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+    <div style="padding:15px 22px;background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <h3 style="margin:0;font-size:16px;font-weight:800;">📰 비평 입력 · 자동채점</h3>
+      <button onclick="closeCritOmr()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;">×</button>
+    </div>
+    <div style="padding:16px 22px;overflow-y:auto;flex:1;">
+      <label style="font-size:12.5px;font-weight:800;color:#475569;">① 학생 선택</label>
+      <div style="position:relative;">
+        <input id="critOmrStuSearch" type="text" placeholder="학생 이름 검색…" autocomplete="off" oninput="critOmrStudentSearch()" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;" />
+        <div id="critOmrStuResults" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:5;background:#fff;border:1px solid #e2e8f0;border-radius:8px;max-height:210px;overflow-y:auto;box-shadow:0 8px 20px rgba(0,0,0,0.12);"></div>
+      </div>
+      <div id="critOmrStuSelected" style="margin-top:6px;font-size:13px;color:#0f766e;font-weight:700;min-height:16px;"></div>
+
+      <div style="display:flex;gap:10px;margin-top:12px;">
+        <div style="flex:1;">
+          <label style="font-size:12.5px;font-weight:800;color:#475569;">② 등급</label>
+          <select id="critOmrGrade" style="width:100%;padding:9px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;margin-top:3px;">
+            <option value="">선택</option>
+            <option value="elem34">온 (초3~4)</option>
+            <option value="elem56">업 (초5~6)</option>
+            <option value="mid12">핏 (중1~2)</option>
+            <option value="mid3high1">딥 (중3~고1)</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12.5px;font-weight:800;color:#475569;">③ 날짜 (그날 기사)</label>
+          <input id="critOmrDate" type="date" style="width:100%;box-sizing:border-box;padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;margin-top:3px;" />
+        </div>
+      </div>
+
+      <label style="display:block;font-size:12.5px;font-weight:800;color:#475569;margin-top:12px;">④ 비평 답안지 사진 업로드 → 자동 판독(OCR)</label>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
+        <input id="critOmrFile" type="file" accept="image/*" style="flex:1;font-size:13px;" />
+        <button id="critOmrOcrBtn" onclick="critOmrRunOcr()" style="padding:8px 14px;border:none;border-radius:8px;background:#0ea5e9;color:#fff;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">판독</button>
+      </div>
+
+      <div id="critOmrAnswersWrap" style="display:none;margin-top:12px;">
+        <label style="font-size:12.5px;font-weight:800;color:#475569;">⑤ 판독된 답안 (빈칸·오판은 직접 수정 후 채점)</label>
+        <div style="margin-top:6px;font-size:11.5px;font-weight:800;color:#0d9488;">🔍 6하 원칙</div>
+        <div id="critOmrSixW" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;"></div>
+        <div style="margin-top:10px;font-size:11.5px;font-weight:800;color:#0d9488;">✍️ 내 생각 글쓰기</div>
+        <div id="critOmrThinking" style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:4px;"></div>
+      </div>
+
+      <div id="critOmrStatus" style="margin-top:10px;font-size:13px;color:#64748b;min-height:18px;"></div>
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid #e5e7eb;text-align:right;">
+      <button onclick="closeCritOmr()" style="padding:9px 16px;border:1.5px solid #cbd5e1;background:#fff;color:#64748b;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;margin-right:8px;">취소</button>
+      <button id="critOmrSaveBtn" onclick="critOmrSave()" style="padding:9px 20px;border:none;background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;border-radius:9px;font-size:13px;font-weight:800;cursor:pointer;">✦ 자동채점·저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 예쁜 알림 팝업 (OMR 공용) -->
+<div id="omrPopupOverlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:10001;align-items:center;justify-content:center;animation:omrFadeIn .15s ease;">
+  <div id="omrPopupCard" style="background:#fff;border-radius:20px;padding:28px 30px 22px;max-width:380px;width:88%;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.3);">
+    <div id="omrPopupIcon" style="font-size:46px;line-height:1;margin-bottom:12px;">✅</div>
+    <div id="omrPopupTitle" style="font-size:17px;font-weight:900;color:#0f172a;margin-bottom:6px;"></div>
+    <div id="omrPopupMsg" style="font-size:14px;font-weight:600;color:#475569;line-height:1.6;white-space:pre-line;"></div>
+    <button id="omrPopupBtn" onclick="omrPopupClose()" style="margin-top:20px;padding:11px 36px;border:none;border-radius:11px;color:#fff;font-size:14px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#d97706);">확인</button>
+  </div>
+</div>
+<style>
+  @keyframes omrFadeIn { from { opacity:0 } to { opacity:1 } }
+  @keyframes omrPopIn { from { transform:scale(0.9); opacity:0 } to { transform:scale(1); opacity:1 } }
+  #omrPopupOverlay[data-show="1"] #omrPopupCard { animation:omrPopIn .18s cubic-bezier(.22,1.2,.4,1); }
+</style>
 
 <script>
   const PAGE_SIZE = 10;
@@ -1880,6 +2011,242 @@
     }
   };
   window.closeMockResult = function() { $('mockResultOverlay').style.display = 'none'; };
+
+  // ===== 📷 OMR 입력·채점 =====
+  let _omrStu = null, _omrExam = null, _omrSearchResults = [], _omrSearchTimer = null;
+  window.openOmrInput = function() {
+    _omrStu = null; _omrExam = null; _omrSearchResults = [];
+    $('omrStuSearch').value = ''; $('omrStuSelected').innerHTML = ''; $('omrStuResults').style.display = 'none';
+    $('omrExamGrade').value = ''; $('omrRound').value = '';
+    $('omrFile').value = ''; $('omrDurMin').value = '';
+    $('omrAnswersWrap').style.display = 'none'; $('omrAnswersGrid').innerHTML = '';
+    $('omrStatus').textContent = '';
+    $('omrInputOverlay').style.display = 'flex';
+  };
+  window.closeOmrInput = function() { $('omrInputOverlay').style.display = 'none'; };
+  window.omrPopup = function(title, msg, type) {
+    type = type || 'info';
+    const ic = { success: '✅', warn: '⚠️', error: '❌', info: '📷' }[type] || '📷';
+    const bg = { success: 'linear-gradient(135deg,#10b981,#059669)', warn: 'linear-gradient(135deg,#f59e0b,#d97706)', error: 'linear-gradient(135deg,#ef4444,#dc2626)', info: 'linear-gradient(135deg,#0ea5e9,#0284c7)' }[type];
+    $('omrPopupIcon').textContent = ic;
+    $('omrPopupTitle').textContent = title || '';
+    $('omrPopupTitle').style.display = title ? 'block' : 'none';
+    $('omrPopupMsg').textContent = msg || '';
+    $('omrPopupBtn').style.background = bg;
+    const ov = $('omrPopupOverlay'); ov.style.display = 'flex'; ov.setAttribute('data-show', '1');
+  };
+  window.omrPopupClose = function() { const ov = $('omrPopupOverlay'); ov.style.display = 'none'; ov.removeAttribute('data-show'); };
+  function _examGradeFromKor(grade) {
+    const g = String(grade || ''); const m = g.match(/(\d+)/); const n = m ? parseInt(m[1], 10) : 0;
+    if (g.indexOf('초') === 0) return (n <= 4) ? 'elem34' : 'elem';
+    if (g.indexOf('중') === 0) return 'mid';
+    return ''; // 고등 등은 별도(딥) → 미지원
+  }
+  window.omrStudentSearch = function() {
+    clearTimeout(_omrSearchTimer);
+    const q = $('omrStuSearch').value.trim();
+    if (q.length < 1) { $('omrStuResults').style.display = 'none'; return; }
+    _omrSearchTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/admin/omr/student-search?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        const box = $('omrStuResults');
+        _omrSearchResults = (data.ok && data.students) ? data.students : [];
+        if (!_omrSearchResults.length) { box.innerHTML = '<div style="padding:9px 12px;color:#94a3b8;font-size:13px;">결과 없음</div>'; box.style.display = 'block'; return; }
+        box.innerHTML = _omrSearchResults.map((s, i) =>
+          `<div onclick="omrPickStudentByIdx(${i})" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid #f1f5f9;">`
+          + `<b>${esc(s.name)}</b> · ${esc(s.grade)} · <span style="color:#64748b;">${esc(String(s.academyName || '').replace(/^브레인문해력_/, ''))}</span></div>`
+        ).join('');
+        box.style.display = 'block';
+      } catch (e) { $('omrStuResults').style.display = 'none'; }
+    }, 250);
+  };
+  window.omrPickStudentByIdx = function(i) {
+    const s = _omrSearchResults[i]; if (!s) return;
+    _omrStu = s;
+    $('omrStuSearch').value = s.name;
+    $('omrStuResults').style.display = 'none';
+    const egK = _examGradeFromKor(s.grade);
+    let html = `✓ ${esc(s.name)} · ${esc(s.grade)} · ${esc(String(s.academyName || '').replace(/^브레인문해력_/, ''))}`;
+    if (egK) { $('omrExamGrade').value = egK; }
+    else { html += ' <span style="color:#dc2626;">(고등 등은 별도 — 지원 안 함)</span>'; }
+    $('omrStuSelected').innerHTML = html;
+    omrOnExamParamsChange();
+  };
+  window.omrOnExamParamsChange = function() {
+    _omrExam = null;
+    $('omrAnswersWrap').style.display = 'none'; $('omrAnswersGrid').innerHTML = '';
+  };
+  async function _omrLoadExam() {
+    const eg = $('omrExamGrade').value, rd = $('omrRound').value;
+    if (!eg || !rd) return null;
+    if (_omrExam && _omrExam._eg === eg && _omrExam._rd === rd) return _omrExam;
+    const res = await fetch(`/monthly_exam_data/monthly_${eg}_${rd}.json`);
+    if (!res.ok) return null;
+    const j = await res.json(); j._eg = eg; j._rd = rd; _omrExam = j; return j;
+  }
+  window.omrRunOcr = async function() {
+    const f = $('omrFile').files[0];
+    const eg = $('omrExamGrade').value, rd = $('omrRound').value;
+    if (!eg || !rd) { omrPopup('등급·회차 먼저', '등급과 회차를 먼저 선택해 주세요.', 'warn'); return; }
+    if (!f) { omrPopup('사진 필요', 'OMR 답안지 사진을 선택해 주세요.', 'warn'); return; }
+    $('omrStatus').textContent = '시험지 불러오는 중…';
+    const exam = await _omrLoadExam();
+    if (!exam) { $('omrStatus').textContent = '해당 등급·회차 시험지 데이터가 없습니다.'; return; }
+    $('omrOcrBtn').disabled = true; $('omrStatus').textContent = '📷 OMR 판독 중… (최대 10초 정도 걸려요)';
+    try {
+      const b64 = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(f); });
+      const meta = { totalQuestions: exam.totalQuestions, passages: (exam.passages || []).map(p => ({ no: p.no, subject: p.subject, questions: (p.questions || []).map(q => ({ no: q.no, opts: (q.options || []).length || 5 })) })) };
+      const res = await fetch('/api/omr-ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageBase64: b64, meta }) });
+      const data = await res.json();
+      if (!data.ok) { $('omrStatus').textContent = '판독 실패: ' + (data.message || ''); return; }
+      _omrRenderGrid(exam, data.answers || {});
+      const filled = Object.values(data.answers || {}).filter(v => v != null).length;
+      $('omrStatus').textContent = `✓ 판독 완료 (${filled}/${exam.totalQuestions}개 인식) — 빈칸·오판은 아래에서 수정 후 저장하세요.`;
+    } catch (e) { $('omrStatus').textContent = '판독 중 오류가 발생했습니다.'; }
+    finally { $('omrOcrBtn').disabled = false; }
+  };
+  function _omrRenderGrid(exam, answers) {
+    const qs = (exam.passages || []).flatMap(p => p.questions || []);
+    $('omrAnswersGrid').innerHTML = qs.map(q => {
+      const v = (answers[q.no] != null ? answers[q.no] : answers[String(q.no)]);
+      const sel = (v >= 1 && v <= 5) ? String(v) : '';
+      const opts = ['', 1, 2, 3, 4, 5].map(o => `<option value="${o}" ${sel === String(o) ? 'selected' : ''}>${o}</option>`).join('');
+      return `<div style="display:flex;align-items:center;gap:3px;background:#f8fafc;border:1px solid ${sel ? '#e2e8f0' : '#fecaca'};border-radius:6px;padding:3px 5px;">`
+        + `<span style="font-size:11px;font-weight:800;color:#64748b;min-width:18px;">${q.no}</span>`
+        + `<select data-qno="${q.no}" style="flex:1;border:none;background:transparent;font-size:13px;font-weight:700;color:${sel ? '#0f172a' : '#cbd5e1'};">${opts}</select></div>`;
+    }).join('');
+    $('omrAnswersWrap').style.display = 'block';
+  }
+  window.omrSave = async function() {
+    if (!_omrStu) { omrPopup('학생 선택', '먼저 학생을 선택해 주세요.', 'warn'); return; }
+    const eg = $('omrExamGrade').value, rd = $('omrRound').value;
+    if (!eg || !rd) { omrPopup('등급·회차 선택', '등급과 회차를 선택해 주세요.', 'warn'); return; }
+    const answers = {};
+    const sels = $('omrAnswersGrid').querySelectorAll('select[data-qno]');
+    if (!sels.length) { omrPopup('판독 먼저', '판독 버튼을 누른 후 채점을 진행해 주세요.', 'warn'); return; }
+    sels.forEach(s => { const v = s.value; answers[s.getAttribute('data-qno')] = (v === '') ? null : parseInt(v, 10); });
+    const durMin = parseInt($('omrDurMin').value, 10);
+    $('omrSaveBtn').disabled = true; $('omrStatus').textContent = '채점·저장 중…';
+    try {
+      const res = await fetch('/api/admin/monthly-exam/omr-grade', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        studentName: _omrStu.name, studentGrade: _omrStu.grade, examGrade: eg, round: parseInt(rd, 10), answers, durationSec: (durMin > 0 ? durMin * 60 : 0)
+      }) });
+      const data = await res.json();
+      if (!data.ok) { $('omrStatus').textContent = ''; omrPopup('저장 실패', (data.message || '다시 시도해 주세요.'), 'error'); return; }
+      omrPopup('저장 완료', `${_omrStu.name} · ${rd}회차\n${data.totalScore}점 · ${data.correctCount}/${data.totalQuestions} 정답`, 'success');
+      closeOmrInput();
+      loadMock(true); // 목록 새로고침 → 방금 채점한 행 표시
+    } catch (e) { $('omrStatus').textContent = ''; omrPopup('오류', '저장 중 오류가 발생했습니다.', 'error'); }
+    finally { $('omrSaveBtn').disabled = false; }
+  };
+  (function(){ const ov = document.getElementById('omrInputOverlay'); if (ov) ov.addEventListener('click', e => { if (e.target.id === 'omrInputOverlay') closeOmrInput(); }); })();
+
+  // ===== 📰 비평 입력·자동채점 =====
+  const _CRIT_SIXW = [['who','누가'],['when','언제'],['where','어디서'],['what','무엇을'],['why','왜'],['how','어떻게']];
+  const _CRIT_THINK = [['q1','Q1 · 핵심 짚기'],['q2','Q2 · 내 생각 쓰기'],['q3','Q3 · 실천·적용']];
+  let _critOmrStu = null, _critOmrResults = [], _critOmrTimer = null;
+  function _critGradeFromKor(grade) {
+    const g = String(grade || ''); const m = g.match(/(\d+)/); const n = m ? parseInt(m[1], 10) : 0;
+    if (g.indexOf('초') === 0) { if (n <= 4) return 'elem34'; return 'elem56'; }
+    if (g.indexOf('중') === 0) { if (n <= 2) return 'mid12'; return 'mid3high1'; }
+    if (g.indexOf('고') === 0 && n === 1) return 'mid3high1';
+    return '';
+  }
+  function _todayStr() { const d = new Date(); const p = x => String(x).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
+  window.openCritOmr = function() {
+    _critOmrStu = null; _critOmrResults = [];
+    $('critOmrStuSearch').value = ''; $('critOmrStuSelected').innerHTML = ''; $('critOmrStuResults').style.display = 'none';
+    $('critOmrGrade').value = ''; $('critOmrDate').value = _todayStr();
+    $('critOmrFile').value = '';
+    $('critOmrAnswersWrap').style.display = 'none'; $('critOmrSixW').innerHTML = ''; $('critOmrThinking').innerHTML = '';
+    $('critOmrStatus').textContent = '';
+    $('critOmrOverlay').style.display = 'flex';
+  };
+  window.closeCritOmr = function() { $('critOmrOverlay').style.display = 'none'; };
+  window.critOmrStudentSearch = function() {
+    clearTimeout(_critOmrTimer);
+    const q = $('critOmrStuSearch').value.trim();
+    if (q.length < 1) { $('critOmrStuResults').style.display = 'none'; return; }
+    _critOmrTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/admin/omr/student-search?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        const box = $('critOmrStuResults');
+        _critOmrResults = (data.ok && data.students) ? data.students : [];
+        if (!_critOmrResults.length) { box.innerHTML = '<div style="padding:9px 12px;color:#94a3b8;font-size:13px;">결과 없음</div>'; box.style.display = 'block'; return; }
+        box.innerHTML = _critOmrResults.map((s, i) =>
+          `<div onclick="critOmrPickByIdx(${i})" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid #f1f5f9;">`
+          + `<b>${esc(s.name)}</b> · ${esc(s.grade)} · <span style="color:#64748b;">${esc(String(s.academyName || '').replace(/^브레인문해력_/, ''))}</span></div>`
+        ).join('');
+        box.style.display = 'block';
+      } catch (e) { $('critOmrStuResults').style.display = 'none'; }
+    }, 250);
+  };
+  window.critOmrPickByIdx = function(i) {
+    const s = _critOmrResults[i]; if (!s) return;
+    _critOmrStu = s;
+    $('critOmrStuSearch').value = s.name;
+    $('critOmrStuResults').style.display = 'none';
+    $('critOmrStuSelected').innerHTML = `✓ ${esc(s.name)} · ${esc(s.grade)} · ${esc(String(s.academyName || '').replace(/^브레인문해력_/, ''))}`;
+    // 등급 자동 제안(수동 변경 가능)
+    const cg = _critGradeFromKor(s.grade);
+    if (cg && !$('critOmrGrade').value) $('critOmrGrade').value = cg;
+  };
+  function _critOmrRenderFields(d) {
+    d = d || {};
+    const mk = (key, label, val) => `
+      <div style="background:#f8fafc;border:1px solid ${String(val||'').trim()?'#e2e8f0':'#fecaca'};border-radius:8px;padding:6px 8px;">
+        <div style="font-size:10.5px;font-weight:800;color:#64748b;margin-bottom:3px;">${label}</div>
+        <textarea data-critkey="${key}" rows="2" style="width:100%;box-sizing:border-box;border:none;background:transparent;font-size:13px;resize:vertical;outline:none;color:#0f172a;">${esc(val||'')}</textarea>
+      </div>`;
+    $('critOmrSixW').innerHTML = _CRIT_SIXW.map(([k,l]) => mk(k, l, d[k])).join('');
+    $('critOmrThinking').innerHTML = _CRIT_THINK.map(([k,l]) => mk(k, l, d[k])).join('');
+    $('critOmrAnswersWrap').style.display = 'block';
+  }
+  window.critOmrRunOcr = async function() {
+    const f = $('critOmrFile').files[0];
+    if (!$('critOmrGrade').value) { omrPopup('등급 먼저', '등급을 먼저 선택해 주세요.', 'warn'); return; }
+    if (!$('critOmrDate').value) { omrPopup('날짜 먼저', '기사 날짜를 먼저 선택해 주세요.', 'warn'); return; }
+    if (!f) { omrPopup('사진 필요', '비평 답안지 사진을 선택해 주세요.', 'warn'); return; }
+    $('critOmrOcrBtn').disabled = true; $('critOmrStatus').textContent = '📷 답안 판독 중… (최대 10초 정도 걸려요)';
+    try {
+      const b64 = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(f); });
+      const res = await fetch('/api/critique-ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageBase64: b64 }) });
+      const data = await res.json();
+      if (!data.ok) { $('critOmrStatus').textContent = '판독 실패: ' + (data.message || ''); return; }
+      _critOmrRenderFields(data.data || {});
+      const all = [..._CRIT_SIXW, ..._CRIT_THINK].map(([k]) => (data.data || {})[k]);
+      const filled = all.filter(v => String(v||'').trim()).length;
+      $('critOmrStatus').textContent = `✓ 판독 완료 (${filled}/9칸 인식) — 빈칸·오판은 위에서 수정 후 채점하세요.`;
+    } catch (e) { $('critOmrStatus').textContent = '판독 중 오류가 발생했습니다.'; }
+    finally { $('critOmrOcrBtn').disabled = false; }
+  };
+  window.critOmrSave = async function() {
+    if (!_critOmrStu) { omrPopup('학생 선택', '먼저 학생을 선택해 주세요.', 'warn'); return; }
+    const cg = $('critOmrGrade').value, date = $('critOmrDate').value;
+    if (!cg) { omrPopup('등급 선택', '등급을 선택해 주세요.', 'warn'); return; }
+    if (!date) { omrPopup('날짜 선택', '기사 날짜를 선택해 주세요.', 'warn'); return; }
+    const fields = $('critOmrAnswersWrap').querySelectorAll('textarea[data-critkey]');
+    if (!fields.length) { omrPopup('판독 먼저', '판독 버튼을 누른 후 채점을 진행해 주세요.', 'warn'); return; }
+    const sixW = {}, thinking = {};
+    const sixKeys = _CRIT_SIXW.map(x => x[0]);
+    fields.forEach(t => { const k = t.getAttribute('data-critkey'); const v = t.value.trim(); if (sixKeys.includes(k)) sixW[k] = v; else thinking[k] = v; });
+    $('critOmrSaveBtn').disabled = true; $('critOmrStatus').textContent = '🤖 AI 자동채점·저장 중… (최대 10초)';
+    try {
+      const res = await fetch('/api/admin/critique/omr-grade', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        grade: _critOmrStu.grade, name: _critOmrStu.name, date, contentGrade: cg, sixW, thinking
+      }) });
+      const data = await res.json();
+      if (!data.ok) { $('critOmrStatus').textContent = ''; omrPopup('저장 실패', (data.message || '다시 시도해 주세요.'), 'error'); return; }
+      const starTxt = (data.stars != null) ? ('★ ' + data.stars + ' / 5') : '채점 완료';
+      omrPopup('자동채점 완료', `${_critOmrStu.name} · ${date}\n${esc(data.title||'')}\n${starTxt}${data.totalScore!=null?(' · '+data.totalScore+'점'):''}`, 'success');
+      closeCritOmr();
+      loadCrit(true); // 목록 새로고침 → 방금 채점한 기록 표시
+    } catch (e) { $('critOmrStatus').textContent = ''; omrPopup('오류', '저장 중 오류가 발생했습니다.', 'error'); }
+    finally { $('critOmrSaveBtn').disabled = false; }
+  };
+  (function(){ const ov = document.getElementById('critOmrOverlay'); if (ov) ov.addEventListener('click', e => { if (e.target.id === 'critOmrOverlay') closeCritOmr(); }); })();
 
   // 인쇄 / PDF 저장 — 새 창에 결과 내용을 옮겨 인쇄 대화상자 열기 (PDF는 '대상: PDF로 저장')
   window.printMockResult = function() {

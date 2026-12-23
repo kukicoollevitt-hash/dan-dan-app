@@ -46914,6 +46914,90 @@ app.post('/api/critique/submit', async (req, res) => {
   }
 });
 
+// (2.5) 관리자 OMR 업로드 채점 — 비평 답안지 사진 OCR 결과를 받아 AI 자동채점·저장
+//       학생 앱 /api/critique/submit 와 "동일한" 채점 파이프라인을 재사용(관리자 권한 + 날짜 지정)
+//       - 학생별로 접근하지 않고 학생/등급/날짜를 선택해 업로드 → 자동채점 → 비평 목록에 기록 생성
+app.post('/api/admin/critique/omr-grade', requireAdminLogin, async (req, res) => {
+  try {
+    const acFilter = await getAdminAcademyFilter(req);
+    if (acFilter === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+
+    const { grade, name, date, contentGrade, sixW, thinking } = req.body;
+    if (!grade || !name || !date || !contentGrade) {
+      return res.status(400).json({ ok: false, message: '학생·날짜·등급 정보가 필요합니다.' });
+    }
+    // 학생 조회(관리자 스코프 내) — 권한 밖/미존재면 차단 (모고 omr-grade 와 동일 방식)
+    // acFilter 는 { academyName: '...' } 또는 별칭 보유 시 { academyName: { $in: [...] } } →
+    // 쿼리에 그대로 녹여야 안전(문자열 직접 비교는 $in 형태에서 오판 → 403 오류)
+    const uq = { deleted: { $ne: true }, userType: 'academy', name, grade };
+    if (acFilter) Object.assign(uq, acFilter);
+    const user = await User.findOne(uq).lean();
+    if (!user) return res.status(404).json({ ok: false, message: '학생을 찾을 수 없습니다. (이름·학년·권한 확인)' });
+    // 채점 기준 기사 로드 (날짜+등급) — 없으면 채점 불가
+    const articlesData = await loadCritiqueArticles();
+    const article = getCritiqueArticleByDateGrade(articlesData, date, contentGrade);
+    if (!article) {
+      return res.status(400).json({ ok: false, message: '해당 날짜·등급의 기사를 찾을 수 없습니다. 날짜/등급을 확인해 주세요.' });
+    }
+    const sw = sixW || {}, th = thinking || {};
+    const now = new Date();
+    // 1) 답안 먼저 저장(덮어쓰기) — 학생 submit 과 동일 구조
+    const doc = await CritiqueSubmission.findOneAndUpdate(
+      { grade, name, date },
+      {
+        $set: {
+          grade, name,
+          phone: user.phone || '',
+          academyName: user.academyName || '',
+          date, contentGrade,
+          category: article.category || '',
+          title: article.title || '',
+          sixW: sw,
+          thinking: th,
+          updatedAt: now
+        },
+        $setOnInsert: { submittedAt: now }
+      },
+      { upsert: true, new: true }
+    );
+    // 2) AI 자동채점 (학생 제출과 동일한 aiGradeCritique → 실패 시 폴백)
+    let grading = null;
+    try {
+      const ai = await aiGradeCritique({
+        article,
+        sixW: sw,
+        thinking: th,
+        teacherGuide: article.teacherGuide,
+        gradeLabel: CRITIQUE_GRADE_LABEL[contentGrade] || ''
+      });
+      grading = { ...ai, gradedAt: new Date(), gradedModel: 'gpt-4o-mini' };
+    } catch (gradeErr) {
+      console.error('[비평/omr-grade] AI 채점 실패, 폴백 사용:', gradeErr.message);
+      try {
+        const fb = fallbackGrade(sw, th, article.teacherGuide || {});
+        grading = { ...fb, gradedAt: new Date(), gradedModel: 'fallback' };
+      } catch (fbErr) {
+        console.error('[비평/omr-grade] 폴백도 실패:', fbErr.message);
+      }
+    }
+    if (grading) {
+      await CritiqueSubmission.updateOne({ _id: doc._id }, { $set: { grading } });
+    }
+
+    res.json({
+      ok: true,
+      stars: grading ? grading.stars : null,
+      totalScore: grading ? grading.totalScore : null,
+      title: article.title || '',
+      date
+    });
+  } catch (err) {
+    console.error('[비평/omr-grade] 오류:', err);
+    if (err.code === 11000) return res.status(409).json({ ok: false, message: '중복 제출 — 다시 시도해 주세요.' });
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
 // (3.5) 특정 월의 학생 전체 제출본 + 기사 메타 + 모범답안 한 번에 (이번 달 비평 모음)
 app.get('/api/critique/history', async (req, res) => {
   try {
@@ -48378,6 +48462,107 @@ app.get('/api/admin/monthly-exam-detail', requireAdminLogin, async (req, res) =>
   } catch (err) {
     console.error('[admin/monthly-exam-detail] 오류:', err);
     res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
+// 📷 OMR 입력용 학생 검색 (이름 — 관리자 스코프 내: 슈퍼=전체, 센터=자기 학생)
+app.get('/api/admin/omr/student-search', requireAdminLogin, async (req, res) => {
+  try {
+    const acFilter = await getAdminAcademyFilter(req);
+    if (acFilter === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+    const q = String(req.query.q || '').trim();
+    if (q.length < 1) return res.json({ ok: true, students: [] });
+    const query = { deleted: { $ne: true }, userType: 'academy', name: { $regex: q, $options: 'i' } };
+    if (acFilter) Object.assign(query, acFilter); // 센터 스코프(슈퍼는 null → 전체)
+    const users = await User.find(query, { name: 1, grade: 1, academyName: 1, school: 1 })
+      .sort({ academyName: 1, grade: 1, name: 1 }).limit(40).lean();
+    res.json({ ok: true, students: users.map(u => ({
+      name: u.name, grade: u.grade || '', academyName: u.academyName || '', school: u.school || ''
+    })) });
+  } catch (err) {
+    console.error('[admin/omr/student-search] 오류:', err);
+    res.status(500).json({ ok: false, message: '서버 오류' });
+  }
+});
+
+// 📷 OMR 채점·저장 — 선택한 학생·등급·회차 + OCR 답안으로 시험지와 '동일 로직' 채점 후 기록 생성/덮어쓰기
+//   · 정답키는 서버가 monthly_exam_data/*.json 을 직접 로드(클라 신뢰 안 함) → 가장 정확·안전
+app.post('/api/admin/monthly-exam/omr-grade', requireAdminLogin, async (req, res) => {
+  try {
+    const acFilter = await getAdminAcademyFilter(req);
+    if (acFilter === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+    const b = req.body || {};
+    const studentName = String(b.studentName || '').trim();
+    const studentGrade = String(b.studentGrade || '').trim();
+    const examGrade = String(b.examGrade || '').trim();
+    const round = parseInt(b.round, 10);
+    const answersIn = b.answers || {};
+    if (!studentName || !studentGrade) return res.status(400).json({ ok: false, message: '학생(이름·학년) 정보가 필요합니다.' });
+    if (!['elem', 'elem34', 'mid'].includes(examGrade)) return res.status(400).json({ ok: false, message: '등급 값 오류' });
+    if (!(Number.isInteger(round) && round >= 1 && round <= 12)) return res.status(400).json({ ok: false, message: '회차 값 오류' });
+
+    // 학생 조회(관리자 스코프 내) — 권한 밖/미존재면 차단
+    const uq = { deleted: { $ne: true }, userType: 'academy', name: studentName, grade: studentGrade };
+    if (acFilter) Object.assign(uq, acFilter);
+    const user = await User.findOne(uq).lean();
+    if (!user) return res.status(404).json({ ok: false, message: '학생을 찾을 수 없습니다. (이름·학년·권한 확인)' });
+
+    // 시험지 JSON 로드 (서버 원본 = 정답키의 신뢰원)
+    const fs = require('fs'); const path = require('path');
+    const jpath = path.join(__dirname, 'public', 'monthly_exam_data', `monthly_${examGrade}_${round}.json`);
+    if (!fs.existsSync(jpath)) return res.status(404).json({ ok: false, message: '해당 등급·회차 시험지 데이터가 없습니다.' });
+    const exam = JSON.parse(fs.readFileSync(jpath, 'utf8'));
+
+    const pick = (no) => {
+      let v;
+      if (Array.isArray(answersIn)) v = answersIn[no - 1];
+      else v = (answersIn[no] !== undefined ? answersIn[no] : answersIn[String(no)]);
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(v); return (n >= 1 && n <= 5) ? n : null;
+    };
+
+    let totalScore = 0, correctCount = 0;
+    const areaScore = {}, areaMax = {};
+    Object.keys(exam.areas || {}).forEach(k => { areaScore[k] = 0; areaMax[k] = 0; });
+    const detailByQ = {}, answerKeyArr = [], answersArr = [];
+    (exam.passages || []).forEach(p => (p.questions || []).forEach(q => {
+      const u = pick(q.no);
+      const isCorrect = (u !== null && u === q.answer);
+      detailByQ[q.no] = { isCorrect };
+      if (areaMax[q.type] === undefined) { areaMax[q.type] = 0; areaScore[q.type] = 0; }
+      areaMax[q.type] += q.score;
+      answerKeyArr.push(q.answer);
+      answersArr.push(u);
+      if (isCorrect) { totalScore += q.score; correctCount++; areaScore[q.type] += q.score; }
+    }));
+    const subjectScores = (exam.passages || []).map(p => ({
+      subject: p.subject,
+      correct: (p.questions || []).filter(q => detailByQ[q.no] && detailByQ[q.no].isCorrect).length,
+      total: (p.questions || []).length
+    }));
+
+    const payload = {
+      userId: user._id,
+      studentName: user.name || '',
+      grade: user.grade || '',
+      academyName: user.academyName || user.school || '',
+      examGrade, round,
+      examKey: exam.examKey || `monthly_${examGrade}_${round}`,
+      totalScore, correctCount,
+      totalQuestions: exam.totalQuestions || answerKeyArr.length,
+      areaScore, areaMax, subjectScores,
+      answers: answersArr, answerKey: answerKeyArr,
+      durationSec: Math.max(0, parseInt(b.durationSec, 10) || 0),
+      submittedAt: new Date(), updatedAt: new Date(),
+    };
+    const doc = await MonthlyExamResult.findOneAndUpdate(
+      { userId: user._id, examGrade, round },
+      { $set: payload }, { upsert: true, new: true }
+    );
+    res.json({ ok: true, id: String(doc._id), totalScore, correctCount, totalQuestions: payload.totalQuestions });
+  } catch (err) {
+    console.error('[admin/monthly-exam/omr-grade] 오류:', err);
+    res.status(500).json({ ok: false, message: '서버 오류가 발생했습니다.' });
   }
 });
 
