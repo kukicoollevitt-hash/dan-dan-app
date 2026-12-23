@@ -30754,14 +30754,25 @@ app.post("/api/monthly-exam/result", async (req, res) => {
 //   신원을 못 찾으면 401 대신 빈 목록 → 대시보드 동기화가 조용히 로컬로 폴백.
 app.get("/api/monthly-exam/results", async (req, res) => {
   try {
-    let userId = (req.session && req.session.user && req.session.user._id) ? req.session.user._id : null;
-    if (!userId) {
-      const sName = String(req.query.studentName || '').trim();
-      const sGrade = String(req.query.studentGrade || '').trim();
-      if (!sName || !sGrade) return res.json({ ok: true, results: [] });
+    const sName = String(req.query.studentName || '').trim();
+    const sGrade = String(req.query.studentGrade || '').trim();
+    const isAdmin = !!(req.session && req.session.admin); // 슈퍼/센터 관리자
+    let userId = null;
+    // 🔑 관리자가 특정 학생을 명시하면 그 학생을 '세션 학생'보다 우선.
+    //    (공용 PC에 학생 로그인이 남아 있어도, 관리자가 리포트로 연 학생 성적이 정확히 뜨도록)
+    //    일반 학생(관리자 세션 없음)은 그대로 자기 세션만 → 남의 성적 조회 불가(개인정보 안전).
+    if (isAdmin && sName && sGrade) {
       const u = await User.findOne({ grade: sGrade, name: sName }, { _id: 1 }).lean();
       if (!u) return res.json({ ok: true, results: [] });
       userId = u._id;
+    } else {
+      userId = (req.session && req.session.user && req.session.user._id) ? req.session.user._id : null;
+      if (!userId) {
+        if (!sName || !sGrade) return res.json({ ok: true, results: [] });
+        const u = await User.findOne({ grade: sGrade, name: sName }, { _id: 1 }).lean();
+        if (!u) return res.json({ ok: true, results: [] });
+        userId = u._id;
+      }
     }
     const examGrade = String(req.query.examGrade || '').trim();
     const filter = { userId };
