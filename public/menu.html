@@ -20366,6 +20366,26 @@ async function performLogout() {
 
     // unitId에서 한글 과목/분야/제목 정보 추출 (AI 추천 과제용)
     function getUnitInfoFromId(unitId) {
+      // 🌍 세계사 타임머신 단원(a01/m01/c01 — 글자+2자리, 언더스코어 없음) 전용 라벨.
+      //    menu엔 1MB짜리 worldhist content.js를 로드하지 않아 코드가 'a01'로 그대로 노출되던 문제 교정.
+      //    a/m/c = 고대·중세/근대/현대, 번호는 시대별.
+      {
+        const _wh = String(unitId || '').match(/(?:^|\/)([amc])(\d{2})(?:\.html)?$/i);
+        if (_wh) {
+          const _era = { a: '고대·중세', m: '근대', c: '현대' }[_wh[1].toLowerCase()] || '';
+          const _dNo = parseInt(_wh[2], 10).toString();
+          return {
+            subjectCode: _wh[1].toLowerCase() + _wh[2],
+            subjectLabel: '세계사',
+            fieldCode: 'worldhist',
+            fieldLabel: '세계특강',
+            unitNo: _wh[2],
+            displayTitle: _era ? `세계사 ${_era} ${_dNo}` : `세계사 ${_dNo}`,
+            seriesName: 'BRAIN세계사',
+            seriesPrefix: ''
+          };
+        }
+      }
       // 과목 코드 -> 한글 매핑
       const subjectMap = {
         'bio': '생물', 'earth': '지구과학', 'physics': '물리', 'chem': '화학',
