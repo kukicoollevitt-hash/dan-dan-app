@@ -902,7 +902,12 @@ function newFeed(){
   if(G.retryWord){ t=G.retryWord; G.retryWord=null; }   // 🔁 방금 틀린 단어 즉시 재도전
   else { let i; do{ i=(Math.random()*curPool.length)|0; }while(curPool.length>1&&i===G.last); G.last=i; t=curPool[i]; }
   G.curWord=t;
-  const others=shuffle(curPool.filter(w=>w!==t&&w.m!==t.m)).slice(0, SEASONS[G.season].choices-1);
+  // 🚫 보기 단어 중복 방지: 정답과 같은 표시단어(.w)·오답끼리 같은 단어 제외
+  //    (같은 어휘가 과목/단원별로 뜻만 조금 달리 등록돼 '혈액/혈액' 중복되던 버그)
+  const _seenW=new Set([t.w]);
+  const others=shuffle(curPool.filter(w=>w!==t&&w.m!==t.m&&w.w!==t.w))
+    .filter(w=>{ if(_seenW.has(w.w)) return false; _seenW.add(w.w); return true; })
+    .slice(0, SEASONS[G.season].choices-1);
   const opts=shuffle([t,...others]);
   $('#mean').textContent=t.m;
   $('#srcline').textContent=`${FAMILY[G.sub].emo} ${VOCAB.subjects[G.sub].name} 어휘 ${curPool.length}개 중`;

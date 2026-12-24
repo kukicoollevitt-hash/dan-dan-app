@@ -8190,22 +8190,26 @@ function applyContentPack(unitKey) {
         }
         .kh-img-lightbox .kh-lb-close {
           position: absolute;
-          top: 24px;
-          right: 28px;
-          width: 44px;
+          /* 🔧 우상단 학습 닫기(×, top:16/right:16)와 세로 간격을 두고 그 아래에 '사료 닫기' 버튼 배치(겹침·동시클릭 방지) */
+          top: 84px;
+          right: 24px;
+          left: auto;
           height: 44px;
-          border-radius: 50%;
-          background: rgba(255, 255, 255, 0.95);
-          color: #333;
+          padding: 0 18px;
+          gap: 7px;
+          border-radius: 22px;
+          background: rgba(255, 255, 255, 0.96);
+          color: #222;
           border: none;
-          font-size: 28px;
-          font-weight: 700;
+          font-size: 15px;
+          font-weight: 800;
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
           transition: transform 0.15s ease;
+          white-space: nowrap;
         }
         .kh-img-lightbox .kh-lb-close:hover { transform: scale(1.1); }
         .kh-img-lightbox .kh-lb-hint {
@@ -8229,7 +8233,7 @@ function applyContentPack(unitKey) {
       const lightbox = document.createElement('div');
       lightbox.className = 'kh-img-lightbox';
       lightbox.innerHTML = `
-        <button class="kh-lb-close" aria-label="닫기">&times;</button>
+        <button class="kh-lb-close" aria-label="사료 닫기">✕ 사료 닫기</button>
         <img alt="사료 이미지 확대">
         <div class="kh-lb-hint">배경 클릭 또는 ESC로 닫기</div>
       `;
