@@ -953,40 +953,70 @@ for(let i=0;i<TW*TH;i++){ const ti=i*4;
 /* ===== 구면 렌더(픽셀 매핑 + 음영), 저해상 버퍼 후 확대 ===== */
 const GW=300, gcx=GW/2, gR=GW/2-1;
 let _sphN=0;   // 지구본은 격프레임(≈30fps)만 재계산 — 메인스레드 부하↓(커서 끊김 방지)
+// ⚡ 저사양 자동 적응: 실제 프레임 시간을 측정해 '느린 기기에서만' 지구본 재계산 간격을 자동으로 늘림.
+//    빠른 기기=stride 2(현상 유지, 변화 없음) / 느리면 3·4로 자동 완화 / 다시 빨라지면 자동 복귀.
+//    회전·비행은 draw()가 매프레임 합성하므로 움직임은 그대로 매끄럽고, 음영 갱신 주기만 소폭 늘어남(출력 품질 동일).
+let _sphStride=2, _emaDt=16.7, _lastTs=0, _warm=0;
 const gb=document.createElement('canvas'); gb.width=GW; gb.height=GW; const gctx=gb.getContext('2d');
 const gimg=gctx.createImageData(GW,GW); const gpx=gimg.data;
 // 광원(시점 기준 좌상단 전면) → 낮/밤 명암
 const L=(()=>{const v=[-0.45,-0.55,0.72];const m=Math.hypot(...v);return [v[0]/m,v[1]/m,v[2]/m]})();
-function renderSphere(){
-  const rr=rot*D2R;
+// ⚡ 회전·프레임과 무관한 항(화소 위치·위도행·명암·rim·터미네이터·스페큘러/야간 계수)을 1회만 사전계산.
+//    → 매 프레임 루프에서 sqrt·asin·atan2·pow 제거(저사양 노트북 메인스레드 부하↓). 출력 픽셀값은 기존과 동일.
+let _sphPre=null;
+function _buildSpherePre(){
+  const MAX=GW*GW;
+  const off=new Int32Array(MAX), tyA=new Int32Array(MAX), baseLon=new Float32Array(MAX),
+        shA=new Float32Array(MAX), omr=new Float32Array(MAX),
+        rimR=new Float32Array(MAX), rimG=new Float32Array(MAX), rimB=new Float32Array(MAX),
+        termR=new Float32Array(MAX), termG=new Float32Array(MAX), termB=new Float32Array(MAX),
+        specA=new Float32Array(MAX), nfA=new Float32Array(MAX);
+  let N=0;
   for(let sy=0;sy<GW;sy++){ const ny=(sy-gcx)/gR;
     for(let sx=0;sx<GW;sx++){ const nx=(sx-gcx)/gR; const d2=nx*nx+ny*ny; const o=(sy*GW+sx)*4;
-      if(d2>1){ gpx[o+3]=0; continue; }
+      if(d2>1){ gpx[o+3]=0; continue; }                 // 원 밖 = 투명(1회만)
       const nz=Math.sqrt(1-d2);
-      let Yw=-ny*COSP + nz*SINP; const Zw=ny*SINP + nz*COSP;   // 시점 기울기 역보정
+      let Yw=-ny*COSP + nz*SINP; const Zw=ny*SINP + nz*COSP;   // 시점 기울기 역보정(고정)
       if(Yw>1)Yw=1; else if(Yw<-1)Yw=-1;
-      const lat=Math.asin(Yw); const lon=rr+Math.atan2(nx,Zw);
-      let tx=((lon*57.2958)%360+360)%360/360*TW|0; let ty=((90-lat*57.2958)/180*TH)|0;
-      if(ty<0)ty=0; if(ty>=TH)ty=TH-1;
-      const ti=(ty*TW+tx)*4;
-      let diff=nx*L[0]+ny*L[1]+nz*L[2]; if(diff<0)diff=0;
-      const sh=0.34+0.85*diff;                  // 앰비언트+디퓨즈(밤도 바다 보이게)
-      const rim=Math.pow(1-nz,3);               // 가장자리 어둡게
-      let r=texData[ti]*sh, g=texData[ti+1]*sh, b=texData[ti+2]*sh;
-      // 바다 스페큘러(푸른 픽셀 + 광원 근처)
-      if(texData[ti+2]>texData[ti]+18 && diff>0.72){ const sp=Math.pow(diff,22)*150; r+=sp; g+=sp; b+=sp*1.1; }
-      // 구름 레이어(표면과 다른 속도로 표류)
-      let ctx2=(((lon*57.2958-cloudOff)%360+360)%360)/360*TW|0;
-      const ci=(ty*TW+ctx2)*4, ca=cloudData[ci+3]/255*0.9;
-      if(ca>0.01){ const cw=238*sh; r=r*(1-ca)+cw*ca; g=g*(1-ca)+cw*ca; b=b*(1-ca)+(cw+10)*ca; }
-      // 터미네이터 노을(낮/밤 경계 주황빛)
-      const term=1-Math.min(1,Math.abs(diff-0.07)/0.17);
-      if(term>0){ const tt=term*term; r+=tt*62; g+=tt*24; b-=tt*20; if(b<0)b=0; }
-      // 밤면 도시 불빛
-      if(diff<0.24){ const nf=(0.24-diff)/0.24, lm=lightMask[ty*TW+tx];
-        if(lm>0){ const gl=lm*nf*(1-ca); r+=gl*235; g+=gl*178; b+=gl*92; } }
-      gpx[o]=r*(1-rim)+6*rim; gpx[o+1]=g*(1-rim)+14*rim; gpx[o+2]=b*(1-rim)+34*rim; gpx[o+3]=255;
+      const lat=Math.asin(Yw);
+      let ty=((90-lat*57.2958)/180*TH)|0; if(ty<0)ty=0; if(ty>=TH)ty=TH-1;
+      let diff=nx*L[0]+ny*L[1]+nz*L[2]; if(diff<0)diff=0; // 광원 고정 → 명암도 회전 무관
+      const rim=Math.pow(1-nz,3);
+      const term=1-Math.min(1,Math.abs(diff-0.07)/0.17); const tt=term>0?term*term:0;
+      off[N]=o; tyA[N]=ty;
+      baseLon[N]=Math.atan2(nx,Zw)*57.2958;              // lonDeg = rot + baseLon (rot는 '도' 단위)
+      shA[N]=0.34+0.85*diff;
+      omr[N]=1-rim; rimR[N]=6*rim; rimG[N]=14*rim; rimB[N]=34*rim;
+      termR[N]=tt*62; termG[N]=tt*24; termB[N]=tt*20;
+      specA[N]=(diff>0.72)?Math.pow(diff,22)*150:0;
+      nfA[N]=(diff<0.24)?(0.24-diff)/0.24:0;
+      gpx[o+3]=255; N++;                                 // 원 안 = 불투명(1회만)
     } }
+  return {N,off,tyA,baseLon,shA,omr,rimR,rimG,rimB,termR,termG,termB,specA,nfA};
+}
+function renderSphere(){
+  if(!_sphPre) _sphPre=_buildSpherePre();
+  const P=_sphPre, N=P.N, off=P.off, tyA=P.tyA, baseLon=P.baseLon, shA=P.shA,
+        omr=P.omr, rimR=P.rimR, rimG=P.rimG, rimB=P.rimB,
+        termR=P.termR, termG=P.termG, termB=P.termB, specA=P.specA, nfA=P.nfA;
+  const rotDeg=rot, cOff=cloudOff;
+  for(let k=0;k<N;k++){
+    const ty=tyA[k], rowBase=ty*TW, sh=shA[k];
+    const lonDeg=rotDeg+baseLon[k];
+    const tx=((lonDeg%360)+360)%360/360*TW|0;
+    const ti=(rowBase+tx)*4;
+    let r=texData[ti]*sh, g=texData[ti+1]*sh, b=texData[ti+2]*sh;
+    const sp=specA[k];                                   // 바다 스페큘러(계수 사전계산, 텍셀 조건만 프레임당)
+    if(sp>0 && texData[ti+2]>texData[ti]+18){ r+=sp; g+=sp; b+=sp*1.1; }
+    const cx2=(((lonDeg-cOff)%360)+360)%360/360*TW|0;    // 구름 표류(프레임당 cloudOff)
+    const ci=(rowBase+cx2)*4, ca=cloudData[ci+3]/255*0.9;
+    if(ca>0.01){ const cw=238*sh; r=r*(1-ca)+cw*ca; g=g*(1-ca)+cw*ca; b=b*(1-ca)+(cw+10)*ca; }
+    r+=termR[k]; g+=termG[k]; b-=termB[k]; if(b<0)b=0;   // 터미네이터 노을(사전계산)
+    const nf=nfA[k];
+    if(nf>0){ const lm=lightMask[rowBase+tx]; if(lm>0){ const gl=lm*nf*(1-ca); r+=gl*235; g+=gl*178; b+=gl*92; } }
+    const o=off[k], om=omr[k];
+    gpx[o]=r*om+rimR[k]; gpx[o+1]=g*om+rimG[k]; gpx[o+2]=b*om+rimB[k];
+  }
   gctx.putImageData(gimg,0,0);
 }
 
@@ -1077,7 +1107,7 @@ function draw(){
   let atm=ctx.createRadialGradient(cx,cy,R*0.82,cx,cy,R*1.14); atm.addColorStop(0,'rgba(120,180,255,0)'); atm.addColorStop(.6,'rgba(120,180,255,.18)'); atm.addColorStop(1,'rgba(90,150,255,.42)');
   ctx.fillStyle=atm; ctx.beginPath(); ctx.arc(cx,cy,R*1.14,0,7); ctx.fill();
   // 사실적 지구(텍스처 + 음영) — 비행 중엔 매 프레임, 평소엔 격프레임만 재계산
-  if(flying || ((_sphN++ & 1)===0)) renderSphere();
+  if(flying || ((_sphN++ % _sphStride)===0)) renderSphere();   // stride=2면 기존(격프레임)과 동일
   ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.clip();
   ctx.imageSmoothingEnabled=true; ctx.drawImage(gb,cx-R,cy-R,R*2,R*2); ctx.restore();
   // 지역 폭풍(비+번개)
@@ -1101,6 +1131,14 @@ function draw(){
 
 function tick(ts){
   nowTs=ts; cloudOff=(cloudOff+0.04)%360;   // 구름 표류
+  // 프레임 시간 측정 → 저사양 자동 적응(히스테리시스로 떨림 방지). 비행·드래그 중엔 미조정
+  if(_lastTs){ const dt=ts-_lastTs;
+    if(dt>0 && dt<500){ _emaDt=_emaDt*0.9+dt*0.1;
+      if(++_warm>45 && !flying && !dragging){
+        if(_emaDt>27 && _sphStride<4){ _sphStride++; _warm=0; }        // 지속적 <~37fps → 재계산 간격↑(완화)
+        else if(_emaDt<19 && _sphStride>2){ _sphStride--; _warm=0; }   // 다시 >~52fps 여유 → 복귀
+      } } }
+  _lastTs=ts;
   for(const s of SAT) s.ph+=s.sp;            // 위성 공전
   for(const s of PLANES) s.a+=s.sp;          // ✈️ 여객기 항로 진행(지구 가로지르기)
   for(const p of myPlanets) p.ph+=p.sp;      // 나만의 태양계 공전
