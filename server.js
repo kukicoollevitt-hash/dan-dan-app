@@ -30358,7 +30358,7 @@ app.post("/logout", async (req, res) => {
 // ✅ 학생 로그인 처리
 app.post("/login", async (req, res) => {
   try {
-    const { grade, name, phone } = req.body;
+    const { grade, name, phone, academyName } = req.body;
     const cleanPhone = String(phone || "").trim();
 
     console.log("📥 [POST] /login:", grade, name, cleanPhone);
@@ -30388,6 +30388,40 @@ app.post("/login", async (req, res) => {
         grade, name, deleted: { $ne: true },
         $or: [ { pw: cleanPhone }, { phone: cleanPhone }, { id: cleanPhone } ],
       });
+    }
+
+    // 📞 뒤 4자리 로그인 폴백 — 전체일치 실패 & 입력이 '숫자 4자리'일 때만.
+    //    센터+학년+이름으로 후보를 좁히고 전화 뒤4자리가 일치하는 '정확히 1명'일 때만 로그인(오로그인 방지).
+    //    전화번호 전체 입력은 위 경로로 그대로 동작(무회귀). 뒤4 겹침은 사실상 0이나, 혹시 2명↑이면 거부.
+    if (!user) {
+      const inDigits = cleanPhone.replace(/\D/g, '');
+      if (/^\d{4}$/.test(inDigits)) {
+        const last4 = inDigits;
+        const nm = baseName(String(name || '').trim());
+        if (nm) {
+          const pool = await User.find({
+            grade,
+            name: new RegExp('^' + escapeRegExpLocal(nm) + '(\\(\\d+\\))?$'),
+            deleted: { $ne: true },
+          }).lean();
+          const digits = s => String(s || '').replace(/\D/g, '');
+          let matched = pool.filter(u =>
+            [u.phone, u.pw, u.id].some(v => { const d = digits(v); return d.length >= 4 && d.slice(-4) === last4; })
+          );
+          // 센터로 좁히기(일치 후보가 있으면 우선 — 별칭 선택 시엔 전체 후보 유지해 오거부 방지)
+          if (academyName) {
+            const narrow = matched.filter(u => u.academyName === academyName);
+            if (narrow.length) matched = narrow;
+          }
+          if (matched.length === 1) {
+            user = matched[0];
+            console.log('✅ 뒤4자리 로그인 매칭:', user.name, user.grade, user.academyName);
+          } else if (matched.length > 1) {
+            console.log('🚫 뒤4자리 다중 매칭 거부:', grade, name, last4, '→', matched.length, '명');
+            return res.redirect("/?loginError=1");
+          }
+        }
+      }
     }
 
     if (!user) {
@@ -30586,6 +30620,32 @@ app.post("/academy-login", async (req, res) => {
         academyName, grade, name, userType: "academy", deleted: { $ne: true },
         $or: [ { pw: cleanPhone }, { phone: cleanPhone } ],
       });
+    }
+
+    // 📞 뒤 4자리 로그인 폴백 — 전체일치 실패 & 입력이 '숫자 4자리'일 때만.
+    //    센터+학년+이름 스코프 내에서 전화 뒤4자리가 일치하는 '정확히 1명'일 때만 로그인(오로그인 방지).
+    //    전화번호 전체 입력은 위 경로로 그대로 동작(무회귀). 뒤4 겹침은 사실상 0이나 2명↑이면 거부.
+    if (!user && /^\d{4}$/.test(cleanPhone)) {
+      const last4 = cleanPhone;
+      const nm = baseName(String(name || '').trim());
+      if (nm) {
+        const pool = await User.find({
+          academyName, grade, userType: "academy",
+          name: new RegExp('^' + escapeRegExpLocal(nm) + '(\\(\\d+\\))?$'),
+          deleted: { $ne: true },
+        }).lean();
+        const digits = s => String(s || '').replace(/\D/g, '');
+        const matched = pool.filter(u =>
+          [u.phone, u.pw, u.id].some(v => { const d = digits(v); return d.length >= 4 && d.slice(-4) === last4; })
+        );
+        if (matched.length === 1) {
+          user = matched[0];
+          console.log('✅ 센터 뒤4자리 로그인 매칭:', user.name, user.grade, user.academyName);
+        } else if (matched.length > 1) {
+          console.log('🚫 센터 뒤4자리 다중 매칭 거부:', academyName, grade, name, last4, '→', matched.length, '명');
+          return res.redirect("/academy.html?loginError=1");
+        }
+      }
     }
 
     if (!user) {
