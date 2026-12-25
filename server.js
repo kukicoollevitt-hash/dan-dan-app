@@ -35580,6 +35580,34 @@ app.post('/api/worldhist/progress', async (req, res) => {
   }
 });
 
+// 🛰️ 세계사 타임머신 — 참여 학생 집계(랭크 항로 밴드용). 전 학생, 시대별 완료 수만 반환(읽기 전용·가벼움)
+app.get('/api/worldhist/presence', async (req, res) => {
+  try {
+    const docs = await WorldHistProgress.find({}, { grade: 1, name: 1, center: 1, data: 1, updatedAt: 1 }).lean();
+    const trail = [];
+    for (const d of docs) {
+      const done = (d.data && Array.isArray(d.data.done)) ? d.data.done : [];
+      if (!done.length) continue;
+      // done 항목 "eraId:k"(예 "anc:a01") → k의 첫 글자(a/m/c)로 시대 구분, 시대별 완료 수 집계
+      const perEra = {};
+      for (const s of done) {
+        const k = String(s).split(':').pop();      // "a01"
+        const era = (k && k[0] || '').toLowerCase();
+        if (era === 'a' || era === 'm' || era === 'c') perEra[era] = (perEra[era] || 0) + 1;
+      }
+      if (!Object.keys(perEra).length) continue;
+      trail.push({
+        grade: d.grade, name: d.name, center: d.center || '',
+        perEra, lastAct: d.updatedAt ? new Date(d.updatedAt).getTime() : 0
+      });
+    }
+    res.json({ ok: true, trail });
+  } catch (e) {
+    console.error('[worldhist/presence]', e.message);
+    res.status(500).json({ ok: false });
+  }
+});
+
 // 🛸 세계사 우주 편의점 — 간식 응모 접수(스탬프 차감 + SnackOrder 생성 → 슈퍼관리자 CU 목록에 쌓임)
 app.post('/api/worldhist/snack-order', async (req, res) => {
   try {

@@ -125,6 +125,27 @@
   .ufloat::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px dashed rgba(255,207,92,.6);animation:ufspin 4s linear infinite}
   @keyframes ufspin{to{transform:rotate(360deg)}}
   @keyframes flyAcross{from{transform:translateX(var(--x0,-12vw)) scaleX(var(--sx,1))}to{transform:translateX(var(--x1,112vw)) scaleX(var(--sx,1))}}
+  /* 🛸 다양한 이동 동선 — 수평 횡단 + 세로 파도/아치/지그재그 (--amp=세로 진폭) */
+  @keyframes flyWave{
+    0%  {transform:translate(var(--x0,-12vw),0) scaleX(var(--sx,1))}
+    25% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.25), calc(var(--amp,10vh)*-1)) scaleX(var(--sx,1))}
+    50% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.50), 0) scaleX(var(--sx,1))}
+    75% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.75), var(--amp,10vh)) scaleX(var(--sx,1))}
+    100%{transform:translate(var(--x1,112vw),0) scaleX(var(--sx,1))}
+  }
+  @keyframes flyArc{
+    0%  {transform:translate(var(--x0,-12vw), calc(var(--amp,10vh)*-0.6)) scaleX(var(--sx,1))}
+    50% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.50), var(--amp,10vh)) scaleX(var(--sx,1))}
+    100%{transform:translate(var(--x1,112vw), calc(var(--amp,10vh)*-0.6)) scaleX(var(--sx,1))}
+  }
+  @keyframes flyZig{
+    0%  {transform:translate(var(--x0,-12vw),0) scaleX(var(--sx,1))}
+    20% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.20), calc(var(--amp,10vh)*-1)) scaleX(var(--sx,1))}
+    40% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.40), var(--amp,10vh)) scaleX(var(--sx,1))}
+    60% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.60), calc(var(--amp,10vh)*-1)) scaleX(var(--sx,1))}
+    80% {transform:translate(calc(var(--x0,-12vw) + (var(--x1,112vw) - var(--x0,-12vw))*.80), var(--amp,10vh)) scaleX(var(--sx,1))}
+    100%{transform:translate(var(--x1,112vw),0) scaleX(var(--sx,1))}
+  }
   @media(prefers-reduced-motion:reduce){.sun,.planet,.ship{animation:none}}
   .stars{position:fixed;top:0;left:0;z-index:0;pointer-events:none}
   .wrap{position:relative;z-index:1}
@@ -546,11 +567,29 @@
 <div class="wrap">
   <div class="title">🌍 세계사 타임머신</div>
   <div class="sub">지구본편 · 지구를 돌려 비행기로 날아가 세계사를 수집해요 — 여행지를 선택!</div>
-  <div class="rankbar">
+  <!-- 개인 랭크바(기존) — 랭크 항로 밴드로 대체되어 숨김(updateHud 호환 위해 DOM은 유지). 되돌리려면 style 제거 -->
+  <div class="rankbar" style="display:none">
     <div class="rankrow"><span class="rankttl" id="rankTitle">견습 탐험가</span><span class="craft" id="craftChip">✈️ 비행기 Lv.1</span></div>
     <div class="xpbar"><i id="xpfill"></i></div>
     <div class="xptext">탐험 <b id="xpnow">0</b> / <b id="xpTotal">0</b></div>
   </div>
+  <!-- 🛰️ 랭크 항로 밴드(문법 원정대 구조) — 랭크 단계별 참여 학생. 시대 바꾸면 위치 이동 -->
+  <div class="wh-exped" id="whExped" style="display:none"></div>
+  <style>
+    .wh-exped{margin:2px auto 8px;max-width:1120px;width:95%;background:rgba(10,22,40,.55);border:1px solid rgba(127,212,255,.18);border-radius:14px;padding:8px 11px 10px}
+    .whx-title{font-size:12px;font-weight:800;color:#bfe3ff;text-align:center;margin-bottom:7px;letter-spacing:.3px}
+    .whx-path{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+    .whx-stn{flex:1 1 0;min-width:118px;text-align:center;padding:6px 6px 7px;border-radius:11px;background:rgba(255,255,255,.03);border:1px dashed rgba(127,212,255,.16)}
+    .whx-stn.has{background:linear-gradient(180deg,rgba(127,212,255,.12),rgba(127,212,255,.04));border-style:solid;border-color:rgba(127,212,255,.4)}
+    .whx-flag{display:block;font-size:15px;line-height:1}
+    .whx-rk{display:block;font-size:12px;font-weight:900;color:#eaf4ff;margin-top:2px}
+    .whx-min{display:block;font-size:9.5px;color:#7fa8c8;margin-top:1px}
+    .whx-crew{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:6px;min-height:16px}
+    .whx-chip{font-size:10.5px;font-weight:700;color:#d7e9f7;background:rgba(127,212,255,.14);border:1px solid rgba(127,212,255,.25);border-radius:999px;padding:1px 7px}
+    .whx-chip.me{background:#ffcf5c;color:#3a2600;border-color:#ffcf5c;font-weight:900}
+    .whx-chip.more{background:rgba(255,255,255,.08);color:#9fc0d8}
+    @media(max-width:760px){.whx-stn{min-width:96px}.whx-rk{font-size:11px}}
+  </style>
   <div class="hud">
     <div class="chip chip-btn" id="stampChip" onclick="openStore(event)" title="클릭: 우주편의점에서 스탬프로 응모">🛂 스탬프 <b id="hudStamp">0</b> <span style="opacity:.75">🛒</span></div>
     <div class="chip chip-btn" id="eraChip" onclick="toggleEraPop(event)" title="클릭해서 시대 선택">🕰️ 시대 <b id="hudEra">고대–중세</b> <span style="opacity:.7">▾</span>
@@ -715,8 +754,9 @@ const PLANES=[
 ];
 // 🚀 탈것 성장 / 🎖️ 칭호 / 🪐 나만의 태양계 / 🏆 경로
 // 비행기만 커짐(✈️ 고정, 크기만 성장)
-const TIERS=[{min:0,e:'✈️',nm:'비행기 Lv.1',sz:24},{min:2,e:'✈️',nm:'비행기 Lv.2',sz:32},{min:4,e:'✈️',nm:'비행기 Lv.3',sz:40},{min:6,e:'✈️',nm:'비행기 Lv.4',sz:48},{min:8,e:'✈️',nm:'비행기 MAX',sz:58}];
-const RANKS=[{min:0,t:'견습 탐험가'},{min:2,t:'꼬마 탐험가'},{min:4,t:'세계 여행가'},{min:6,t:'역사 탐험가'},{min:8,t:'🏆 역사 마스터'}];
+const TIERS=[{min:0,e:'✈️',nm:'비행기 Lv.1',sz:24},{min:5,e:'✈️',nm:'비행기 Lv.2',sz:32},{min:9,e:'✈️',nm:'비행기 Lv.3',sz:40},{min:13,e:'✈️',nm:'비행기 Lv.4',sz:48},{min:17,e:'✈️',nm:'비행기 MAX',sz:58}];
+// 시대별 20강 기준 5단계 균등 분배(견습 0~4 · 꼬마 5~8 · 세계 9~12 · 역사 13~16 · 마스터 17~20)
+const RANKS=[{min:0,t:'견습 탐험가'},{min:5,t:'꼬마 탐험가'},{min:9,t:'세계 여행가'},{min:13,t:'역사 탐험가'},{min:17,t:'🏆 역사 마스터'}];
 const ORBIT_E=['🪐','🔴','🟤','🟡','🟢','🔵','🟠','🟣'];
 let myPlanets=ERA_SET[0].planets;      // 완료할 때마다 지구 둘레 공전(시대별)
 let visitedOrder=ERA_SET[0].visited;   // 금빛 경로 연결 순서(시대별)
@@ -748,14 +788,21 @@ const AMMO_MAX=50;                      // 🔫 레이저 탄약 한도
 const AMMO_UNLIMITED=(STU.grade==='초3'&&STU.name==='김윤슬');
 let ammo=AMMO_MAX;                      // 격추용. 단원 완료 시 재장전
 const bonusSet=new Set();              // 🏅 보너스 이모티콘 수집 완료한 단원키(1회성)
+// 🛸 다양한 이동 동선 1개 선택(+세로 진폭) — 직선 비중↓, 파도/지그재그↑
+function _flyAnim(durMin, durRange){
+  const anims=['flyWave','flyZig'];   // 직선·아치 제외 — 파도/지그재그만
+  const anim=anims[(Math.random()*anims.length)|0];
+  return anim+' '+(durMin+Math.random()*durRange)+'s linear infinite';
+}
 function spawnUnitFloat(k,e){          // 완료 단원 이모티콘을 우주에 띄움
   const sp=document.querySelector('.space'); if(!sp) return;
   if(document.querySelector('.ufloat[data-unit="'+k+'"]')) return;   // 중복 방지
   const el=document.createElement('div'); el.className='ufloat'; el.textContent=e; el.dataset.unit=k;
   const dir=Math.random()<0.5?1:-1;
   el.style.setProperty('--sx',dir); el.style.setProperty('--x0',(dir>0?-12:112)+'vw'); el.style.setProperty('--x1',(dir>0?112:-12)+'vw');
-  el.style.top=(10+Math.random()*68)+'vh';
-  el.style.animation='flyAcross '+(20+Math.random()*16)+'s linear infinite';
+  el.style.setProperty('--amp',(5+Math.random()*11)+'vh');
+  el.style.top=(12+Math.random()*58)+'vh';
+  el.style.animation=_flyAnim(18,16);
   sp.appendChild(el);
 }
 function updateAmmo(){ if(AMMO_UNLIMITED) ammo=AMMO_MAX;   // 테스트 계정: 발사해도 항상 가득
@@ -779,15 +826,18 @@ function updateHud(){
   document.getElementById('xpfill').style.width=(DEST.length?stamps/DEST.length*100:0)+'%';
   document.getElementById('xpnow').textContent=stamps;
   document.getElementById('xpTotal').textContent=DEST.length;
-  document.getElementById('hudStamp').textContent=wallet;   // 지갑(누적 스탬프)
+  const _wcap=Math.min(wallet,99);
+  document.getElementById('hudStamp').textContent=_wcap;   // 지갑(스탬프, 최대 99)
   document.getElementById('hudEra').textContent=ERA_SET[eraIdx].label;
-  // 🕹️ 조종석 원형 게이지(차오르는 링) 실시간 연동
-  const rem=DEST.length-stamps, WMAX=50;
-  setCg('cg1','gv1', DEST.length?stamps/DEST.length*100:0, stamps);
-  setCg('cg2','gv2', Math.min(wallet,WMAX)/WMAX*100, wallet);
-  setCg('cg3','gv3', DEST.length?rem/DEST.length*100:0, rem);
-  const le=document.getElementById('lcdExp'); if(le) le.textContent=stamps+'/'+DEST.length;
-  const ls=document.getElementById('lcdStamp'); if(ls) ls.textContent=wallet;
+  // 🕹️ 조종석 원형 게이지 — 진행·탐험·남은곳은 '전체 60강' 기준, 스탬프는 99 상한
+  const TU=ERA_SET.reduce((a,E)=>a+E.dests.length,0);                   // 전체 단원 수(=60)
+  const TD=ERA_SET.reduce((a,E)=>a+E.dests.filter(d=>d.done).length,0); // 전체 완료 수
+  const WMAX=99;
+  setCg('cg1','gv1', TU?TD/TU*100:0, TD);           // 진행: 전체 완료/60
+  setCg('cg2','gv2', _wcap/WMAX*100, _wcap);        // 스탬프: 최대 99
+  setCg('cg3','gv3', TU?(TU-TD)/TU*100:0, TU-TD);   // 남은곳: 60-완료
+  const le=document.getElementById('lcdExp'); if(le) le.textContent=TD+'/'+TU;  // 탐험: 전체 완료/60
+  const ls=document.getElementById('lcdStamp'); if(ls) ls.textContent=_wcap;
 }
 function setCg(cg,gv,p,val){ const e=document.getElementById(cg); if(e) e.style.setProperty('--p',p);
   const v=document.getElementById(gv); if(v) v.textContent=val; }
@@ -867,6 +917,49 @@ function setEra(i){
   // 처음 보이는 여행지로 지구 살짝 돌려두기(비행 중엔 건드리지 않음)
   if(DEST[0] && !flying){ rot=((DEST[0].lon%360)+360)%360; }
   renderDests(); updateHud();
+  if(typeof whRenderExped==='function') whRenderExped();   // 🛰️ 시대 변경 시 랭크 항로 재배치
+}
+
+/* ===== 🛰️ 랭크 항로 밴드 — 랭크 단계별 참여 학생(문법 원정대 구조) ===== */
+const WH_EXPED_ON = true;   // 🔧 끄려면 false (밴드 숨김, 게임 영향 없음)
+let _whPresCache=null, _whPresAt=0;
+function _whRankIdx(n){ let r=0; for(let i=0;i<RANKS.length;i++){ if(n>=RANKS[i].min) r=i; } return r; }
+function _whEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function whRenderExped(){
+  if(!WH_EXPED_ON) return;
+  const box=document.getElementById('whExped'); if(!box) return;
+  const trail=(_whPresCache && Array.isArray(_whPresCache.trail))?_whPresCache.trail:[];
+  const E=ERA_SET[eraIdx]; const eraLetter=(E && E.dests[0] && String(E.dests[0].k)[0] || '').toLowerCase();
+  const meG=STU.grade, meBase=(STU.name||'').replace(/\(\d+\)$/,'');
+  const groups=RANKS.map(function(){return [];});
+  let total=0;
+  trail.forEach(function(s){ const n=(s.perEra && s.perEra[eraLetter])||0; if(n<=0) return; total++; groups[_whRankIdx(n)].push(s); });
+  groups.forEach(function(g){ g.sort(function(a,b){
+    const am=(a.grade===meG && (a.name||'').replace(/\(\d+\)$/,'')===meBase)?0:1;
+    const bm=(b.grade===meG && (b.name||'').replace(/\(\d+\)$/,'')===meBase)?0:1;
+    return am-bm || (b.lastAct||0)-(a.lastAct||0);
+  }); });
+  box.innerHTML='<div class="whx-title">🛰️ 함께 가는 타임머신 항로 — '+_whEsc(E?E.label:'')+' · 참여 '+total+'명</div>'+
+    '<div class="whx-path">'+RANKS.map(function(R,i){
+      const ss=groups[i];
+      const chips=ss.slice(0,3).map(function(s){
+        const nm=(s.name||'').replace(/\(\d+\)$/,'');
+        const isMe=(s.grade===meG && nm===meBase);
+        return '<span class="whx-chip'+(isMe?' me':'')+'">'+_whEsc(nm)+'</span>';
+      }).join('')+(ss.length>3?'<span class="whx-chip more">+'+(ss.length-3)+'</span>':'');
+      return '<div class="whx-stn'+(ss.length?' has':'')+'">'+
+        '<span class="whx-flag">'+(ss.length?'🚩':'🏳️')+'</span>'+
+        '<span class="whx-rk">'+_whEsc(R.t)+'</span>'+
+        '<span class="whx-min">'+R.min+'강~</span>'+
+        '<div class="whx-crew">'+chips+'</div>'+
+      '</div>';
+    }).join('')+'</div>';
+  box.style.display='';
+}
+function whLoadPresence(){
+  if(!WH_EXPED_ON) return;
+  if(_whPresCache && Date.now()-_whPresAt<60000){ whRenderExped(); return; }
+  fetch('/api/worldhist/presence').then(function(r){return r.json();}).then(function(d){ if(d&&d.ok){ _whPresCache=d; _whPresAt=Date.now(); whRenderExped(); } }).catch(function(){});
 }
 document.addEventListener('click',()=>{ const p=document.getElementById('eraPop'); if(p) p.classList.remove('show'); });
 function addReward(i){
@@ -1559,13 +1652,21 @@ function whPrintReport(E, byUnit){
 }
 function whReportDetail(dest, s){
   const ov=whOverlay(); const rd=s.passage.radar||{};
+  const _esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const LB={literal:'사실적 이해',structural:'구조 파악',lexical:'어휘력',inferential:'추론',critical:'비판적'};
   const bars=['literal','structural','lexical','inferential','critical'].map(k=>{ const v=rd[k]||0, pct=Math.round(v/10*100);
     return `<div class="wh-bar"><span class="bl">${LB[k]}</span><span class="bt"><span class="bf" style="width:${pct}%"></span></span><span class="bn">${v}/10</span></div>`; }).join('');
+  // ✍️ 창의활동 작성 내용 — 제출돼 있으면 함께 표시
+  const cre=(s.creative && s.creative.submitted && s.creative.answer) ? String(s.creative.answer) : '';
+  const creHtml = cre
+    ? `<div class="wh-sub" style="margin-top:14px">✍️ 창의활동 <span style="font-weight:600;color:#9fb6c0">(${Array.from(cre).length}자)</span></div>
+       <div style="margin-top:6px;max-height:200px;overflow-y:auto;background:rgba(255,255,255,.05);border:1px solid rgba(127,212,255,.22);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.65;color:#dbe7ec;white-space:pre-wrap;word-break:break-word;text-align:left">${_esc(cre)}</div>`
+    : '';
   ov.innerHTML=`<div class="wh-box"><button class="wh-x">✕</button>
     <div class="wh-hd"><h2>📊 ${dest.nm}</h2></div>
     <div class="wh-bars">${bars}</div>
     ${(s.vocab&&typeof s.vocab.score==='number')?`<div class="wh-sub">어휘 ${s.vocab.score}/${s.vocab.total||10}점</div>`:''}
+    ${creHtml}
     <button class="wh-btn" id="whOk2">확인</button></div>`;
   ov.querySelector('#whOk2').onclick=()=>whClose(ov);
 }
@@ -1710,7 +1811,7 @@ cv.addEventListener('pointercancel',()=>dragging=false);
   }
   function hitShip(x,y){   // 떠다니는 우주선/위성 명중(현재 위치 기준)
     for(const el of document.querySelectorAll('.ship')){ if(el.dataset.dead) continue; const r=el.getBoundingClientRect();
-      if(r.width && x>=r.left-7&&x<=r.right+7&&y>=r.top-7&&y<=r.bottom+7) return el; } return null;
+      if(r.width && x>=r.left-3&&x<=r.right+3&&y>=r.top-3&&y<=r.bottom+3) return el; } return null;   // 히트박스 축소(조금 어렵게)
   }
   function hitFloat(x,y){   // 🏅 완료 단원 보너스 이모티콘 명중
     for(const el of document.querySelectorAll('.ufloat')){ const r=el.getBoundingClientRect();
@@ -1771,11 +1872,12 @@ cv.addEventListener('pointercancel',()=>dragging=false);
     el.style.setProperty('--sx', dir);
     el.style.setProperty('--x0', (dir>0?-12:112)+'vw');
     el.style.setProperty('--x1', (dir>0?112:-12)+'vw');
-    el.style.top=(8+Math.random()*72)+'vh';
-    el.style.fontSize=(15+Math.random()*10)+'px';
+    el.style.setProperty('--amp', (6+Math.random()*12)+'vh');   // 세로 진폭 랜덤
+    el.style.top=(12+Math.random()*58)+'vh';
+    el.style.fontSize=(15+Math.random()*9)+'px';
     el.style.opacity='1';
     el.style.animation='none'; void el.offsetWidth;
-    el.style.animation='flyAcross '+(16+Math.random()*20)+'s linear infinite';
+    el.style.animation=_flyAnim(13,15);   // 🛸 직선 대신 파도/아치/지그재그 중 랜덤 + 살짝 빠르게
   }
   function killShip(el){ el.dataset.dead='1'; el.style.animation='none'; el.style.opacity='0';
     setTimeout(()=>spawnShip(el), 500+Math.random()*900); }   // 잠시 후 새 랜덤 등장
@@ -1855,7 +1957,7 @@ function openLearning(i){ const d=DEST[i];
 }
 // 단원 학습 완료 처리(현재: 학습창 닫으면 완료 — 추후 실제 완료 신호로 교체)
 function completeUnit(i){ const d=DEST[i]; if(d.done) return;
-  d.done=true; stamps++; wallet++; ammo=AMMO_MAX; updateAmmo(); addReward(i);
+  d.done=true; stamps++; wallet=Math.min(99,wallet+1); ammo=AMMO_MAX; updateAmmo(); addReward(i);
   // 📚 재학습 완료 처리 — 재학습 목록에서 제거(비면 단원평가 재응시 가능)
   try{ const ek=d.k[0], rl=whGetRelearn(ek); if(rl.includes(d.k)){ whSetRelearn(ek, rl.filter(x=>x!==d.k)); } }catch(e){}
   renderDests(); updateHud(); confetti(); conquerFx(d.nm+' 학습 완료!'); stampFx(1);
@@ -1874,7 +1976,7 @@ function openCard(i){ const d=DEST[i]; let answered=d.done;
   d.c.forEach((c,idx)=>{const b=document.createElement('button');b.className='choice';b.textContent=c;
     b.onclick=()=>{if(answered)return;answered=true;
       box.querySelectorAll('.choice').forEach((el,j)=>{el.disabled=true;if(j===d.a)el.classList.add('correct');if(j===idx&&idx!==d.a)el.classList.add('wrong')});
-      setTimeout(()=>{ if(idx===d.a){d.done=true;stamps++;wallet++;ammo=AMMO_MAX;updateAmmo();addReward(i);renderDests();updateHud();confetti();conquerFx(d.nm);stampFx(1);saveProgress();
+      setTimeout(()=>{ if(idx===d.a){d.done=true;stamps++;wallet=Math.min(99,wallet+1);ammo=AMMO_MAX;updateAmmo();addReward(i);renderDests();updateHud();confetti();conquerFx(d.nm);stampFx(1);saveProgress();
           const up=`<div style="text-align:center;color:var(--gold);font-weight:800;margin-top:12px">🚩 ${d.nm} 정복! · 🛂 스탬프 +1(지갑 ${wallet}) · 🔫 레이저 ${AMMO_MAX} 재장전!</div>`;
           box.insertAdjacentHTML('afterend',up+`<button class="btn" onclick="closeCard()">${stamps>=DEST.length?'🏆 여행 완성!':'다음 여행지로'}</button>`);
           if(stamps>=DEST.length) setTimeout(win,600);
@@ -1904,16 +2006,51 @@ const QUIZ_BANK=[
   {q:'타지마할이 있는 나라는?',c:['인도','중국','이란','터키'],a:0},
   {q:'피라미드 문명이 발달한 강은?',c:['황허강','나일강','인더스강','템스강'],a:1},
   {q:'앙코르와트 사원이 있는 나라는?',c:['태국','캄보디아','베트남','인도'],a:1},
+  {q:'비단길로 주로 오간 중국의 특산품은?',c:['감자','비단','고무','커피'],a:1},
+  {q:'그리스 신화의 신들이 산다고 믿은 산은?',c:['후지산','올림포스산','히말라야','백두산'],a:1},
+  {q:'알파벳을 널리 퍼뜨린 바다 상인 민족은?',c:['몽골','바이킹','페니키아','잉카'],a:2},
+  {q:'불교를 처음 연 인물은?',c:['공자','소크라테스','석가모니(붓다)','무함마드'],a:2},
+  {q:'중세 유럽에서 영주와 기사가 맺은 제도는?',c:['봉건제','민주제','공산제','부족제'],a:0},
+  {q:'르네상스가 처음 꽃핀 나라는?',c:['독일','영국','스페인','이탈리아'],a:3},
+  {q:'지동설(지구가 돈다)을 주장한 과학자는?',c:['코페르니쿠스','콜럼버스','마젤란','간디'],a:0},
+  {q:'최초로 세계 일주 항해에 성공한 함대는?',c:['콜럼버스','마젤란 함대','정화','장건'],a:1},
+  {q:'증기기관으로 공장이 늘어난 큰 변화는?',c:['농업혁명','정보혁명','산업혁명','프랑스혁명'],a:2},
+  {q:'미국이 영국에서 독립을 선언한 해는?',c:['1492년','1776년','1945년','2001년'],a:1},
+  {q:'제2차 세계대전을 일으킨 독일 독재자는?',c:['나폴레옹','칭기즈칸','히틀러','카이사르'],a:2},
+  {q:'전구를 발명해 밤을 밝힌 발명가는?',c:['아인슈타인','에디슨','다윈','뉴턴'],a:1},
+  {q:'비폭력으로 인도 독립운동을 이끈 인물은?',c:['간디','히틀러','나폴레옹','진시황'],a:0},
+  {q:'미국과 소련이 총 없이 겨룬 시기를 뭐라 할까?',c:['열전','십자군','냉전','세계대전'],a:2},
+  {q:'프랑스 파리의 상징인 철탑은?',c:['피사의 탑','에펠탑','런던탑','남산탑'],a:1},
+  {q:'몽골 제국을 세운 인물은?',c:['진시황','알렉산더','칭기즈칸','카이사르'],a:2},
+  {q:'종교개혁을 일으킨 독일 수도사는?',c:['다빈치','마르틴 루터','갈릴레이','마젤란'],a:1},
+  {q:'달에 처음 사람을 보낸 나라는?',c:['소련','중국','미국','영국'],a:2},
+  {q:'아메리카의 고대 문명이 아닌 것은?',c:['마야','잉카','아스텍','로마'],a:3},
+  {q:'로마 공화정에서 활약한 유명한 장군·정치가는?',c:['카이사르','석가모니','간디','루터'],a:0},
 ];
 function stampFx(n){ const el=document.getElementById('stampfx'); if(!el) return;
   el.textContent='🛂 +'+n+' 스탬프 획득!'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   setTimeout(()=>el.classList.remove('show'),1500); }
+// 🛸 우주선/행성 퀴즈 풀 — 전용 뱅크 + 60단원 자체 문제를 합쳐 다양화. 셔플 순서대로 출제 → 소진 전까지 반복 없음
+function _shipQuizPool(){
+  const pool=QUIZ_BANK.slice();
+  ERA_SET.forEach(E=>E.dests.forEach(d=>{ if(d.q && Array.isArray(d.c) && d.c.length>=2 && typeof d.a==='number') pool.push({q:d.q,c:d.c,a:d.a}); }));
+  return pool;
+}
+let _shipQOrder=[], _shipQi=0;
+function _nextShipQuiz(){
+  if(_shipQi>=_shipQOrder.length){
+    const a=_shipQuizPool();
+    for(let x=a.length-1;x>0;x--){ const r=Math.floor(Math.random()*(x+1)); const t=a[x]; a[x]=a[r]; a[r]=t; }
+    _shipQOrder=a; _shipQi=0;
+  }
+  return _shipQOrder[_shipQi++] || QUIZ_BANK[0];
+}
 function openShipQuiz(){ openQuiz(1,'🛸💥 적 우주선 격추!'); }
 function openPlanetQuiz(){ openQuiz(5,'🪐💥 행성 파괴!'); }
 function findDestByKey(k){ for(const E of ERA_SET){ for(const d of E.dests){ if(d.k===k) return d; } } return null; }
 function openQuiz(reward, title, qObj){
   const ov=document.getElementById('quizOv'); if(ov.classList.contains('show')) return;  // 한 번에 하나
-  const q=(qObj && qObj.q && qObj.c) ? qObj : QUIZ_BANK[(Math.random()*QUIZ_BANK.length)|0]; let answered=false;
+  const q=(qObj && qObj.q && qObj.c) ? qObj : _nextShipQuiz(); let answered=false;
   const box=document.getElementById('quizBox');
   box.innerHTML=`<div class="hero" style="background:linear-gradient(135deg,rgba(57,255,20,.16),rgba(127,212,255,.12))">
       <div class="big">${title.split(' ')[0]}</div><h2 style="margin:6px 0 0">${title.replace(/^\S+\s/,'')}</h2><div class="place">세계사 문제를 맞히면 🛂 스탬프 ${reward}개 획득</div></div>
@@ -1925,7 +2062,11 @@ function openQuiz(reward, title, qObj){
       ch.querySelectorAll('.choice').forEach((el,j)=>{el.disabled=true; if(j===q.a)el.classList.add('correct'); if(j===idx&&idx!==q.a)el.classList.add('wrong');});
       setTimeout(()=>{ if(idx===q.a){ wallet+=reward; updateHud(); confetti(); stampFx(reward); saveProgress();
           ch.insertAdjacentHTML('afterend',`<div style="text-align:center;color:var(--gold);font-weight:800;margin-top:12px">정답! 🛂 스탬프 +${reward} (지갑 ${wallet})</div><button class="btn" onclick="closeQuiz()">계속</button>`);
-        } else { ch.insertAdjacentHTML('afterend',`<div style="text-align:center;color:var(--pin);font-weight:800;margin-top:12px">❌ 아쉬워요 — 정답: ${q.c[q.a]}</div><button class="btn" onclick="closeQuiz()">계속</button>`); }
+        } else {
+          const before=wallet; wallet=Math.max(0,wallet-1); updateHud(); if(wallet!==before) saveProgress();   // ❌ 오답 → 스탬프 1 차감(0 미만 없음)
+          const penaltyTxt = before>0 ? ('🛂 스탬프 −1 (지갑 '+wallet+')') : '🛂 깎을 스탬프가 없어요 (0)';
+          ch.insertAdjacentHTML('afterend',`<div style="text-align:center;color:var(--pin);font-weight:800;margin-top:12px">❌ 아쉬워요 — 정답: ${q.c[q.a]}<br><span style="font-size:13px;color:#ff9fb0">${penaltyTxt}</span></div><button class="btn" onclick="closeQuiz()">계속</button>`);
+        }
       },600);
     }; ch.appendChild(b); });
 }
@@ -1934,7 +2075,7 @@ function confetti(){const cols=['#ffcf5c','#ff5d6c','#7fd4ff','#3fae84','#a78bfa
 
 // (우주 배경은 전부 CSS로 처리 — 캔버스 제거)
 
-(async()=>{ setPilot(); await loadProgress(); buildEraPop(); wireSwitches(); updateAmmo(); setEra(eraIdx||0); requestAnimationFrame(tick);
+(async()=>{ setPilot(); await loadProgress(); buildEraPop(); wireSwitches(); updateAmmo(); setEra(eraIdx||0); requestAnimationFrame(tick); whLoadPresence();
   // 관리자 페이지에서 리포트/단원평가 기록 바로 열기 (?ao=report / ?ao=exam)
   const _ao=_q.get('ao');
   if(_ao==='report') setTimeout(()=>{ try{ openMyReport(); }catch(e){} }, 500);
