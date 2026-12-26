@@ -165,6 +165,16 @@
   .wz-step-label{font-size:14px;color:var(--mut);font-weight:800;margin-left:auto}
   .wz-passage-title{font-size:18px;font-weight:900;color:var(--amber);margin-bottom:16px;text-align:center}
   .wz-passage{background:rgba(255,207,92,.08);border:1px solid rgba(255,207,92,.32);border-radius:16px;padding:28px 30px;font-size:20px;line-height:2.1;color:#f7eeda;white-space:pre-wrap;word-break:keep-all;min-height:200px}
+  /* 모범 답안 예시(보고서 문서 스타일) */
+  .wz-ex-label{font-size:19px;font-weight:900;color:var(--teal);text-align:center;margin-bottom:5px}
+  .wz-ex-sub{font-size:13.5px;color:var(--mut);text-align:center;margin-bottom:18px}
+  .wz-report{background:#fbf7ec;color:#2b2621;border-radius:14px;padding:30px 32px;box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.06);position:relative}
+  .wz-report::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:14px 0 0 14px;background:linear-gradient(var(--teal),var(--blue))}
+  .wz-report .rep-genre{font-size:12px;font-weight:800;color:#b07716;text-align:center;letter-spacing:.4px;margin-bottom:5px}
+  .wz-report .rep-title{font-size:20px;font-weight:900;color:#1c1813;text-align:center;line-height:1.4;margin-bottom:14px;word-break:keep-all}
+  .wz-report .rep-divider{height:1px;background:rgba(0,0,0,.12);margin:0 0 16px}
+  .wz-report .rep-body{font-size:16px;line-height:1.95;white-space:pre-wrap;word-break:keep-all}
+  .wz-report .rep-foot{margin-top:16px;padding-top:12px;border-top:1px dashed rgba(0,0,0,.15);font-size:12.5px;color:#8a7f70;text-align:right}
   .wz-snum-big{display:inline-flex;align-items:center;gap:11px;font-size:17px;font-weight:900;color:var(--teal);margin-bottom:14px}
   .wz-snum-big i{flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--blue));color:#042;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center;font-style:normal}
   .wz-sp-big{font-size:22px;line-height:1.55;font-weight:800;color:#eef4ff;margin-bottom:14px;word-break:keep-all}
@@ -285,7 +295,7 @@ function buildCells(lvMs){
 let CONTENT={content:{},rubrics:{}};
 Promise.all([
   fetch('/data/suhaeng-missions.json').then(r=>r.json()),
-  fetch('/data/suhaeng-content.json?v=20261226').then(r=>r.json()).catch(()=>({content:{},rubrics:{}}))
+  fetch('/data/suhaeng-content.json?v=20270101').then(r=>r.json()).catch(()=>({content:{},rubrics:{}}))
 ]).then(([d,c])=>{ MISSIONS=d.missions; CONTENT=c||CONTENT; initTabs(); buildBoard(); });
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
@@ -511,6 +521,7 @@ function openMission(m,idx){
   const C=(CONTENT.content||{})[m.no];
   _screens=[];
   if(C){
+    if(C.example) _screens.push({kind:'example'});
     _screens.push({kind:'passage'});
     (C.steps||[]).forEach((s,i)=>_screens.push({kind:'step',i:i,s:s}));
     _screens.push({kind:'final'});
@@ -542,12 +553,26 @@ function renderMis(){
   const sc=_screens[_scr];
   const done=doneSet.has(m.no);
   let dots=''; _screens.forEach((s,i)=>{ dots+=`<span class="wz-dot ${i===_scr?'on':(i<_scr?'done':'')}"></span>`; });
-  const sl = sc.kind==='passage'?'제시 자료' : sc.kind==='final'?'전체 글쓰기' : (sc.i+1)+'단계';
+  const sl = sc.kind==='example'?'모범 예시' : sc.kind==='passage'?'제시 자료' : sc.kind==='final'?'전체 글쓰기' : (sc.i+1)+'단계';
   let h=`<button class="mx" onclick="closeOv()">×</button>
     <div class="mtop"><span class="msub">${SUB_IC[m.subject]||''} ${m.subject}</span><span class="mtype">${TYPE_IC[m.type]||''} ${m.type.replace('(교과 내용)','')}</span></div>
     <h2>미션 ${m.no}. ${esc(m.topic)}</h2>
     <div class="wz-prog">${dots}<span class="wz-step-label">${_scr+1} / ${_screens.length} · ${sl}</span></div>`;
-  if(sc.kind==='passage'){
+  if(sc.kind==='example'){
+    const ex=C.example||{};
+    const gen=m.type.replace('(교과 내용)','교과');
+    h+=`<div class="wz-ex-label">📋 모범 답안 예시</div>
+        <div class="wz-ex-sub">완성하면 이런 글이 돼요 — 먼저 쭉 읽어 본 뒤, 나만의 글을 써 봅니다</div>
+        <div class="wz-report">
+          <div class="rep-genre">${TYPE_IC[m.type]||'📝'} ${esc(gen)} · 예시</div>
+          <div class="rep-title">${esc(ex.title||m.topic)}</div>
+          <div class="rep-divider"></div>
+          <div class="rep-body">${esc(ex.body||'')}</div>
+          <div class="rep-foot">✍️ 예시일 뿐이에요. 나만의 생각으로 다르게 써도 좋아요!</div>
+        </div>
+        <div class="wz-nav"><button class="btn g" onclick="closeOv()">닫기</button>
+          <button class="btn p" onclick="wzGo(1)">예시 다 봤어요 · 나도 시작하기 →</button></div>`;
+  } else if(sc.kind==='passage'){
     h+=`<div class="wz-passage-title">📄 제시 자료를 천천히 읽어 보세요</div>
         <div class="wz-passage">${esc(C.passage)}</div>
         <div class="wz-nav"><button class="btn g" onclick="closeOv()">닫기</button>
