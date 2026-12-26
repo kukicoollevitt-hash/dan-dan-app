@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📝 브레인 수행평가 퀘스트</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--ink:#eaf2ff;--mut:#9fb6d4;--teal:#3fd4c7;--amber:#ffcf5c;--blue:#4a90d9;--line:rgba(126,200,255,.2)}
+  body{font-family:'Noto Sans KR',-apple-system,sans-serif;color:var(--ink);min-height:100vh;overflow-x:hidden;
+    background:linear-gradient(rgba(10,16,32,.45),rgba(8,12,26,.58)), url('/images/수행평가퀘스트/보드판배경.jpg') center top/cover fixed, radial-gradient(120% 90% at 50% -10%,#1b2d52,#0a1020 65%)}
+  .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1000px;margin:0 auto;padding:16px 16px 0}
+  .title{font-size:19px;font-weight:900}.title .em{color:var(--teal)}
+  .rankchip{margin-left:auto;display:flex;gap:9px;align-items:center;background:rgba(22,35,63,.8);border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+  .rankchip .rk{font-weight:900;color:var(--amber);font-size:14px}.rankchip .lv{font-size:12px;color:var(--mut)}
+  .tabs{display:flex;gap:7px;max-width:1000px;margin:12px auto 0;padding:0 16px;flex-wrap:wrap}
+  .tab{flex:1;min-width:80px;background:rgba(22,35,63,.8);border:1px solid var(--line);border-radius:11px;padding:8px 6px;cursor:pointer;text-align:center}
+  .tab.on{background:linear-gradient(135deg,var(--blue),#2f6bb0);border-color:transparent}
+  .tab .tn{font-size:13px;font-weight:800}.tab .ts{font-size:10.5px;color:var(--mut)}.tab.on .ts{color:#dbeafe}
+  /* 3D 보드 */
+  .stage{perspective:1300px;perspective-origin:50% 34%;margin:14px auto 0;max-width:1180px;padding:0 10px;height:760px;overflow:visible}
+  .board{position:relative;width:740px;height:740px;margin:0 auto;transform-style:preserve-3d;transform:rotateX(46deg) rotateZ(45deg);transition:transform .4s}
+  .plate{position:absolute;inset:-26px;border-radius:26px;background:linear-gradient(160deg,#26406e,#13203a);box-shadow:0 0 0 2px rgba(126,200,255,.14), 0 40px 60px -20px rgba(0,0,0,.7);transform:translateZ(-18px)}
+  .tile{position:absolute;width:72px;height:72px;transform-style:preserve-3d;cursor:pointer}
+  .tile .face{position:absolute;inset:0;border-radius:12px;transform:translateZ(22px);display:flex;flex-direction:column;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.18);background:linear-gradient(180deg,#31507f,#223a5f);box-shadow:inset 0 2px 6px rgba(255,255,255,.1)}
+  .tile .base{position:absolute;inset:0;border-radius:11px;background:#0e1830;transform:translateZ(0)}
+  .tile .face{justify-content:center}
+  /* 🎉 이벤트 칸 — 보라 테마 */
+  .tile.event .face{background:linear-gradient(180deg,#b06bff,#7a3ee0);border-color:#e0ccff}
+  .tile.event.visited .face{filter:saturate(.7) brightness(.9)}
+  /* 바닥 그림자 */
+  .tile .fsh{position:absolute;left:50%;top:50%;width:34px;height:13px;border-radius:50%;background:rgba(0,0,0,.34);transform:translate(-50%,-50%) translateZ(22px);filter:blur(2px)}
+  /* ☁️ 빌보드: 과목 아이콘+과목명+번호 — 타일 위 공중에 뜨고 항상 정면(역회전) */
+  .tile .bb{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;
+    transform:translate(-50%,-50%) translateZ(54px) rotateZ(-45deg) rotateX(-46deg);animation:bbbob 2.6s ease-in-out infinite}
+  @keyframes bbbob{0%,100%{transform:translate(-50%,-50%) translateZ(54px) rotateZ(-45deg) rotateX(-46deg)}50%{transform:translate(-50%,-50%) translateZ(72px) rotateZ(-45deg) rotateX(-46deg)}}
+  @media(prefers-reduced-motion:reduce){.tile .bb{animation:none}}
+  .tile .bb-ic{font-size:27px;line-height:1;filter:drop-shadow(0 5px 4px rgba(0,0,0,.5))}
+  .tile .bb-sub{font-size:11.5px;font-weight:900;color:#eef5ff;text-shadow:0 1px 3px rgba(0,0,0,.9);white-space:nowrap;letter-spacing:-.3px;margin-top:1px}
+  .tile .bb-num{font-size:9px;font-weight:800;color:rgba(255,255,255,.72);text-shadow:0 1px 2px rgba(0,0,0,.9)}
+  .tile.done .face{background:linear-gradient(180deg,#2db39a,#12806e);border-color:#4ff0cf}
+  .tile.done .face::after{content:'✔';position:absolute;top:-7px;right:-7px;width:20px;height:20px;background:#3fd4c7;color:#063;border-radius:50%;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 6px rgba(0,0,0,.4)}
+  .tile.cur .face{background:linear-gradient(180deg,#ffdd7a,#e0a62f);border-color:#fff2c6}
+  .tile.cur .face .nm{color:#5a3b00}
+  .tile.start .face{background:linear-gradient(180deg,#ff8a5c,#e0542f);border-color:#ffd0bf}
+  .tile.start .face .nm{color:#fff}
+  .tile:hover .face{filter:brightness(1.12)}
+  /* 캐릭터 말 */
+  .token{position:absolute;width:40px;height:40px;transform-style:preserve-3d;transition:left .5s cubic-bezier(.4,1.3,.5,1), top .5s cubic-bezier(.4,1.3,.5,1);z-index:6;pointer-events:none}
+  .token .pawn{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%) translateZ(40px) rotateZ(-45deg) rotateX(-46deg);transform-origin:bottom center;filter:drop-shadow(0 9px 7px rgba(0,0,0,.55))}
+  .token .pawn img{width:90px;height:auto;display:block}
+  .token .sh{position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.5),transparent 70%)}
+  .token.hop .pawn{animation:hop .5s ease}
+  @keyframes hop{0%,100%{transform:translateX(-50%) translateZ(40px) rotateZ(-45deg) rotateX(-46deg)}50%{transform:translateX(-50%) translateZ(94px) rotateZ(-45deg) rotateX(-46deg)}}
+  /* 🧑‍🤝‍🧑 친구 피규어 — 주사위 주변 링(잠김=흑백) + 보드 팔로워(해제=컬러, 캐릭터 따라다님) */
+  .fring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:0;height:0;z-index:7;pointer-events:none}
+  .fslot{position:absolute;width:56px;transform:translate(-50%,-50%);animation:fslotbob 3s ease-in-out infinite}
+  @keyframes fslotbob{0%,100%{margin-top:0}50%{margin-top:-5px}}
+  .fslot img{width:100%;height:auto;display:block;filter:grayscale(1) brightness(.55) contrast(.9);opacity:.9}
+  .fslot .lock{position:absolute;right:0;top:-3px;font-size:14px;filter:drop-shadow(0 1px 2px #000)}
+  .follower{position:absolute;width:40px;height:40px;transform-style:preserve-3d;transition:left .42s cubic-bezier(.4,1.1,.5,1), top .42s cubic-bezier(.4,1.1,.5,1);z-index:5;pointer-events:none}
+  .follower .fp{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%) translateZ(30px) rotateZ(-45deg) rotateX(-46deg);transform-origin:bottom center;filter:drop-shadow(0 6px 5px rgba(0,0,0,.5))}
+  .follower .fp img{width:50px;height:auto;display:block}
+  .follower .sh{position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.45),transparent 70%)}
+  /* 🎉 친구 획득 팝업 */
+  .fget-ov{position:fixed;inset:0;background:rgba(6,10,24,.72);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:80;opacity:0;transition:opacity .25s}
+  .fget-ov.on{opacity:1}
+  .fget-card{position:relative;width:min(340px,88vw);text-align:center;background:linear-gradient(180deg,#1c2b4e,#121b32);border:1.5px solid rgba(126,200,255,.4);border-radius:22px;padding:24px 22px 22px;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden;transform:scale(.5) translateY(18px);opacity:0;transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s}
+  .fget-ov.on .fget-card{transform:scale(1) translateY(0);opacity:1}
+  .fget-rays{position:absolute;left:50%;top:42%;width:320px;height:320px;transform:translate(-50%,-50%);background:conic-gradient(from 0deg,rgba(255,207,92,.16) 0 12deg,transparent 12deg 30deg,rgba(255,207,92,.16) 30deg 42deg,transparent 42deg 60deg);border-radius:50%;animation:fgetrays 16s linear infinite;pointer-events:none;z-index:0}
+  @keyframes fgetrays{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  .fget-title{position:relative;font-size:16px;font-weight:900;color:var(--amber);z-index:1}
+  .fget-img{position:relative;width:150px;height:150px;margin:6px auto 0;z-index:1}
+  .fget-img img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.5));animation:fgetbob 2.4s ease-in-out infinite}
+  @keyframes fgetbob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+  .fget-name{position:relative;font-size:21px;font-weight:900;color:#eaf4ff;z-index:1}
+  .fget-sub{position:relative;font-size:12.5px;color:var(--mut);margin-top:4px;z-index:1}
+  .fget-btn{position:relative;margin-top:16px;border:none;border-radius:12px;padding:12px 32px;font-family:inherit;font-weight:900;font-size:15px;cursor:pointer;background:linear-gradient(135deg,var(--teal),var(--blue));color:#03221f;z-index:1}
+  .fget-sparkle{position:absolute;pointer-events:none;animation:fgetspark 1.3s ease-out forwards;z-index:2}
+  @keyframes fgetspark{0%{transform:scale(0) translateY(0);opacity:0}30%{opacity:1}100%{transform:scale(1.5) translateY(-34px);opacity:0}}
+  /* 중앙 패널 */
+  .center{position:absolute;left:98px;top:98px;right:98px;bottom:98px;border-radius:18px;background:linear-gradient(160deg,rgba(14,24,48,.9),rgba(10,18,36,.9));border:1px solid var(--line);transform:translateZ(2px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:16px 14px}
+  .center .big{font-size:30px;font-weight:900;letter-spacing:4px;color:var(--teal);transform:scaleY(1.6);opacity:.9}
+  .center .lvl{margin-top:16px;font-size:14px;font-weight:800;color:var(--amber)}
+  .center .cnt{font-size:12px;color:var(--mut);margin-top:3px}
+  .center .pbar{width:70%;height:9px;border-radius:6px;background:rgba(255,255,255,.1);margin-top:10px;overflow:hidden}
+  .center .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--blue))}
+  /* 하단 컨트롤 */
+  .ctrl{display:flex;gap:12px;justify-content:center;align-items:center;max-width:1000px;margin:8px auto 0;padding:0 16px;flex-wrap:wrap}
+  .movebtn{background:linear-gradient(135deg,var(--amber),#e0a62f);color:#4a2d00;border:none;border-radius:14px;padding:14px 30px;font-family:inherit;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 8px 20px -6px rgba(224,166,47,.6)}
+  .hint{font-size:12px;color:var(--mut)}
+  /* 🎲 주사위 (보드 중앙, 화면 정렬) */
+  .dicelayer{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:16px;pointer-events:none}
+  .dice{display:flex;gap:26px;filter:drop-shadow(0 14px 10px rgba(0,0,0,.45))}
+  .die{width:54px;height:54px;perspective:700px}
+  .cube{position:relative;width:54px;height:54px;transform-style:preserve-3d;transform:rotateX(-16deg) rotateY(22deg);will-change:transform}
+  .cf{position:absolute;width:54px;height:54px;border-radius:12px;background:linear-gradient(145deg,#ffffff,#dbe5f1);box-shadow:inset 0 0 0 1.5px rgba(120,140,170,.25), inset 0 3px 5px rgba(255,255,255,.75), inset 0 -4px 7px rgba(110,130,165,.4);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:8px}
+  .cf .p{width:9px;height:9px;border-radius:50%;background:#1b2a44;align-self:center;justify-self:center}
+  .cf.f1{transform:rotateY(0deg) translateZ(27px)}
+  .cf.f6{transform:rotateY(180deg) translateZ(27px)}
+  .cf.f3{transform:rotateY(90deg) translateZ(27px)}
+  .cf.f4{transform:rotateY(-90deg) translateZ(27px)}
+  .cf.f2{transform:rotateX(90deg) translateZ(27px)}
+  .cf.f5{transform:rotateX(-90deg) translateZ(27px)}
+  .rollbtn{pointer-events:auto;background:linear-gradient(135deg,var(--amber),#e0a62f);color:#4a2d00;border:none;border-radius:14px;padding:12px 28px;font-family:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 8px 20px -6px rgba(224,166,47,.6);transition:transform .12s}
+  .rollbtn:active{transform:scale(.95)}
+  .rollbtn:disabled{opacity:.55;cursor:default}
+  .tile.here .face{outline:3px solid rgba(255,255,255,.55);outline-offset:1px}
+  #toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%) translateY(14px);background:rgba(16,26,48,.95);border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:700;padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:60}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* 🏆 순위 패널 (우상단, 1~4위 세로 나열) */
+  .rankboard{position:fixed;right:14px;top:154px;z-index:30;width:188px;background:linear-gradient(180deg,rgba(18,29,54,.96),rgba(12,19,38,.97));border:1px solid rgba(126,200,255,.25);border-radius:14px;padding:10px 11px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+  .rankboard h4{font-size:12px;font-weight:900;color:#bfe3ff;margin-bottom:8px;letter-spacing:.3px}
+  .rk-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:10px;margin-bottom:2px}
+  .rk-row.me{background:rgba(255,207,92,.12);box-shadow:inset 0 0 0 1px rgba(255,207,92,.45)}
+  .rk-rank{width:18px;text-align:center;font-weight:900;font-size:14px;flex:none}
+  .rk-rank.r1{color:#ffcf5c}.rk-rank.r2{color:#cdd8e6}.rk-rank.r3{color:#e0a06a}.rk-rank.r4{color:#8fa0b6}
+  .rk-ava{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+  .rk-info{min-width:0;flex:1;line-height:1.25}
+  .rk-name{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-score{font-size:11px;color:#9fb6d4;font-variant-numeric:tabular-nums;font-weight:700}
+  @media(max-width:1180px){ .rankboard{top:122px} }
+  @media(max-width:860px){ .rankboard{position:static;width:auto;max-width:280px;margin:12px auto 0;right:auto;top:auto} }
+  /* modal */
+  .ov{position:fixed;inset:0;background:rgba(5,10,22,.8);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .ov.on{display:flex}
+  .mcard{width:min(560px,96vw);max-height:92vh;overflow-y:auto;background:#16233f;border:1px solid var(--line);border-radius:20px;padding:22px}
+  .mtop{display:flex;align-items:center;gap:9px;margin-bottom:4px}
+  .msub{font-size:12px;font-weight:800;color:#06231f;background:var(--teal);padding:3px 10px;border-radius:999px}
+  .mtype{font-size:12px;color:var(--amber);font-weight:800}
+  .mcard h2{font-size:19px;font-weight:900;margin:8px 0 12px;line-height:1.35}
+  .guide{background:rgba(74,144,217,.1);border:1px solid rgba(74,144,217,.3);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.7;color:#cfe3ff;margin-bottom:14px}
+  .guide b{color:var(--amber)}
+  .wlabel{font-size:12.5px;font-weight:800;color:var(--mut);margin-bottom:6px}
+  textarea{width:100%;min-height:150px;background:rgba(255,255,255,.05);border:1.5px solid var(--line);border-radius:12px;padding:12px;color:var(--ink);font-family:inherit;font-size:14px;line-height:1.6;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--teal)}
+  .mact{display:flex;gap:10px;margin-top:14px}
+  .btn{flex:1;border:none;border-radius:12px;padding:13px;font-weight:900;font-size:15px;cursor:pointer;font-family:inherit}
+  .btn.p{background:linear-gradient(135deg,var(--teal),var(--blue));color:#03221f}.btn.g{background:rgba(255,255,255,.08);color:var(--mut)}
+  .mx{float:right;background:rgba(255,255,255,.1);border:none;color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:15px}
+  .demo{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(255,207,92,.14);border:1px solid var(--amber);color:var(--amber);font-size:11.5px;padding:6px 14px;border-radius:999px;z-index:40}
+  @media(max-width:1180px){ .stage{transform:scale(.82);transform-origin:top center;height:640px} }
+  @media(max-width:860px){ .stage{transform:scale(.52);transform-origin:top center;height:430px} }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="title">✍️ 브레인 <span class="em">수행평가 보드</span></div>
+    <div class="rankchip"><span class="rk" id="rankName">견습 작가</span><span class="lv" id="rankLv">Lv.1</span></div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="stage">
+    <div class="board" id="board">
+      <div class="plate"></div>
+      <div class="center">
+        <div class="big" id="cBig">1권</div>
+        <div class="lvl" id="cLvl">미션 보드</div>
+        <div class="cnt" id="cCnt">0 / 30</div>
+        <div class="pbar"><i id="cBar" style="width:0%"></i></div>
+      </div>
+      <!-- tiles + token injected -->
+    </div>
+    <!-- 🎲 보드 중앙 주사위 (화면 정렬) -->
+    <div class="dicelayer" id="diceLayer">
+      <div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div>
+      <button class="rollbtn" id="rollBtn">🎲 주사위 굴리기</button>
+    </div>
+    <!-- 🧑‍🤝‍🧑 주사위 주변 친구 링 (잠김=흑백) -->
+    <div class="fring" id="fring"></div>
+  </div>
+
+  <div class="ctrl">
+    <span class="hint">🎲 주사위를 굴리면 나온 수만큼 말이 이동 · 완료한 칸이면 자동으로 다시 굴림 · 타일을 직접 눌러도 열려요</span>
+  </div>
+
+  <!-- 🏆 1~4위 순위 패널 (우상단) -->
+  <div class="rankboard" id="rankboard"></div>
+
+  <div class="ov" id="ov"><div class="mcard" id="mcard"></div></div>
+
+<script>
+const SUB_IC={'국어':'📖','도덕':'⚖️','영어':'🔤','기술·가정':'🔧','사회':'🏛️','역사':'📜','과학':'🔬','수학':'🔢','음악':'🎵','체육':'⚽','미술':'🎨','정보':'💻','진로와 직업':'🧭'};
+const TYPE_IC={'논술형(교과 내용)':'✍️','주장·제안':'📢','보고서':'📊','경험·성찰':'💭','소개·설명':'📄','감상·비평':'🎭','문학 창작':'✒️','신문·기사':'📰','기타 글쓰기':'📝'};
+const RANKS=[{m:0,t:'견습 작가'},{m:10,t:'초보 작가'},{m:40,t:'숙련 작가'},{m:90,t:'전문 작가'},{m:140,t:'베테랑 작가'},{m:180,t:'🏆 마스터 작가'}];
+const TILE=72, GAPX=74, GAPY=74;  // 셀 간격
+// 10x10 테두리 루프 좌표(시계방향) → 36칸 (미션 30 + 이벤트 6)
+function loopCoords(W,H){
+  const pts=[];
+  for(let c=0;c<W;c++) pts.push([c,0]);
+  for(let r=1;r<H;r++) pts.push([W-1,r]);
+  for(let c=W-2;c>=0;c--) pts.push([c,H-1]);
+  for(let r=H-2;r>=1;r--) pts.push([0,r]);
+  return pts;  // 2*(W+H)-4
+}
+const COORDS=loopCoords(10,10);  // 36칸
+const CELLS_N=COORDS.length;
+// 🎉 이벤트 칸(6종) — index%6===5 자리에 배치
+const EVENTS=[
+  {ic:'🎁',t:'보너스 상자',d:'글쓰기 포인트 +20! 잘하고 있어요.'},
+  {ic:'🔁',t:'한 번 더!',d:'주사위를 한 번 더 굴릴 수 있어요.',act:'reroll'},
+  {ic:'⏩',t:'지름길',d:'앞으로 2칸 더 전진!',act:'advance2'},
+  {ic:'💡',t:'글쓰기 꿀팁',d:'주장하는 글은 「주장 → 근거 → 예시 → 정리」 순서로 쓰면 탄탄해져요.'},
+  {ic:'🍀',t:'행운 찬스',d:'행운이 따르는 날! 다음 미션은 보너스 2배.'},
+  {ic:'🎯',t:'번쩍 챌린지',d:'오늘 가장 기억에 남는 일을 「한 문장」으로 적어볼까요?'},
+];
+let MISSIONS=[], curLevel=1, token=null, tokenIdx=0, rolling=false, CELLS=[];
+const STU={ name:(new URLSearchParams(location.search).get('name')||'나') };
+// 🏆 순위 — 미션 채점 누적 점수 기준(지금은 데모 라이벌 + 내 누적). 추후 AI 채점 연결
+const RIVALS=[
+  {name:'지우', score:860, corner:'tl', color:'#5aa0e0'},
+  {name:'서연', score:640, corner:'tr', color:'#e07a9a'},
+  {name:'하준', score:430, corner:'bl', color:'#6ac79a'},
+];
+const myScores=JSON.parse(localStorage.getItem('suhaeng_scores')||'{}');
+function saveScores(){ localStorage.setItem('suhaeng_scores',JSON.stringify(myScores)); }
+function myTotal(){ return Object.values(myScores).reduce((a,b)=>a+(+b||0),0); }
+function renderRanks(){
+  const me={ name:STU.name||'나', score:myTotal(), me:true, color:'#e0a62f' };
+  const sorted=[...RIVALS, me].sort((a,b)=>b.score-a.score);
+  const box=document.getElementById('rankboard'); if(!box) return;
+  box.innerHTML='<h4>🏆 수행평가 순위</h4>'+ sorted.map((p,i)=>{
+    const r=i+1;
+    return `<div class="rk-row${p.me?' me':''}"><span class="rk-rank r${r}">${r}</span>`+
+      `<span class="rk-ava" style="background:${p.color}">${p.me?'🐳':(p.name[0]||'?')}</span>`+
+      `<span class="rk-info"><span class="rk-name">${p.me?(p.name+' (나)'):p.name}</span><br><span class="rk-score">${p.score.toLocaleString()}점</span></span></div>`;
+  }).join('');
+}
+const doneSet=new Set(JSON.parse(localStorage.getItem('suhaeng_b3_done')||'[]'));
+function save(){ localStorage.setItem('suhaeng_b3_done',JSON.stringify([...doneSet])); }
+const visitedEv=new Set(JSON.parse(localStorage.getItem('suhaeng_b3_ev')||'[]'));
+function saveEv(){ localStorage.setItem('suhaeng_b3_ev',JSON.stringify([...visitedEv])); }
+// 36칸 = 미션 30 + 이벤트 6 (index%6===5 자리 이벤트)
+function buildCells(lvMs){
+  const cells=[]; let mi=0, ei=0;
+  for(let i=0;i<CELLS_N;i++){
+    if(i%6===5 && ei<EVENTS.length){ cells.push({type:'event',ev:EVENTS[ei],ei:ei}); ei++; }
+    else { cells.push({type:'mission',m:lvMs[mi++]}); }
+  }
+  return cells;
+}
+
+fetch('/data/suhaeng-missions.json').then(r=>r.json()).then(d=>{ MISSIONS=d.missions; initTabs(); buildBoard(); });
+
+function initTabs(){
+  const t=document.getElementById('tabs'); t.innerHTML='';
+  for(let lv=1;lv<=6;lv++){
+    const done=MISSIONS.filter(m=>m.level===lv&&doneSet.has(m.no)).length;
+    const el=document.createElement('div'); el.className='tab'+(lv===curLevel?' on':'');
+    el.innerHTML=`<div class="tn">${lv}권</div><div class="ts">${done}/30</div>`;
+    el.onclick=()=>{curLevel=lv;tokenIdx=0;trailHist=[];buildBoard();};
+    t.appendChild(el);
+  }
+}
+function curRank(n){let r=RANKS[0],i=0;RANKS.forEach((x,ix)=>{if(n>=x.m){r=x;i=ix}});return {t:r.t,lv:i+1};}
+function posOf(idx){ const [c,r]=COORDS[idx]; return {left:c*GAPX, top:r*GAPY}; }
+
+function buildBoard(){
+  initTabs();
+  const board=document.getElementById('board');
+  // 기존 타일/토큰 제거
+  [...board.querySelectorAll('.tile,.token')].forEach(e=>e.remove());
+  const lvMs=MISSIONS.filter(m=>m.level===curLevel).sort((a,b)=>a.no-b.no);
+  CELLS=buildCells(lvMs);
+  CELLS.forEach((cell,idx)=>{
+    const {left,top}=posOf(idx);
+    const el=document.createElement('div'); el.className='tile';
+    el.style.left=left+'px'; el.style.top=top+'px'; el.dataset.idx=idx;
+    if(cell.type==='mission'){
+      const m=cell.m;
+      if(doneSet.has(m.no)) el.classList.add('done');
+      el.innerHTML=`<div class="base"></div><div class="face"></div><div class="fsh"></div>`+
+        `<div class="bb" style="animation-delay:${(idx%6)*0.25}s"><span class="bb-ic">${SUB_IC[m.subject]||'📝'}</span><span class="bb-sub">${m.subject}</span><span class="bb-num">미션 ${m.no}</span></div>`;
+      el.onclick=()=>openMission(m,idx);
+    } else {
+      el.classList.add('event'); if(visitedEv.has(cell.ei)) el.classList.add('visited');
+      el.innerHTML=`<div class="base"></div><div class="face"></div><div class="fsh"></div>`+
+        `<div class="bb" style="animation-delay:${(idx%6)*0.25}s"><span class="bb-ic">${cell.ev.ic}</span><span class="bb-sub">${cell.ev.t}</span><span class="bb-num">이벤트</span></div>`;
+      el.onclick=()=>openEvent(cell,idx,false);
+    }
+    board.appendChild(el);
+  });
+  // 토큰(캐릭터 말)
+  token=document.createElement('div'); token.className='token';
+  token.innerHTML='<div class="sh"></div><div class="pawn"><img src="/images/수행평가퀘스트/수행평가메인고래캐릭터_sm.png" alt="캐릭터"></div>';
+  board.appendChild(token);
+  if(tokenIdx>=CELLS_N||tokenIdx<0) tokenIdx=0;
+  placeToken(tokenIdx,false);
+  highlightHere();
+  if(!trailHist.length) trailHist=[tokenIdx];
+  renderFriends();
+  renderRanks();
+  // 주사위 3D 큐브 생성
+  buildDie(document.getElementById('d1')); buildDie(document.getElementById('d2'));
+  // 중앙 패널
+  const all=doneSet.size, rk=curRank(all);
+  document.getElementById('rankName').textContent=rk.t;
+  document.getElementById('rankLv').textContent='Lv.'+rk.lv;
+  const lvDone=lvMs.filter(m=>doneSet.has(m.no)).length;
+  document.getElementById('cBig').textContent=curLevel+'권';
+  document.getElementById('cCnt').textContent=`${lvDone} / 30`;
+  document.getElementById('cBar').style.width=(lvDone/30*100)+'%';
+}
+function placeToken(idx,hop){
+  const {left,top}=posOf(idx);
+  token.style.left=(left + TILE/2 - 20)+'px';
+  token.style.top=(top + TILE/2 - 20)+'px';
+  if(hop){ token.classList.remove('hop'); void token.offsetWidth; token.classList.add('hop'); }
+}
+function highlightHere(){
+  [...document.querySelectorAll('.tile')].forEach(t=>t.classList.remove('here'));
+  const t=document.querySelector('.tile[data-idx="'+tokenIdx+'"]'); if(t) t.classList.add('here');
+}
+/* 🧑‍🤝‍🧑 친구 피규어 — 5미션마다 1명 해제(컬러·따라다님), 그 전엔 주사위 주변 흑백 */
+const FRIENDS=6;
+const FRIEND_NAMES=['독수리 모험가','사자 학자','탐험견 대원','고양이 탐정','스카프 돌고래','거북이 탐험가'];
+function friendImg(i){ return '/images/수행평가퀘스트/friend'+(i+1)+'.png'; }
+let trailHist=[];
+function showFriendGet(k){
+  const ov=document.createElement('div'); ov.className='fget-ov';
+  ov.innerHTML=`<div class="fget-card">
+    <div class="fget-rays"></div>
+    <div class="fget-title">🎉 새 친구 획득!</div>
+    <div class="fget-img"><img src="${friendImg(k)}" alt=""></div>
+    <div class="fget-name">${FRIEND_NAMES[k]||'새 친구'}</div>
+    <div class="fget-sub">이제 나를 따라다녀요!  (${k+1} / 6)</div>
+    <button class="fget-btn" onclick="this.closest('.fget-ov').remove()">확인</button>
+  </div>`;
+  document.body.appendChild(ov);
+  const card=ov.querySelector('.fget-card');
+  for(let i=0;i<14;i++){ const s=document.createElement('div'); s.className='fget-sparkle';
+    s.textContent=['✨','⭐','💫','🌟'][i%4];
+    s.style.left=(50+(Math.random()*74-37))+'%'; s.style.top=(44+(Math.random()*52-26))+'%';
+    s.style.fontSize=(12+Math.random()*16)+'px'; s.style.animationDelay=(Math.random()*0.5)+'s';
+    card.appendChild(s);
+  }
+  requestAnimationFrame(()=>ov.classList.add('on'));
+}
+function unlockedCount(){ const d=MISSIONS.filter(m=>m.level===curLevel&&doneSet.has(m.no)).length; return Math.min(FRIENDS, Math.floor(d/5)); }
+function placeAt(el, idx){ const {left,top}=posOf(idx); el.style.left=(left+TILE/2-20)+'px'; el.style.top=(top+TILE/2-20)+'px'; }
+function positionFollowers(){
+  document.getElementById('board').querySelectorAll('.follower').forEach(el=>{
+    const k=+el.dataset.k; const idx=(trailHist.length>k)?trailHist[k]:tokenIdx; placeAt(el, idx);
+  });
+}
+function renderFriends(){
+  const U=unlockedCount();
+  const ring=document.getElementById('fring');
+  if(ring){ ring.innerHTML=''; const R=152;
+    for(let i=0;i<FRIENDS;i++){
+      if(i<U) continue;                       // 해제된 친구는 보드에서 따라다님
+      const ang=(i/FRIENDS)*Math.PI*2 - Math.PI/2;
+      const el=document.createElement('div'); el.className='fslot';
+      el.style.left=(Math.cos(ang)*R)+'px'; el.style.top=(Math.sin(ang)*R)+'px'; el.style.animationDelay=(i*0.3)+'s';
+      el.innerHTML=`<img src="${friendImg(i)}" alt=""><span class="lock">🔒</span>`;
+      ring.appendChild(el);
+    }
+  }
+  const board=document.getElementById('board');
+  [...board.querySelectorAll('.follower')].forEach(e=>e.remove());
+  for(let k=0;k<U;k++){
+    const el=document.createElement('div'); el.className='follower'; el.dataset.k=k;
+    el.innerHTML=`<div class="sh"></div><div class="fp"><img src="${friendImg(k)}" alt=""></div>`;
+    board.appendChild(el);
+  }
+  positionFollowers();
+}
+// 🎲 3D 주사위 큐브
+const PIPS={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
+const FACE_ROT={1:{rx:0,ry:0},2:{rx:-90,ry:0},3:{rx:0,ry:-90},4:{rx:0,ry:90},5:{rx:90,ry:0},6:{rx:0,ry:180}};
+function buildDie(dieEl){
+  if(!dieEl || dieEl.querySelector('.cube')) return;
+  const cube=document.createElement('div'); cube.className='cube';
+  for(let v=1;v<=6;v++){ const f=document.createElement('div'); f.className='cf f'+v;
+    for(let i=1;i<=9;i++){ const p=document.createElement('span'); p.className='p'; if(!PIPS[v].includes(i)) p.style.visibility='hidden'; f.appendChild(p); }
+    cube.appendChild(f);
+  }
+  dieEl.appendChild(cube); dieEl._cube=cube;
+  cube.style.transform='rotateX(-16deg) rotateY(22deg)';
+}
+// 진짜 주사위처럼: 공중에 던져져 굴러 떨어지며 점점 느려지다 멈춤(rAF)
+function easeOutCubic(p){ return 1-Math.pow(1-p,3); }
+function throwY(p){ // 포물선 + 바운스 2회(점점 작게)
+  const segs=[[0,0.52,150],[0.52,0.78,52],[0.78,0.92,18],[0.92,1,0]];
+  for(const s of segs){ if(p>=s[0]&&p<=s[1]){ const q=(p-s[0])/(s[1]-s[0]); return -s[2]*Math.sin(Math.PI*q); } }
+  return 0;
+}
+function animDie(cube, val, cb){
+  const base=FACE_ROT[val];
+  const spinX=360*(2+Math.floor(Math.random()*3));   // 2~4바퀴(정확히 face 안착)
+  const spinY=360*(2+Math.floor(Math.random()*3));
+  const tx=base.rx - spinX, ty=base.ry - spinY, driftX=(Math.random()*30-15);
+  const dur=1150+Math.random()*220, t0=performance.now();
+  (function frame(now){
+    const p=Math.min(1,(now-t0)/dur), e=easeOutCubic(p);
+    const rx=tx*e, ry=ty*e, yy=throwY(p), xx=driftX*e;
+    cube.style.transform=`translate(${xx}px,${yy}px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+    if(p<1) requestAnimationFrame(frame);
+    else { cube.style.transform=`translate(${driftX}px,0) rotateX(${base.rx}deg) rotateY(${base.ry}deg)`; if(cb) cb(); }
+  })(performance.now());
+}
+function toast(msg){ let el=document.getElementById('toast'); if(!el){ el=document.createElement('div'); el.id='toast'; document.body.appendChild(el);} el.textContent=msg; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),1900); }
+function roll(){
+  if(rolling) return;
+  const lvMs=MISSIONS.filter(m=>m.level===curLevel).sort((a,b)=>a.no-b.no);
+  if(lvMs.every(m=>doneSet.has(m.no))){ toast('이 권의 미션을 모두 완료했어요! 🎉 다음 권으로 가보세요'); return; }
+  rolling=true; const btn=document.getElementById('rollBtn'); if(btn) btn.disabled=true;
+  const c1=document.getElementById('d1')._cube, c2=document.getElementById('d2')._cube;
+  const d1=1+Math.floor(Math.random()*6), d2=1+Math.floor(Math.random()*6);
+  let fin=0; const after=()=>{ if(++fin===2){ toast('🎲 '+d1+' + '+d2+' = '+(d1+d2)+'칸 이동!'); setTimeout(()=>moveSteps(d1+d2), 320); } };
+  animDie(c1,d1,after); animDie(c2,d2,after);
+}
+function moveSteps(n){
+  let left=n;
+  (function step(){
+    if(left<=0){ onLand(); return; }
+    trailHist.unshift(tokenIdx); if(trailHist.length>12) trailHist.pop();
+    tokenIdx=(tokenIdx+1)%CELLS_N;
+    placeToken(tokenIdx,true); highlightHere(); positionFollowers();
+    left--; setTimeout(step, 290);
+  })();
+}
+function onLand(){
+  const cell=CELLS[tokenIdx];
+  const b=document.getElementById('rollBtn');
+  if(cell.type==='event'){
+    rolling=false; if(b) b.disabled=false;
+    setTimeout(()=>openEvent(cell,tokenIdx,true), 220);
+    return;
+  }
+  const m=cell.m;
+  if(doneSet.has(m.no)){
+    toast('이미 완료한 칸! 다시 주사위를 굴려요 🎲'); rolling=false;
+    setTimeout(()=>{ if(b) b.disabled=false; roll(); }, 900);
+  } else {
+    rolling=false; if(b) b.disabled=false;
+    setTimeout(()=>openMission(m,tokenIdx), 220);
+  }
+}
+function openEvent(cell, idx, landed){
+  const ev=cell.ev; visitedEv.add(cell.ei); saveEv();
+  const tile=document.querySelector('.tile[data-idx="'+idx+'"]'); if(tile) tile.classList.add('visited');
+  const actLabel = (landed&&ev.act==='reroll')?'🎲 한 번 더 굴리기' : (landed&&ev.act==='advance2')?'⏩ 2칸 전진' : '확인';
+  const onclickAttr = (landed&&ev.act) ? `closeOv();evAct('${ev.act}')` : 'closeOv()';
+  document.getElementById('mcard').innerHTML=`<button class="mx" onclick="closeOv()">×</button>
+    <div style="text-align:center">
+      <div style="font-size:52px;line-height:1;margin:4px 0 8px">${ev.ic}</div>
+      <h2 style="margin:0 0 10px">🎉 이벤트 · ${ev.t}</h2>
+      <div style="font-size:14px;color:#dcc9ff;line-height:1.7;background:rgba(176,107,255,.12);border:1px solid rgba(176,107,255,.4);border-radius:12px;padding:14px 16px;margin:2px 0 16px">${ev.d}</div>
+      <button class="btn p" onclick="${onclickAttr}">${actLabel}</button>
+    </div>`;
+  document.getElementById('ov').classList.add('on');
+}
+function evAct(act){
+  if(act==='reroll'){ setTimeout(roll, 320); }
+  else if(act==='advance2'){ rolling=true; const b=document.getElementById('rollBtn'); if(b) b.disabled=true; setTimeout(()=>moveSteps(2), 320); }
+}
+window.evAct=evAct; window.openEvent=openEvent;
+document.getElementById('rollBtn').onclick=roll;
+function openMission(m,idx){
+  const done=doneSet.has(m.no);
+  document.getElementById('mcard').innerHTML=`<button class="mx" onclick="closeOv()">×</button>
+    <div class="mtop"><span class="msub">${SUB_IC[m.subject]||''} ${m.subject}</span><span class="mtype">${TYPE_IC[m.type]||''} ${m.type.replace('(교과 내용)','')}</span></div>
+    <h2>미션 ${m.no}. ${m.topic}</h2>
+    <div class="guide">🧭 <b>과제 방향</b><br>${m.guide||'자유롭게 작성해 보세요.'}</div>
+    <div class="wlabel">✍️ 내 글쓰기</div>
+    <textarea id="wtext" placeholder="가이드 단계를 따라 글을 작성해요…">${localStorage.getItem('suhaeng_b3_text_'+m.no)||''}</textarea>
+    <div class="mact"><button class="btn g" onclick="closeOv()">닫기</button>
+      <button class="btn p" onclick="finish(${m.no})">${done?'✔ 완료됨 · 다시 저장':'제출하고 전진(데모)'}</button></div>`;
+  document.getElementById('ov').classList.add('on');
+}
+function finish(no){
+  const before=unlockedCount();
+  const text=document.getElementById('wtext').value;
+  localStorage.setItem('suhaeng_b3_text_'+no, text);
+  // 📝 미션 채점(임시: 글 분량 기반 60~100점 — 추후 AI 채점으로 교체) → 누적
+  const pts=Math.max(60, Math.min(100, 58+Math.round((text||'').length/2)));
+  myScores[no]=pts; saveScores();
+  doneSet.add(no); save(); closeOv(); buildBoard();
+  const after=unlockedCount();
+  if(after>before){ setTimeout(()=>showFriendGet(after-1), 420); }   // 🎉 새 친구 획득 팝업
+  else toast('✔ 미션 완료! +'+pts+'점 (누적 '+myTotal().toLocaleString()+'점)');
+}
+function closeOv(){ document.getElementById('ov').classList.remove('on'); }
+document.getElementById('ov').addEventListener('click',e=>{ if(e.target.id==='ov') closeOv(); });
+</script>
+</body>
+</html>
