@@ -2449,6 +2449,15 @@
     .cbq-send:disabled { opacity: .5; cursor: default; }
 
     .cbq-hint { text-align: center; color: #8a95a6; font-size: 13px; margin-top: 40px; line-height: 1.7; }
+    /* ⭐ 자주 묻는 질문 BEST 10 */
+    .cbq-faq-intro { text-align: center; color: #64748b; font-size: 13px; line-height: 1.6; margin: 0 0 8px; }
+    .cbq-faq-title { font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 2px 8px; }
+    .cbq-faq-list { display: flex; flex-direction: column; gap: 5px; }
+    .cbq-faq-item { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 11px; padding: 5px 11px; font-family: inherit; font-size: 13px; font-weight: 600; color: #334155; line-height: 1.4; cursor: pointer; transition: background .15s, border-color .15s; }
+    .cbq-faq-item:hover, .cbq-faq-item:focus-visible { background: #eef6ff; border-color: #4a90d9; outline: none; }
+    .cbq-faq-num { flex: none; width: 21px; height: 21px; border-radius: 50%; background: #e6f0fb; color: #2f6fb3; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .cbq-faq-back { display: block; width: 100%; background: #fff; border: 1px solid #c9ddf2; color: #2f6fb3; border-radius: 10px; padding: 8px; margin: 0 0 9px; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .cbq-faq-back:hover { background: #eef6ff; }
     .cbq-hint .cbq-hint-emoji { font-size: 34px; display: block; margin-bottom: 10px; }
 
     .cbq-q-echo { text-align: right; margin: 6px 0 14px; }
@@ -2565,6 +2574,7 @@
         <div class="cbq-hint"><span class="cbq-hint-emoji">🐳</span>궁금한 점을 편하게 물어보세요.<br>비슷한 상담 답변을 찾아드려요.</div>
       </div>
       <div class="cbq-foot">
+        <button type="button" class="cbq-faq-back" id="cbqFaqBack" style="display:none;" onclick="cbqRenderHome()">← 자주 묻는 질문 BEST 10 보기</button>
         <div class="cbq-inrow">
           <textarea id="cbqInput" placeholder="예) 교재 주문은 어떻게 하나요?" rows="1"
             onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();cbqSearch();}"
@@ -2685,6 +2695,37 @@
       ov.style.display = 'flex';
     }
 
+    // ⭐ 자주 묻는 질문 BEST 10 — 센터 질문 로그 주제 기준 선정(2026-12-28). label=버튼 문구, q=지식베이스 등록 질문(정확히 일치해야 매칭이 정확함)
+    const CBQ_FAQ = [
+      { label: '교재 주문은 어디서 하고 배송은 얼마나 걸리나요?', q: '교재 주문은 어디서 하고, 배송은 얼마나 걸리나요?' },
+      { label: '자동과제부여는 어디서 설정하나요?', q: '자동과제부여는 정확히 어디서 어떻게 설정하나요?' },
+      { label: "시리즈를 부여했는데 '미부여'로 떠요", q: "시리즈를 부여했는데 학생 목록에는 '미부여'로 떠요." },
+      { label: '진단평가·LTI 결과는 어디서 확인하나요?', q: '진단평가와 LTI 문해성향 결과는 어디서 확인하나요?' },
+      { label: '진단평가를 종이 시험지로 출력할 수 있나요?', q: '진단평가를 종이 시험지로 출력해서 볼 수 있나요?' },
+      { label: '진단을 봤는데 우리 센터 목록에 안 떠요', q: '학생이 진단평가를 봤는데 우리 센터 목록에 안 떠요.' },
+      { label: '수업 동선은 어떻게 구성하면 좋나요?', q: '효율적인 수업 동선(교재+프로그램)은 어떻게 구성하나요?' },
+      { label: '매일비평은 어떤 방식으로 운영하나요?', q: '매일비평은 교재·프린트·온라인 중 어떤 방식으로 운영하는 게 좋나요?' },
+      { label: '창작도서 시즌1·2·3은 어떻게 다른가요?', q: '월간창작도서 시즌1·2·3은 어떻게 다른가요?' },
+      { label: '교사용 교재는 구매해야 하나요?', q: '교사용 교재는 구매해야 하나요?' }
+    ];
+    function cbqRenderHome() {
+      const box = document.getElementById('cbqResults');
+      box.innerHTML = '<div class="cbq-faq-intro">🐳 아래 질문을 누르거나, 궁금한 점을 직접 입력해 주세요.</div>'
+        + '<div class="cbq-faq-title">자주 묻는 질문 BEST 10</div><div class="cbq-faq-list">'
+        + CBQ_FAQ.map((f, i) => `<button type="button" class="cbq-faq-item" onclick="cbqAskFaq(${i})"><span class="cbq-faq-num">${i + 1}</span><span>${cbqEsc(f.label)}</span></button>`).join('')
+        + '</div>';
+      box.scrollTop = 0;
+      document.getElementById('cbqFaqBack').style.display = 'none';
+    }
+    function cbqAskFaq(i) {
+      if (!CBQ_FAQ[i] || document.getElementById('cbqSendBtn').disabled) return;
+      const input = document.getElementById('cbqInput');
+      input.value = CBQ_FAQ[i].q;
+      cbqSearch();       // 질문은 호출 즉시 읽힘
+      input.value = '';  // 다음 질문을 바로 입력할 수 있게 비움
+    }
+    cbqRenderHome();
+
     async function cbqSearch() {
       const input = document.getElementById('cbqInput');
       const q = (input.value || '').trim();
@@ -2737,6 +2778,7 @@
         box.innerHTML += `<div class="cbq-nores">검색 중 오류가 발생했어요.</div>`;
       } finally {
         btn.disabled = false;
+        document.getElementById('cbqFaqBack').style.display = 'block';  // 스크롤과 무관하게 입력창 위에 항상 노출
       }
     }
 
