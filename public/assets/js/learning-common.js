@@ -5091,3 +5091,30 @@
     installOverride();
   }
 })();
+
+/* ===== 성취기준 클릭 → 확대 모달 (전 단원 공용) ===== */
+(function(){
+  function closeAch(){ var m=document.getElementById('achModal'); if(m) m.classList.add('hidden'); }
+  function openAch(text){
+    var m=document.getElementById('achModal');
+    if(!m){
+      m=document.createElement('div'); m.id='achModal'; m.className='hidden';
+      m.innerHTML='<div class="ach-card"><button class="ach-close" aria-label="닫기">✕</button>'
+        +'<div class="ach-eyebrow">성취기준</div><div class="ach-text"></div></div>';
+      document.body.appendChild(m);
+      // 바깥 클릭 / 닫기 버튼으로 닫기 (카드 내부 클릭은 유지)
+      m.addEventListener('click', function(e){ if(e.target===m || (e.target.classList && e.target.classList.contains('ach-close'))) closeAch(); });
+    }
+    m.querySelector('.ach-text').textContent = text;
+    m.classList.remove('hidden');
+  }
+  // 위임 클릭: 성취기준 요소를 눌렀을 때
+  document.addEventListener('click', function(e){
+    var el = e.target.closest ? e.target.closest('.achievement-standard') : null;
+    if(!el) return;
+    var t=(el.textContent||'').trim();
+    if(t) openAch(t);
+  });
+  // ESC 로 닫기
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeAch(); });
+})();
