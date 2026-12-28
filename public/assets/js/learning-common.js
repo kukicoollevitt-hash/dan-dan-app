@@ -38,6 +38,15 @@
     (document.head || document.documentElement).appendChild(style);
   })();
 
+  /* ✍️ 서술형(5번) 입력칸은 항상 왼쪽 위부터 — 일부 단원(생물 온·핏·딥) HTML에
+     빈칸용 가운데 정렬이 .answer-box textarea에 섞여 있어 공용으로 교정 */
+  (function () {
+    const style = document.createElement('style');
+    style.id = 'bmn-essay-align-style';
+    style.textContent = '.answer-box textarea, textarea#q5 { text-align: left !important; }';
+    (document.head || document.documentElement).appendChild(style);
+  })();
+
   /* =========================================================
      📖 본문학습 지문/문제 독립 스크롤 (모의고사와 동일 UX)
      - 대상: .learning-layout(#tab-reading) — 전 문해단원 공통 구조 (지문 58% / 문제 42%)
