@@ -7923,12 +7923,12 @@ canvas[id^="confetti-canvas"] {
   <!-- 🥚 교과어휘 몽글 도감 진입 (월드컵 우측) — 전체 학생 오픈 -->
   <!-- 인트로 영상 생략 — 바로 게임 팝업 (인트로 복원 시 onclick="openMonggeulWithIntro()") -->
   <div class="mg-launcher" id="mgLauncher" onclick="openMonggeul()" title="교과어휘 몽글 도감 열기">
-    <img src="/images/교과어휘몽글이숨은도감찾기.png" alt="교과어휘 몽글이 숨은도감찾기">
+    <img src="/images/lite/monggeul_dogam.webp" alt="교과어휘 몽글이 숨은도감찾기">
   </div>
 
   <!-- 🎤 겨울학기 작사왕 고래 스티커 (전체 학생 · 클릭 시 작성 팝업) -->
   <div class="lyricist-sticker" id="lyricistSticker" onclick="openLyricistSticker()" title="겨울학기 작사왕 도전하기">
-    <img src="/images/겨울 크리스마스 작사왕 고래 스티커.png?v=20261202a" alt="겨울학기 작사왕 도전">
+    <img src="/images/lite/lyricist_winter.webp" alt="겨울학기 작사왕 도전">
     <span class="lyricist-sticker-tag">겨울작사왕</span>
   </div>
   <!-- 🎤 작사왕 작성 팝업 (iframe → /lyricist.html) -->
@@ -7983,7 +7983,7 @@ canvas[id^="confetti-canvas"] {
 
   <!-- 🍫 빼빼로데이 11.11 — 이벤트 바로가기 (마감 전까지 둥둥) -->
   <div class="pb-stick" id="pbStick" onclick="pbOpenForm()" title="빼빼로데이 11×11 꿈 이벤트 참여하기">
-    <img class="pb-sticker" src="/images/peppero_sticker.png" alt="11.11 빼빼로데이 이벤트" draggable="false">
+    <img class="pb-sticker" data-event-src="/images/peppero_sticker.png" alt="11.11 빼빼로데이 이벤트" draggable="false">
   </div>
 
   <!-- 월드컵 안내 영상 팝업 -->
@@ -7991,7 +7991,7 @@ canvas[id^="confetti-canvas"] {
     <div class="wb-video-box">
       <button class="wb-video-close" onclick="closeWbVideo()" title="닫기">✕</button>
       <div class="wb-video-title">🏆 어휘 월드컵 안내</div>
-      <video id="wbVideoPlayer" class="wb-video-player" controls autoplay muted playsinline preload="auto">
+      <video id="wbVideoPlayer" class="wb-video-player" controls muted playsinline preload="none">
         <source src="/images/브레인어휘월드컵영상(수정).mp4" type="video/mp4">
       </video>
       <div class="wb-video-actions">
@@ -8029,18 +8029,18 @@ canvas[id^="confetti-canvas"] {
 
   <!-- 🎄 크리스마스 이벤트 배너 (본사 테스트/김윤슬 전용) — 숨은도감 런처와 동일 크기, 코너 둥둥 -->
   <div id="santaEventBanner" class="santa-launcher" onclick="openSantaMonggeul()" title="산타 몽글이와 함께하는 크리스마스 — 문학블록팡팡">
-    <img src="/images/산타 몽글이와 함께하는 크리스마스 문학블록팡팡.png" alt="산타 몽글이와 함께하는 크리스마스 — 문학블록팡팡" draggable="false">
+    <img src="/images/lite/santa_blockpang.webp" alt="산타 몽글이와 함께하는 크리스마스 — 문학블록팡팡" draggable="false">
   </div>
 
   <!-- 🏆 12월 독서왕 선발전 트로피 (본사 테스트/김윤슬 전용 · 코너 둥둥) -->
   <div id="trophyReadingBanner" class="trophy-launcher" onclick="openTrophyReadingKing()" title="12월 독서왕 선발전 — 소나기">
-    <img src="/images/독서왕선발전트로피.png?v=20261113b" alt="12월 독서왕 선발전" draggable="false">
+    <img src="/images/lite/reading_trophy.webp" alt="12월 독서왕 선발전" draggable="false">
     <span class="trophy-tag">🏆 12월 독서왕</span>
   </div>
 
   <!-- 🏆 2027 KLC 전국 교과문해력 경시대회 아이콘 (본사 테스트/김윤슬 전용 · 랜덤 슬롯 둥둥) -->
   <div id="klcEventBanner" class="klc-launcher" onclick="location.href='/klc_dashboard_2027.html'" title="2027 KLC 전국 교과문해력 경시대회">
-    <img src="/images/exam2/브레인문해력_경시대회아이콘.png?v=20261126" alt="KLC 전국 교과문해력 경시대회" draggable="false">
+    <img src="/images/lite/klc_icon.webp" alt="KLC 전국 교과문해력 경시대회" draggable="false">
     <span class="klc-tag">🏆 KLC 경시대회</span>
   </div>
 
@@ -26578,6 +26578,48 @@ ${content}
     </div>
   </div>
 
+  <!-- ⏸️ 단원 창이 열려 있는 동안 뒤쪽 메인의 배경영상·반복 장식 애니메이션을 쉬게 함 (저사양 기기 부담 완화)
+       - 과제 갱신·접속 확인 등 기능 타이머는 건드리지 않음 / 되돌리기: MENU_PAUSE_BEHIND_UNIT = false -->
+  <script>
+    (function () {
+      const MENU_PAUSE_BEHIND_UNIT = true;
+      const modal = document.getElementById('unitModal');
+      if (!MENU_PAUSE_BEHIND_UNIT || !modal || !window.MutationObserver) return;
+      let on = false, anims = [], videos = [], timer = null;
+      // 단원 창 안쪽과 로딩 표시는 계속 움직여야 하므로 제외
+      const keep = function (el) { return !el || modal.contains(el) || !!el.closest('#loading-overlay'); };
+
+      function rest() {
+        if (document.getAnimations) document.getAnimations().forEach(function (a) {
+          try {
+            // 무한 반복 장식만 멈춤 — 팝업 등장 같은 1회성 효과는 그대로 끝까지 재생
+            if (a.playState !== 'running' || !a.effect || a.effect.getTiming().iterations !== Infinity) return;
+            if (keep(a.effect.target)) return;
+            a.pause(); anims.push(a);
+          } catch (e) {}
+        });
+        document.querySelectorAll('video').forEach(function (v) {
+          if (v.paused || !v.muted || keep(v)) return;
+          v.pause(); videos.push(v);
+        });
+      }
+      function wake() {
+        anims.forEach(function (a) { try { if (a.playState === 'paused') a.play(); } catch (e) {} });
+        videos.forEach(function (v) { if (v.isConnected && v.paused) v.play().catch(function () {}); });
+        anims = []; videos = [];
+      }
+      // 여닫는 경로가 여러 곳(X·ESC·비평·완료 후 자동닫기)이라 창의 실제 표시 상태를 기준으로 판단
+      function sync() {
+        const open = modal.classList.contains('show');
+        if (open === on) return;
+        on = open; clearTimeout(timer);
+        if (open) { rest(); timer = setTimeout(rest, 2500); } else wake();
+      }
+      new MutationObserver(sync).observe(modal, { attributes: true, attributeFilter: ['class'] });
+      sync();
+    })();
+  </script>
+
   <!-- AI 챗봇 플로팅 버튼 -->
   <div class="ai-chatbot-floating-btn" id="aiChatbotBtn">
     <div class="ai-chatbot-speech-bubble">...</div>
@@ -31316,7 +31358,7 @@ ${content}
   <div id="hwEventOverlay" onclick="if(event.target===this)hwCloseEvent()" style="display:none; position:fixed; inset:0; z-index:100000; background:rgba(20,10,35,0.78); align-items:center; justify-content:center; padding:16px;">
     <div style="position:relative; max-width:400px; width:100%; max-height:92vh; overflow-y:auto; background:#2a1545; border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,0.5);">
       <button onclick="hwCloseEvent()" style="position:absolute; top:10px; right:10px; z-index:2; width:34px; height:34px; border:none; border-radius:50%; background:rgba(0,0,0,0.55); color:#fff; font-size:18px; cursor:pointer;">×</button>
-      <video src="/images/브레인문해력_할로윈이벤트_web.mp4" autoplay muted loop playsinline webkit-playsinline style="width:100%; display:block; border-radius:20px 20px 0 0;"></video>
+      <video data-event-src="/images/브레인문해력_할로윈이벤트_web.mp4" autoplay muted loop playsinline webkit-playsinline style="width:100%; display:block; border-radius:20px 20px 0 0;"></video>
       <div style="padding:14px 16px 16px; text-align:center;">
         <button onclick="hwOpenForm()" style="width:100%; padding:15px; border:none; border-radius:14px; background:linear-gradient(135deg,#ff9a2e,#ff6b35); color:#fff; font-size:18px; font-weight:900; cursor:pointer; letter-spacing:2px; box-shadow:0 6px 18px rgba(255,122,40,0.45);">🎃 참여하기</button>
         <div style="margin-top:10px; font-size:12.5px; font-weight:700; color:#ffb340;">🗓️ 10월 30일(금) 밤 10시 30분 마감</div>
@@ -31442,6 +31484,7 @@ ${content}
 
     document.addEventListener('DOMContentLoaded', function() {
       if (Date.now() > HW_EVENT_DEADLINE) return; // 마감 후에는 팝업·호박 미노출
+      document.querySelectorAll('#hwEventOverlay [data-event-src]').forEach(function(el){ el.src = el.dataset.eventSrc; }); // 행사 기간에만 내려받기
 
       // 🎃 둥둥 호박 — 야생 알처럼 랜덤 슬롯 배치 (마감 전까지 항상 노출)
       const pk = document.getElementById('hwPumpkin');
@@ -31471,7 +31514,7 @@ ${content}
   <div id="pbIntroOverlay" onclick="if(event.target===this)pbCloseIntro()" style="display:none; position:fixed; inset:0; z-index:100000; background:rgba(60,20,40,0.78); align-items:center; justify-content:center; padding:16px;">
     <div style="position:relative; max-width:420px; width:100%; max-height:92vh; overflow-y:auto; background:#fff0f5; border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,0.5);">
       <button onclick="pbCloseIntro()" style="position:absolute; top:10px; right:10px; z-index:2; width:34px; height:34px; border:none; border-radius:50%; background:rgba(0,0,0,0.45); color:#fff; font-size:18px; cursor:pointer;">×</button>
-      <img src="/images/peppero_11_event.png?v=20261105b" alt="빼빼로데이 11.11 꿈을 잇는 마법의 빼빼로" style="width:100%; display:block; border-radius:20px 20px 0 0;">
+      <img data-event-src="/images/peppero_11_event.png?v=20261105b" alt="빼빼로데이 11.11 꿈을 잇는 마법의 빼빼로" style="width:100%; display:block; border-radius:20px 20px 0 0;">
       <div style="padding:14px 16px 16px; text-align:center;">
         <button onclick="pbOpenForm()" style="width:100%; padding:15px; border:none; border-radius:14px; background:linear-gradient(135deg,#ec568a,#b83268); color:#fff; font-size:18px; font-weight:900; cursor:pointer; letter-spacing:1px; box-shadow:0 6px 18px rgba(236,86,138,0.45);">🍫 참여하기</button>
         <div style="margin-top:10px; font-size:12.5px; font-weight:700; color:#c2316b;">🗓️ 11월 11일(수) 밤 11시 59분 마감</div>
@@ -31769,6 +31812,7 @@ ${content}
 
     document.addEventListener('DOMContentLoaded', function() {
       if (Date.now() > PB_EVENT_DEADLINE) return; // 마감 후에는 팝업·바로가기 미노출
+      document.querySelectorAll('#pbStick [data-event-src], #pbIntroOverlay [data-event-src]').forEach(function(el){ el.src = el.dataset.eventSrc; }); // 행사 기간에만 내려받기
 
       // 🍫 둥둥 빼빼로 — 랜덤 슬롯 배치 (마감 전까지 항상 노출)
       const pb = document.getElementById('pbStick');
