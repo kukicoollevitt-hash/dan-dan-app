@@ -482,6 +482,10 @@
   .lessonwrap{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;
     background:linear-gradient(180deg,#0e1320,#0a0e18)}
   .lessonwrap.on{display:flex}
+  /* ⏸️ 학습창이 화면을 덮는 동안 가려진 사무실 장식은 쉬게 함 (저사양 기기 부담 완화) */
+  body.office-rest #clueField{display:none}   /* 날아가던 편지도 즉시 정지 (닫으면 다시 그려짐) */
+  body.office-rest .lvchar::before, body.office-rest .lvchar img, body.office-rest .cpara-mq,
+  body.office-rest .clue-env .env, body.office-rest .clue-env .env::before, body.office-rest .clue-env .env::after{animation-play-state:paused!important}
   .lesson-head{display:flex;align-items:center;gap:12px;flex:0 0 auto;
     padding:clamp(12px,1.8vw,20px) clamp(14px,2.4vw,28px);
     border-bottom:1px solid rgba(244,183,64,.3);background:rgba(18,24,38,.92)}
@@ -1212,7 +1216,7 @@
 <body>
 
   <!-- 풀스크린 배경 영상 (사무실 전체) -->
-  <video id="bgVideo" src="/images/수해력명탐정/수해력명탐정_내부메인영상.mp4?v=20261220" autoplay loop muted playsinline></video>
+  <video id="bgVideo" src="/images/lite/suhae_office_bg.mp4" poster="/images/lite/suhae_office_bg.webp" autoplay loop muted playsinline></video>
   <div class="scrim"></div>
 
   <!-- 떠다니는 단서(편지) 레이어 -->
@@ -1429,7 +1433,7 @@
     var html = '<div class="lvchar">'
       + '<div class="char-stage" id="charStage">'
       +   '<div class="char-bubble" id="charBubble"></div>'
-      +   '<img src="/images/수해력명탐정/레벨'+AL.id+'고래탐정.png?v=20261220" alt="'+AL.nm+'" draggable="false">'
+      +   '<img src="/images/lite/suhae_whale_'+AL.id+'.webp" alt="'+AL.nm+'" draggable="false">'
       + '</div>'
       + '<div class="detective-plate">'
       +   '<span class="dp-name">🔍 '+AL.nm+(idTail ? ' '+idTail : '')+'</span>'
@@ -13383,7 +13387,7 @@
       roamEnv(el);
       if (!done){
         (function(node){
-          var t = setInterval(function(){ if(!document.hidden) roamEnv(node); }, 5000 + Math.random()*3000);
+          var t = setInterval(function(){ if(!document.hidden && !document.body.classList.contains('office-rest')) roamEnv(node); }, 5000 + Math.random()*3000);
           _clueTimers.push(t);
         })(el);
       }
@@ -13418,7 +13422,7 @@
     var AL = curLevel();
     _runner = document.createElement('div');
     _runner.className = 'char-runner';
-    _runner.innerHTML = '<img src="/images/수해력명탐정/레벨'+AL.id+'고래탐정.png?v=20261220" alt="">';
+    _runner.innerHTML = '<img src="/images/lite/suhae_whale_'+AL.id+'.webp" alt="">';
     _runner.style.left = startX + 'px'; _runner.style.top = startY + 'px';
     document.body.appendChild(_runner);
 
@@ -13696,6 +13700,19 @@
   }
 
   function notifyParent(type){ try{ if (window.parent && window.parent !== window) window.parent.postMessage({ suhae:type }, '*'); }catch(e){} }
+
+  // ⏸️ 학습창 열림 → 뒤쪽 사무실(배경영상·편지·캐릭터) 쉬기 / 닫힘 → 다시 움직임. 되돌리기: REST_OFFICE = false
+  (function(){
+    var REST_OFFICE = true, wrap = document.getElementById('lessonWrap'), v = document.getElementById('bgVideo');
+    if (!REST_OFFICE || !wrap || !window.MutationObserver) return;
+    new MutationObserver(function(){
+      var on = wrap.classList.contains('on');
+      if (on === document.body.classList.contains('office-rest')) return;
+      document.body.classList.toggle('office-rest', on);
+      if (!v) return;
+      if (on) v.pause(); else { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+    }).observe(wrap, { attributes:true, attributeFilter:['class'] });
+  })();
 
   function openLesson(){
     var data = getCaseData(activeLevel, caseIdx);

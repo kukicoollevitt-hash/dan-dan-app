@@ -417,6 +417,10 @@
   /* 학습 중엔 게임 레티클 숨기고 시스템 커서 복원 */
   html.learning .reticle{display:none!important}
   html.learning, html.learning *{cursor:auto!important}
+  /* ⏸️ 학습창이 덮고 있는 동안 뒤쪽 우주·조종석 장식은 쉬게 함 (저사양 기기 부담 완화) */
+  html.learning body::before, html.learning body::after,
+  html.learning body > *:not(.learn-ov), html.learning body > *:not(.learn-ov)::before, html.learning body > *:not(.learn-ov)::after,
+  html.learning body > *:not(.learn-ov) *, html.learning body > *:not(.learn-ov) *::before, html.learning body > *:not(.learn-ov) *::after{animation-play-state:paused!important}
 
   /* ===== 🔤 어휘 관문 팝업 ===== */
   .voc-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
@@ -766,7 +770,8 @@ const STU={ name:_q.get('name')||'', grade:_q.get('grade')||'', center:_q.get('c
 function setPilot(){ const el=document.getElementById('pilotName'); if(!el) return;
   el.textContent = (STU.grade||STU.name) ? ('👨‍🚀 '+[STU.grade,STU.name].filter(Boolean).join(' ')) : 'NAV-LOCK · 지구 궤도'; }
 let _saveT=null;
-function saveProgress(){ if(!STU.grade||!STU.name) return; clearTimeout(_saveT);
+let _progReady=false;   // 서버 진도를 받기 전에는 저장·단원 입장 금지(빈 진도로 덮어쓰기 방지)
+function saveProgress(){ if(!_progReady) return; if(!STU.grade||!STU.name) return; clearTimeout(_saveT);
   _saveT=setTimeout(()=>{ const done=[]; ERA_SET.forEach(E=>E.dests.forEach(d=>{ if(d.done) done.push(E.id+':'+d.k); }));
     fetch('/api/worldhist/progress',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({grade:STU.grade,name:STU.name,center:STU.center,data:{wallet,ammo,eraIdx,done,bonus:[...bonusSet]}})}).catch(()=>{}); },1200); }
@@ -1222,7 +1227,11 @@ function draw(){
   drawSats(); drawPlanes(); drawMyPlanets();
 }
 
+// ⏸️ 단원 학습창이 열려 있으면 가려진 지구본 그리기를 쉬고 0.25초마다 닫혔는지만 확인. 되돌리기: REST_GLOBE = false
+const REST_GLOBE=true;
 function tick(ts){
+  if(REST_GLOBE && !flying && document.documentElement.classList.contains('learning')){
+    _lastTs=0; setTimeout(()=>requestAnimationFrame(tick),250); return; }
   nowTs=ts; cloudOff=(cloudOff+0.04)%360;   // 구름 표류
   // 프레임 시간 측정 → 저사양 자동 적응(히스테리시스로 떨림 방지). 비행·드래그 중엔 미조정
   if(_lastTs){ const dt=ts-_lastTs;
@@ -1262,7 +1271,7 @@ function whUnlocked(i){
   try{ return whGetRelearn(DEST[0].k[0]).includes(DEST[i] && DEST[i].k); }catch(e){ return false; }   // 재학습 단원은 열어둠
 }
 // 🔤 핀/목록 클릭 진입점: (관문 ON일 때) '어휘 관문' 통과 후 본문 진입
-function flyTo_(i){ if(flying) return; if(document.querySelector('.voc-ov')) return;
+function flyTo_(i){ if(!_progReady) return; if(flying) return; if(document.querySelector('.voc-ov')) return;
   if(!whUnlocked(i)){ if(typeof whInfo==='function') whInfo('잠긴 단원이에요','앞 단원을 먼저 완료하면 이 단원이 열려요! 🔒','🔒'); return; }  // 순차 잠금
   if(DEST[i] && DEST[i].done){ _diveToUnit(i); return; }   // ✅ 완료 단원 → 어휘 관문 생략, 바로 본문
   if(!VOCAB_GATE_ON){ _diveToUnit(i); return; }   // 검수 모드: 어휘 건너뛰고 바로 본문
@@ -2075,7 +2084,13 @@ function confetti(){const cols=['#ffcf5c','#ff5d6c','#7fd4ff','#3fae84','#a78bfa
 
 // (우주 배경은 전부 CSS로 처리 — 캔버스 제거)
 
-(async()=>{ setPilot(); await loadProgress(); buildEraPop(); wireSwitches(); updateAmmo(); setEra(eraIdx||0); requestAnimationFrame(tick); whLoadPresence();
+(async()=>{ setPilot();
+  if(DEST[0]) rot=((DEST[0].lon%360)+360)%360;
+  requestAnimationFrame(tick);                      // ⚡ 진도를 기다리지 않고 지구본부터 표시
+  await loadProgress(); _progReady=true;
+  const _r=rot; buildEraPop(); wireSwitches(); updateAmmo(); setEra(eraIdx||0);
+  if(!eraIdx) rot=_r;                               // 같은 시대면 돌던 위치 그대로 이어감
+  whLoadPresence();
   // 관리자 페이지에서 리포트/단원평가 기록 바로 열기 (?ao=report / ?ao=exam)
   const _ao=_q.get('ao');
   if(_ao==='report') setTimeout(()=>{ try{ openMyReport(); }catch(e){} }, 500);
