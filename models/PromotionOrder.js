@@ -40,7 +40,10 @@ const promotionItemSchema = new mongoose.Schema({
   subtotal: {
     type: Number,
     default: 0
-  }
+  },
+  // 품목별 처리 체크 (품목마다 업체가 달라 관리자가 개별 표시)
+  checked: { type: Boolean, default: false },
+  checkedAt: { type: Date, default: null }
 });
 
 // 홍보몰 신청 메인 스키마
@@ -84,7 +87,8 @@ const promotionOrderSchema = new mongoose.Schema({
 
   status: {
     type: String,
-    enum: ['신청완료', '확인중', '제작중', '발송완료', '취소'],
+    // '확인중'은 '결제완료'로 문구 변경되기 전의 옛 기록용 (화면에는 결제완료로 표시)
+    enum: ['신청완료', '결제완료', '확인중', '제작중', '발송완료', '취소'],
     default: '신청완료'
   },
 

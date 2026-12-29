@@ -6183,6 +6183,27 @@ app.put("/api/promotion-orders/:id", async (req, res) => {
   }
 });
 
+// ✅ 홍보몰 신청 품목별 체크 저장 (품목마다 업체가 달라 개별 표시)
+app.put("/api/promotion-orders/:id/items/:itemId/check", requireSuperOrTextbook, async (req, res) => {
+  try {
+    const { id, itemId } = req.params;
+    const checked = req.body.checked === true;
+    // 해당 품목만 갱신 → 여러 명이 동시에 다른 품목을 체크해도 서로 덮어쓰지 않음
+    const order = await PromotionOrder.findOneAndUpdate(
+      { _id: id, "items._id": itemId },
+      { $set: { "items.$.checked": checked, "items.$.checkedAt": checked ? new Date() : null } },
+      { new: true }
+    );
+    if (!order) {
+      return res.status(404).json({ ok: false, message: "신청 품목을 찾을 수 없습니다." });
+    }
+    res.json({ ok: true, order });
+  } catch (err) {
+    console.error("❌ 홍보몰 품목 체크 오류:", err);
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 // ✅ 홍보몰 신청 삭제
 app.delete("/api/promotion-orders/:id", async (req, res) => {
   try {

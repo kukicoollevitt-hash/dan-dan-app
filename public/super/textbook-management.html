@@ -143,6 +143,12 @@
       padding-top: 10px;
     }
 
+    /* 홍보물 품목별 체크 */
+    .items-table .item-check-cell { width: 52px; text-align: center; }
+    .item-check-cell label { display: inline-flex; padding: 4px 8px; cursor: pointer; }
+    .item-check-cell input { width: 18px; height: 18px; cursor: pointer; accent-color: #16a34a; }
+    .items-table tr.item-checked td { background: #f0fdf4; }
+
     /* 상태 토글 버튼 */
     .status-actions {
       display: flex; gap: 8px; flex-wrap: wrap;
@@ -550,7 +556,7 @@
         <div class="filters" id="promoFilters">
           <button class="filter-btn active" data-pfilter="all">전체</button>
           <button class="filter-btn" data-pfilter="신청완료">신청완료</button>
-          <button class="filter-btn" data-pfilter="확인중">확인중</button>
+          <button class="filter-btn" data-pfilter="결제완료">결제완료</button>
           <button class="filter-btn" data-pfilter="제작중">제작중</button>
           <button class="filter-btn" data-pfilter="발송완료">발송완료</button>
           <button class="filter-btn" data-pfilter="취소">취소</button>
@@ -1267,7 +1273,12 @@
     loadInventory();
 
     // ============ 🛍️ 홍보물 신청 내역 탭 ============
-    const PROMO_STATUSES = ['신청완료','확인중','제작중','발송완료','취소'];
+    const PROMO_STATUSES = ['신청완료','결제완료','제작중','발송완료','취소'];
+    // 옛 기록의 '확인중'은 '결제완료'로 표시 (문구 변경)
+    function promoStatusOf(o) {
+      const st = o.status || '신청완료';
+      return st === '확인중' ? '결제완료' : st;
+    }
     let promoOrders = [];
     let promoFilter = 'all';
     let promoSearch = '';
@@ -1282,7 +1293,7 @@
 
     function promoApplyFilter(list) {
       if (promoFilter === 'all') return list;
-      return list.filter(o => (o.status || '신청완료') === promoFilter);
+      return list.filter(o => promoStatusOf(o) === promoFilter);
     }
     function promoApplySearch(list) {
       const q = promoSearch.trim().normalize('NFC').toLowerCase();
@@ -1317,7 +1328,8 @@
 
     function renderPromoRow(o, idx) {
       const itemsRows = (o.items || []).map(it => `
-        <tr>
+        <tr class="${it.checked ? 'item-checked' : ''}">
+          <td class="item-check-cell"><label><input type="checkbox" ${it.checked ? 'checked' : ''} aria-label="${escapeHtml(it.itemName)} 체크" onchange="setPromoItemCheck('${o._id}','${it._id}',this)"></label></td>
           <td>${escapeHtml(it.categoryName)}</td>
           <td>${escapeHtml(it.itemName)}</td>
           <td>${it.quantity}개</td>
@@ -1325,7 +1337,7 @@
           <td>${fmtMoney((it.quantity||0)*(it.unitPrice||0))}</td>
         </tr>`).join('');
       const statusBtns = PROMO_STATUSES.map(st =>
-        `<button class="status-btn ${(o.status||'신청완료')===st ? 'on':''}" onclick="setPromoStatus('${o._id}','${st}')">${st}</button>`
+        `<button class="status-btn ${promoStatusOf(o)===st ? 'on':''}" onclick="setPromoStatus('${o._id}','${st}')">${st}</button>`
       ).join('');
       return `
         <div class="order-row" data-pid="${o._id}">
@@ -1337,7 +1349,7 @@
             <div class="col-branch">${escapeHtml(o.branchName)}</div>
             <div class="col-name">${escapeHtml(o.applicantName)} · ${escapeHtml(o.phone)}</div>
             <div class="col-amount">${fmtMoney(o.totalAmount)}</div>
-            <div class="col-badges">${promoStatusBadge(o.status)}</div>
+            <div class="col-badges">${promoStatusBadge(promoStatusOf(o))}</div>
             <div class="col-date">${fmtDate(o.createdAt)}</div>
             <div class="toggle-icon">▶</div>
           </div>
@@ -1351,12 +1363,12 @@
               ${o.memo ? `<div class="detail-item full"><span class="label">메모:</span><span class="value">${escapeHtml(o.memo)}</span></div>` : ''}
             </div>
             <table class="items-table">
-              <thead><tr><th>분류</th><th>품목</th><th>수량</th><th>단가</th><th>소계</th></tr></thead>
+              <thead><tr><th class="item-check-cell">체크</th><th>분류</th><th>품목</th><th>수량</th><th>단가</th><th>소계</th></tr></thead>
               <tbody>${itemsRows}</tbody>
               <tfoot>
-                <tr><td colspan="4">품목 합계</td><td>${fmtMoney(o.subtotalAmount)}</td></tr>
-                <tr><td colspan="4">부가세(10%)</td><td>${fmtMoney(o.vatAmount)}</td></tr>
-                <tr><td colspan="4">총액 (${o.totalQuantity || 0}개)</td><td>${fmtMoney(o.totalAmount)}</td></tr>
+                <tr><td colspan="5">품목 합계</td><td>${fmtMoney(o.subtotalAmount)}</td></tr>
+                <tr><td colspan="5">부가세(10%)</td><td>${fmtMoney(o.vatAmount)}</td></tr>
+                <tr><td colspan="5">총액 (${o.totalQuantity || 0}개)</td><td>${fmtMoney(o.totalAmount)}</td></tr>
               </tfoot>
             </table>
             <div class="status-actions">${statusBtns}
@@ -1404,6 +1416,29 @@
           if (wasExpanded) { const r = document.querySelector(`.order-row[data-pid="${id}"]`); if (r) r.classList.add('expanded'); }
         }
       } catch (err) { alert('통신 오류: ' + err.message); }
+    }
+
+    // 품목별 체크 → 서버 저장 (실패하면 체크를 원래대로 되돌림)
+    async function setPromoItemCheck(orderId, itemId, box) {
+      const checked = box.checked;
+      box.disabled = true;
+      try {
+        const res = await fetch(`/api/promotion-orders/${orderId}/items/${itemId}/check`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ checked })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.message || '저장 실패');
+        const order = promoOrders.find(o => o._id === orderId);
+        const item = order && (order.items || []).find(it => it._id === itemId);
+        if (item) item.checked = checked;
+        box.closest('tr').classList.toggle('item-checked', checked);
+      } catch (err) {
+        box.checked = !checked;
+        alert('체크 저장 실패: ' + err.message);
+      } finally {
+        box.disabled = false;
+      }
     }
 
     async function deletePromoOne(id) {
