@@ -4,13 +4,13 @@ const mongoose = require('mongoose');
 const promotionItemSchema = new mongoose.Schema({
   category: {
     type: String,
-    enum: ['briefing', 'flyer', 'banner', 'poster', 'plaque', 'blog', 'briefingSupport'],
+    enum: ['briefing', 'flyer', 'banner', 'placard', 'poster', 'plaque', 'blog', 'briefingSupport'],
     required: true
   },
   categoryName: {
     type: String,
     required: true
-    // 설명회, 전단지, 배너, 포스터, 현판
+    // 설명회, 전단지, 배너, 현수막, 포스터, 현판
   },
   itemId: {
     type: String,
