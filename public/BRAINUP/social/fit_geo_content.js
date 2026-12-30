@@ -2203,7 +2203,7 @@ window.CONTENTS = Object.assign(window.CONTENTS, {
         { no: 2, text: '에너지의 핵심이 되는 검은 액체 자원을 (    )라 한다.', answer: '석유', initials: 'ㅅㅇ', aliases: ['석유'] },
         { no: 3, text: '땅에 묻힌 기체 에너지 자원을 (          )라 한다.', answer: '천연가스', initials: 'ㅊㅇㄱㅅ', aliases: ['천연가스'] },
         { no: 4, text: '석유 공급이 끊기는 위기를 (          )이라 한다.', answer: '석유 파동', initials: 'ㅅㅇ ㅍㄷ', aliases: ['석유 파동','석유파동'] },
-        { no: 5, text: '17가지의 드문 금속 원소를 (      )라 한다.', answer: '희토류', initials: 'ㅎㅌㄹ', aliases: ['희토류'] },
+        { no: 5, text: '17가지 금속 원소를 (      )라 한다.', answer: '희토류', initials: 'ㅎㅌㄹ', aliases: ['희토류'] },
         { no: 6, text: '리튬·코발트·니켈 같은 광물을 (              )이라 한다.', answer: '핵심 광물', initials: 'ㅎㅅ ㄱㅁ', aliases: ['핵심 광물','핵심광물'] },
         { no: 7, text: '자원이 생산자에서 소비자까지 가는 흐름을 (      )이라 한다.', answer: '공급망', initials: 'ㄱㄱㅁ', aliases: ['공급망'] },
         { no: 8, text: '강물이 시작되는 위쪽 지역을 (    )라 한다.', answer: '상류', initials: 'ㅅㄹ', aliases: ['상류'] },
