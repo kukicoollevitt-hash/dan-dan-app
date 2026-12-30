@@ -3,380 +3,368 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>백성을 사랑한 임금, 세종대왕</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
+  <title>📚 백성을 사랑한 임금, 세종대왕</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      font-family: 'Noto Serif KR', serif;
-      background: #1a1508;
-      color: #e8e0d5;
-      overflow-x: hidden;
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
     }
 
-    /* 배경 이미지 컨테이너 - bio01 구조 */
+    body {
+      font-family: "Gmarket Sans", "Noto Sans KR", sans-serif;
+      overflow-x: hidden;
+      background: #1a1a1a;
+    }
+
+    /* 고정 지도 캔버스 */
     #map-container {
       position: fixed;
       top: 0;
       left: 0;
       width: 100%;
       height: 100vh;
-      z-index: 0;
-      background-image: url('/images/창작도서/창작한국인물06/00.jpg');
+      background: url('/images/창작도서/창작한국인물06/00.jpg');
       background-size: cover;
       background-position: center;
-      transition: background-image 0.8s ease-in-out;
-    }
-
-    #map-container::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(to bottom,
-        rgba(26, 21, 8, 0.3) 0%,
-        rgba(26, 21, 8, 0.5) 50%,
-        rgba(26, 21, 8, 0.85) 100%);
-    }
-
-    /* 콘텐츠 영역 */
-    .content-wrapper {
-      position: relative;
+      background-repeat: no-repeat;
+      transition: background-image 1s ease-in-out;
       z-index: 1;
     }
 
-    /* 히어로 섹션 */
-    .hero-section {
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      padding: 2rem;
+    #map-canvas {
+      display: none;
     }
 
-    .hero-badge {
-      display: inline-block;
-      background: linear-gradient(135deg, #ffd700, #b8860b);
-      color: #1a1508;
-      padding: 0.5rem 1.5rem;
-      border-radius: 30px;
-      font-size: 0.9rem;
-      font-weight: 700;
-      margin-bottom: 1.5rem;
-      letter-spacing: 2px;
+    /* 스크롤 가능한 콘텐츠 */
+    #content {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
     }
 
-    .hero-title {
-      font-size: clamp(2rem, 6vw, 3.5rem);
-      font-weight: 700;
-      color: #fff;
-      margin-bottom: 1rem;
-      text-shadow: 0 4px 20px rgba(0,0,0,0.5);
-      line-height: 1.3;
-    }
-
-    .hero-subtitle {
-      font-size: clamp(1rem, 3vw, 1.4rem);
-      color: #ffd700;
-      margin-bottom: 0.5rem;
-      font-weight: 400;
-    }
-
-    .hero-lesson {
-      font-size: 1.1rem;
-      color: rgba(255,255,255,0.8);
-      margin-top: 1.5rem;
-      padding: 1rem 2rem;
-      background: rgba(255, 215, 0, 0.15);
-      border: 1px solid rgba(255, 215, 0, 0.3);
-      border-radius: 12px;
-    }
-
-    .scroll-indicator {
-      position: absolute;
-      bottom: 2rem;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.5rem;
-      color: rgba(255,255,255,0.7);
-      animation: bounce 2s infinite;
-    }
-
-    @keyframes bounce {
-      0%, 20%, 50%, 80%, 100% { transform: translateX(-50%) translateY(0); }
-      40% { transform: translateX(-50%) translateY(-10px); }
-      60% { transform: translateX(-50%) translateY(-5px); }
-    }
-
-    /* 인트로 섹션 */
-    .intro-section {
-      min-height: 100vh;
-      padding: 4rem 2rem;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      background: linear-gradient(to bottom,
-        rgba(26, 21, 8, 0.9),
-        rgba(40, 35, 15, 0.95));
-    }
-
-    .intro-container {
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .section-label {
-      display: inline-block;
-      background: linear-gradient(135deg, #ffd700, #b8860b);
-      color: #1a1508;
-      padding: 0.4rem 1rem;
-      border-radius: 20px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      margin-bottom: 1.5rem;
-    }
-
-    .intro-title {
-      font-size: clamp(1.5rem, 4vw, 2.2rem);
-      font-weight: 700;
-      color: #ffd700;
-      margin-bottom: 2rem;
-    }
-
-    /* 등장인물 카드 */
-    .character-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1.5rem;
-      margin-bottom: 3rem;
-    }
-
-    .character-card {
-      background: rgba(255, 215, 0, 0.08);
-      border: 1px solid rgba(255, 215, 0, 0.2);
-      border-radius: 16px;
-      padding: 1.5rem;
-      transition: all 0.3s ease;
-    }
-
-    .character-card:hover {
-      background: rgba(255, 215, 0, 0.12);
-      transform: translateY(-3px);
-    }
-
-    .character-name {
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: #ffd700;
-      margin-bottom: 0.5rem;
-    }
-
-    .character-role {
-      font-size: 0.95rem;
-      color: rgba(232, 224, 213, 0.85);
-      line-height: 1.6;
-    }
-
-    /* 갈등 구조 */
-    .conflict-box {
-      background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(184, 134, 11, 0.1));
-      border: 1px solid rgba(255, 215, 0, 0.25);
-      border-radius: 16px;
-      padding: 2rem;
-    }
-
-    .conflict-title {
-      font-size: 1.3rem;
-      font-weight: 700;
-      color: #ffd700;
-      margin-bottom: 1rem;
-    }
-
-    .conflict-text {
-      font-size: 1rem;
-      color: rgba(232, 224, 213, 0.9);
-      line-height: 1.8;
-    }
-
-    /* 스토리 섹션 */
     .story-section {
       min-height: 100vh;
-      padding: 4rem 2rem;
       display: flex;
       align-items: center;
+      justify-content: flex-start;
+      padding: 60px 120px;
+      pointer-events: none;
     }
 
+    /* 홀수 섹션은 왼쪽 */
     .story-section:nth-child(odd) {
       justify-content: flex-start;
     }
 
+    /* 짝수 섹션은 오른쪽 */
     .story-section:nth-child(even) {
       justify-content: flex-end;
     }
 
     .story-card {
+      background: transparent;
+      backdrop-filter: none;
+      padding: 40px;
+      border-radius: 24px;
       max-width: 600px;
       min-width: 0; /* 태블릿 세로 우측 글자 잘림 방지(flex 축소 허용) */
-      background: rgba(26, 21, 8, 0.92);
-      border: 1px solid rgba(255, 215, 0, 0.2);
-      border-radius: 20px;
-      padding: 2.5rem;
-      backdrop-filter: blur(10px);
+      box-shadow: none;
+      transform: translateX(100px);
       opacity: 0;
-      transform: translateY(30px);
-      transition: all 0.6s ease;
+      transition: all 0.8s cubic-bezier(0.165, 0.84, 0.44, 1);
+      pointer-events: auto;
     }
 
-    .story-card.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
+    /* 왼쪽에서 나오는 카드 */
     .story-section:nth-child(odd) .story-card {
-      margin-left: 5%;
-      border-left: 4px solid #ffd700;
+      transform: translateX(-100px);
     }
 
+    /* 오른쪽에서 나오는 카드 */
     .story-section:nth-child(even) .story-card {
-      margin-right: 5%;
-      border-right: 4px solid #ffd700;
+      transform: translateX(100px);
     }
 
-    .story-chapter {
+    .story-card.active {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .story-card .chapter {
       display: inline-block;
-      background: linear-gradient(135deg, #ffd700, #b8860b);
-      color: #1a1508;
-      padding: 0.4rem 1rem;
+      padding: 8px 20px;
+      background: linear-gradient(135deg, #FF6B9D 0%, #C44569 100%);
+      color: white;
       border-radius: 20px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      margin-bottom: 1rem;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 15px rgba(255, 107, 157, 0.3);
     }
 
-    .story-title {
-      font-size: clamp(1.3rem, 3vw, 1.8rem);
-      font-weight: 700;
-      color: #ffd700;
-      margin-bottom: 0.8rem;
+    .story-card .theme {
+      display: inline-block;
+      padding: 4px 12px;
+      background: rgba(255, 107, 157, 0.15);
+      color: #C44569;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 8px;
     }
 
-    .story-summary {
-      font-size: 0.95rem;
-      color: rgba(255, 215, 0, 0.8);
-      margin-bottom: 1.5rem;
-      padding: 0.8rem 1rem;
-      background: rgba(255, 215, 0, 0.1);
-      border-radius: 8px;
-      border-left: 3px solid #ffd700;
+    .story-card h2 {
+      font-size: 26px;
+      color: #2c3e50;
+      margin-bottom: 20px;
+      line-height: 1.4;
+      background: rgba(255, 255, 255, 0.82);
+      border-radius: 10px;
+      padding: 8px 14px;
+      width: fit-content;
+      max-width: 100%;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
     }
 
-    .story-content {
-      font-size: 1.05rem;
-      color: rgba(232, 224, 213, 0.9);
+    .story-card p {
+      font-size: 15px;
       line-height: 1.9;
-      text-align: justify;
-      word-break: keep-all;
+      color: #34495e;
+      margin-bottom: 14px;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.75);
+      border-radius: 10px;
+      padding: 7px 13px;
+      width: fit-content;
+      max-width: 100%;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
     }
 
-    .story-content p {
-      margin-bottom: 1.2rem;
-    }
-
-    .story-content p:last-child {
+    .story-card p:last-child {
       margin-bottom: 0;
     }
 
-    .story-link {
-      margin-top: 1.5rem;
-      padding-top: 1rem;
-      border-top: 1px solid rgba(255, 215, 0, 0.2);
-      font-size: 0.9rem;
-      color: rgba(255, 215, 0, 0.7);
-      font-style: italic;
+    .story-card .highlight {
+      color: #FF6B9D;
+      font-weight: 600;
     }
 
-    /* 엔딩 섹션 */
-    .ending-section {
+    .story-card .dialogue {
+      color: #C44569;
+      font-weight: 600;
+    }
+
+    /* 인트로 섹션 */
+    .intro-section {
       min-height: 100vh;
-      padding: 4rem 2rem;
       display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
-      align-items: center;
       text-align: center;
-      background: linear-gradient(to bottom,
-        rgba(26, 21, 8, 0.9),
-        rgba(40, 35, 15, 0.98));
+      padding: 60px;
     }
 
-    .ending-icon {
-      font-size: 4rem;
-      margin-bottom: 2rem;
-    }
-
-    .ending-title {
-      font-size: clamp(1.8rem, 5vw, 2.5rem);
-      font-weight: 700;
-      color: #ffd700;
-      margin-bottom: 1.5rem;
-    }
-
-    .ending-lesson {
-      max-width: 700px;
-      font-size: 1.2rem;
-      color: rgba(232, 224, 213, 0.9);
-      line-height: 1.8;
-      padding: 2rem;
-      background: rgba(255, 215, 0, 0.1);
-      border: 1px solid rgba(255, 215, 0, 0.3);
-      border-radius: 16px;
-      margin-bottom: 2rem;
-    }
-
-    .back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      background: linear-gradient(135deg, #ffd700, #b8860b);
-      color: #1a1508;
-      padding: 1rem 2rem;
+    .intro-content {
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      padding: 60px 80px;
       border-radius: 30px;
-      text-decoration: none;
+      max-width: 850px;
+      animation: fadeInUp 1s ease-out;
+    }
+
+    .intro-content h1 {
+      font-size: 44px;
       font-weight: 700;
-      transition: all 0.3s ease;
+      color: #ffffff;
+      margin-bottom: 20px;
+      text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
     }
 
-    .back-btn:hover {
-      transform: scale(1.05);
-      box-shadow: 0 10px 30px rgba(255, 215, 0, 0.3);
+    .intro-content .subtitle {
+      font-size: 20px;
+      line-height: 1.8;
+      color: #e0e0e0;
+      margin-bottom: 30px;
+      font-weight: 400;
     }
 
-    /* 반응형 */
+    .intro-content .characters {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 25px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+
+    .intro-content .characters h3 {
+      color: #FFB6C1;
+      font-size: 16px;
+      margin-bottom: 15px;
+    }
+
+    .intro-content .characters p {
+      color: #d0d0d0;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 8px;
+    }
+
+    .intro-content .conflict {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 25px;
+      border-radius: 16px;
+      margin-bottom: 30px;
+    }
+
+    .intro-content .conflict h3 {
+      color: #FFAB91;
+      font-size: 16px;
+      margin-bottom: 15px;
+    }
+
+    .intro-content .conflict p {
+      color: #d0d0d0;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 8px;
+    }
+
+    .intro-content .scroll-hint {
+      font-size: 16px;
+      color: #ffffff;
+      font-weight: 600;
+      animation: pulse 2s infinite;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    /* 스크롤 인디케이터 */
+    .scroll-indicator {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      animation: bounce 2s infinite;
+      pointer-events: none;
+    }
+
+    .scroll-indicator svg {
+      width: 40px;
+      height: 40px;
+      opacity: 0.7;
+    }
+
+    @keyframes bounce {
+      0%, 20%, 50%, 80%, 100% {
+        transform: translateX(-50%) translateY(0);
+      }
+      40% {
+        transform: translateX(-50%) translateY(-20px);
+      }
+      60% {
+        transform: translateX(-50%) translateY(-10px);
+      }
+    }
+
+    /* 반응형 디자인 */
     @media (max-width: 768px) {
-      .story-section:nth-child(odd) .story-card,
-      .story-section:nth-child(even) .story-card {
-        margin-left: 0;
-        margin-right: 0;
-        border-left: 4px solid #ffd700;
-        border-right: none;
+      .story-section {
+        padding: 40px 20px;
       }
 
       .story-card {
-        padding: 1.5rem;
+        max-width: 100%;
+        padding: 30px;
       }
 
-      .character-grid {
-        grid-template-columns: 1fr;
+      .story-card h2 {
+        font-size: 22px;
+      }
+
+      .story-card p {
+        font-size: 14px;
+      }
+
+      .intro-content {
+        padding: 40px 30px;
+      }
+
+      .intro-content h1 {
+        font-size: 28px;
+      }
+
+      .intro-content .subtitle {
+        font-size: 15px;
+      }
+    }
+
+    /* 네비게이션 버튼 */
+    .nav-buttons {
+      position: fixed;
+      bottom: 40px;
+      left: 50%; transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      gap: 15px;
+      pointer-events: auto;
+    }
+
+    .nav-btn {
+      padding: 15px 30px;
+      background: rgba(255, 107, 157, 0.9);
+      backdrop-filter: blur(10px);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(255, 107, 157, 0.3);
+    }
+
+    .nav-btn:hover {
+      background: rgba(196, 69, 105, 0.9);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(255, 107, 157, 0.4);
+    }
+
+    @media (max-width: 768px) {
+      .nav-buttons {
+        bottom: 20px;
+        right: 20px;
+        flex-direction: column;
+      }
+
+      .nav-btn {
+        padding: 12px 24px;
+        font-size: 14px;
       }
     }
   
@@ -407,290 +395,301 @@
       opacity: 1;
     }
 
+      /* 🖼 그림 보기(peek): 글 배경을 숨겨 삽화 전체 감상 (다시 누르면 복귀) */
+    body.peek-illust .story-card { opacity: 0 !important; pointer-events: none !important; }
+    .peek-btn {
+      position: fixed; top: 18px; left: 18px; z-index: 1001;
+      padding: 12px 18px; background: rgba(45, 106, 79, 0.92); backdrop-filter: blur(10px);
+      color: #fff; border: none; border-radius: 12px; font-size: 14px; font-weight: 700;
+      cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.25); pointer-events: auto;
+    }
+    .peek-btn:active { transform: scale(0.96); }
     /* 카드 제자리: 좁은 화면에서 옆으로 밀려 글자가 잘리던 문제 */
     @media (max-width: 768px) { .story-section:nth-child(n) .story-card.active, .story-section:nth-child(n) .story-card.visible { transform: none; } }
+    .intro-section h1 { word-break: keep-all; }
   </style>
 </head>
 <body>
-  <!-- 배경 이미지 컨테이너 -->
-  <div id="map-container"></div>
+  <button id="peekBtn" class="peek-btn" onclick="document.body.classList.toggle('peek-illust'); this.textContent=document.body.classList.contains('peek-illust')?'📖 글 보기':'🖼 그림 보기';">🖼 그림 보기</button>
 
-  <!-- 콘텐츠 -->
-  <div class="content-wrapper">
-    <!-- 히어로 섹션 -->
-    <section class="hero-section" data-bg="/images/창작도서/창작한국인물06/00.jpg">
-      <div class="hero-badge">한국 인물 이야기</div>
-      <h1 class="hero-title">백성을 사랑한 임금, 세종대왕</h1>
-      <p class="hero-subtitle">글자 없는 백성에게 목소리를 선물한 왕</p>
-      <div class="hero-lesson">📚 진짜 지도자는 백성을 먼저 생각한다</div>
-      <div class="scroll-indicator">
-        <span>아래로 스크롤</span>
-        <span>↓</span>
-      </div>
-    </section>
+  <!-- 고정된 배경 컨테이너 -->
+  <div id="map-container">
+    <canvas id="map-canvas"></canvas>
+  </div>
 
-    <!-- 인트로: 등장인물 & 갈등 -->
+  <!-- 스크롤 가능한 스토리 콘텐츠 -->
+  <div id="content">
     <section class="intro-section">
-      <div class="intro-container">
-        <span class="section-label">🎭 등장인물 소개</span>
-        <h2 class="intro-title">이야기의 주인공들</h2>
-
-        <div class="character-grid">
-          <div class="character-card">
-            <div class="character-name">▸ 세종 (충녕대군 → 세종대왕)</div>
-            <div class="character-role">주인공 — 책벌레 왕자에서 조선 최고의 성군으로. 백성의 고통을 외면하지 못하는 따뜻한 심장과, 세상을 바꾸려는 불굴의 의지를 가진 임금.</div>
-          </div>
-          <div class="character-card">
-            <div class="character-name">▸ 태종 이방원</div>
-            <div class="character-role">아버지이자 시험자 — 칼로 왕좌를 쟁취한 냉혹한 군주. 셋째 아들 충녕의 비범함을 알아보고 파격적으로 왕위를 넘겼지만, 그 뒤에서도 날카로운 눈으로 아들을 시험하는 그림자 같은 존재.</div>
-          </div>
-          <div class="character-card">
-            <div class="character-name">▸ 양녕대군</div>
-            <div class="character-role">맏형이자 내적 갈등의 원인 — 본래 세자였으나 방탕한 행실로 폐위된 큰형. 동생이 왕이 된 뒤에도 세종의 마음속에 미안함과 부담이라는 무거운 짐을 남긴 인물.</div>
-          </div>
-          <div class="character-card">
-            <div class="character-name">▸ 집현전 학자들</div>
-            <div class="character-role">동맹자 — 정인지, 성삼문, 신숙주 등 세종의 꿈을 함께 이루어 간 젊은 천재들. 밤낮으로 연구하며 훈민정음 창제에 목숨을 걸다시피 한 학문의 전사들.</div>
-          </div>
-          <div class="character-card">
-            <div class="character-name">▸ 최만리와 보수 대신들</div>
-            <div class="character-role">반대 세력 — '오랑캐 글자를 만들다니!'라며 격렬히 반대한 유학자들. 중국 사대의 전통을 지키려는 이들은 세종의 가장 큰 내부 적이었다.</div>
-          </div>
-          <div class="character-card">
-            <div class="character-name">▸ 이름 없는 백성들</div>
-            <div class="character-role">진정한 주인공 — 억울한 일을 당해도 글을 몰라 호소할 수 없었던 농부, 장사꾼, 아낙네들. 세종이 모든 것을 걸고 지키려 한 바로 그 사람들.</div>
-          </div>
+      <div class="intro-content">
+        <h1>📚 백성을 사랑한 임금, 세종대왕</h1>
+        <p class="subtitle">— 아무도 읽지 못한 책 —<br>교과기반 창작도서 · 한국인물 06</p>
+        <div class="characters">
+          <h3>등장인물 소개</h3>
+          <p><strong>▸ 세종(충녕):</strong> 조선의 제4대 임금. 책을 몹시 사랑해 책이면 다 된다고 믿는다.</p>
+          <p><strong>▸ 태종:</strong> 세종의 아버지. 엄격하고 무서운 임금이었다.</p>
+          <p><strong>▸ 막동 할아버지:</strong> 글을 모르는 농부. (지어낸 인물)</p>
+          <p><strong>▸ 장영실과 박연:</strong> 과학 기구와 음악으로 임금을 도운 사람들.</p>
+          <p><strong>▸ 최만리:</strong> 집현전의 학자. 새 글자를 만드는 데 반대한다.</p>
+          <p><strong>▸ 이 책은:</strong> 『세종실록』과 『훈민정음』 등의 기록을 바탕으로 했으며, 막동 할아버지 이야기와 대화는 상상하여 썼습니다.</p>
         </div>
-
-        <div class="conflict-box">
-          <h3 class="conflict-title">⚡ 갈등 구조</h3>
-          <p class="conflict-text">
-            ⚡ <strong>내적 갈등</strong>: 형을 밀어내고 왕이 된 것에 대한 죄책감, 그리고 아버지 태종의 그림자 아래서 진정한 자신만의 왕도를 찾아야 하는 정체성 갈등<br><br>
-            ⚡ <strong>권력 갈등</strong>: 새 문자 창제를 둘러싸고 최만리 등 보수 대신들과 벌이는 치열한 정치적 대결 — '임금의 뜻 vs 신하들의 반대'<br><br>
-            ⚡ <strong>시대적 갈등</strong>: 중국 중심의 세계관 속에서 독자적인 문화를 만들겠다는 것은 곧 '사대'라는 거대한 흐름에 맞서는 혁명적 도전<br><br>
-            ⚡ <strong>신체적 갈등</strong>: 과로와 독서로 인해 점점 나빠지는 건강 — 눈이 어두워지고 몸이 쇠약해지면서도 멈출 수 없는 사명감과의 싸움
-          </p>
+        <div class="conflict">
+          <h3>갈등 구조</h3>
+          <p><strong>▸ 세종의 마음:</strong> 좋은 책을 나누어 주면 된다 vs. 읽지 못하면 소용이 없다</p>
+          <p><strong>▸ 세종과 최만리:</strong> 백성에게 쉬운 글자를 vs. 옛 글자를 지켜야 한다</p>
+          <p><strong>▸ 몸과 뜻:</strong> 눈이 나빠지고 있다 vs. 아직 끝나지 않았다</p>
         </div>
+        <p class="scroll-hint">↓ 아래로 스크롤하여 이야기를 시작하세요 ↓</p>
       </div>
     </section>
 
-    <!-- 제1장 -->
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/01.jpg">
       <div class="story-card">
-        <span class="story-chapter">📒 제1장</span>
-        <h2 class="story-title">어린 충녕대군</h2>
-        <div class="story-summary">📌 중심 내용: 셋째 왕자 충녕은 어릴 때부터 유난히 책을 사랑하고 백성의 아픔에 마음 아파하는 아이였다.</div>
-        <div class="story-content">
-          <p>조선의 궁궐, 높디높은 담장 안에서 세 명의 왕자가 자라고 있었습니다. 맏이 양녕대군은 활쏘기와 매사냥을 좋아했고, 둘째 효령대군은 불경 읽기를 즐겼습니다. 그런데 셋째 충녕대군은 좀 달랐습니다. 이 아이는 아침에 눈을 뜨면 책을 펼치고, 밥을 먹으면서도 책을 읽고, 밤에 초가 다 녹을 때까지 책을 놓지 않았습니다. 아버지 태종이 "네가 그렇게 책만 읽다가는 눈이 멀겠다!"라고 호통을 쳐서 방에서 책을 모조리 치워버린 적도 있었지요. 그러자 충녕은 어떻게 했을까요? 미리 병풍 뒤에 숨겨둔 책 한 권을 꺼내 몰래 읽었답니다! 시녀가 이를 발견하고 태종에게 알리자, 태종은 화를 내려다가 그만 웃음을 터뜨렸습니다. "저놈의 책 사랑은 도저히 말릴 수가 없구나."</p>
-          <p>그러나 충녕이 단순한 책벌레였던 것은 아닙니다. 어느 겨울날, 어린 충녕은 궁궐 밖을 내다보다가 추위에 떠는 백성들을 보았습니다. 너덜너덜한 옷을 입고 맨발로 눈길을 걷는 아이, 얼어붙은 손으로 나무를 나르는 노인의 모습에 충녕의 눈에서 눈물이 뚝뚝 떨어졌습니다. "어머니, 저 사람들은 왜 추운데 옷이 없나요? 저 아이는 왜 신발이 없나요?" 어머니 원경왕후는 아들의 머리를 쓸어주며 말했습니다. "세상에는 가난한 이들이 많단다. 그것이 임금이 해결해야 할 일이지."</p>
-          <p>그날 밤, 충녕은 이불 속에서 몸을 웅크리며 생각했습니다. '내가 만약 무언가를 할 수 있는 사람이 된다면, 반드시 저 사람들을 도울 거야.' 책 속의 지식과 마음속의 따뜻함, 이 두 가지가 어린 왕자의 심장 안에서 조용히 만나고 있었습니다. 훗날 세상을 바꿀 씨앗은 이렇게, 궁궐 한구석에서 책 냄새와 눈물 사이에서 싹을 틔우고 있었던 것입니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 책 속의 지혜와 백성을 향한 눈물은 '백성을 먼저 생각하는 지도자'의 씨앗이다.</div>
+        <span class="chapter">제1장</span>
+        <span class="theme">독서</span>
+        <h2>숨겨 둔 책 한 권</h2>
+        <p>조선의 셋째 왕자 충녕은 못 말리는 책벌레였습니다. 형들이 활을 쏘고 사냥을 다닐 때도 충녕은 창가에 앉아 책장을 넘겼습니다. 같은 책을 백 번이나 읽었습니다. 병이 나서 누워 있을 때도 책을 놓지 않자, 아버지 태종이 방에 있는 책을 모조리 치워 버리게 했습니다.</p>
+        <p><span class="dialogue">"몸이 나을 때까지 <span class="vocab-tip" data-meaning="책을 읽는 것">독서</span>는 안 된다!"</span></p>
+        <p>충녕은 병풍 뒤를 더듬었습니다. 미처 치우지 못한 책 한 권이 있었습니다. 충녕은 그 책을 이불 속에 숨기고 닳도록 읽었습니다.</p>
+        <p>눈이 펑펑 내리던 어느 날, 창밖에서 다투는 소리가 들렸습니다. 해진 옷을 입은 노인이 종이 한 장을 들고 떨고 있었습니다.</p>
+        <p><span class="dialogue">"나리, 저는 여기에 땅을 내놓는다고 적힌 줄 몰랐습니다요. 그저 이름 옆에 손을 대라고 하셔서……."</span></p>
+        <p><span class="dialogue">"글을 모르는 네 잘못이지!"</span></p>
+        <p>노인은 눈밭에 엎드려 울었습니다. 충녕은 손에 든 책과 노인을 번갈아 보았습니다. 자기에게 글은 세상에서 가장 재미있는 친구였습니다. 그런데 저 노인에게는 무서운 덫이었습니다.</p>
+        <p><span class="dialogue">"왜 아무도 저분에게 읽어 주지 않았을까."</span></p>
+        <p>충녕은 신하를 시켜 따뜻한 옷을 보냈습니다. 그러나 노인은 벌써 눈길 저편으로 사라진 뒤였습니다. 발자국 위로 눈이 소복소복 쌓였습니다. 책을 다시 폈지만 글자가 눈에 들어오지 않았습니다. 억울해하던 목소리만 귓가에 맴돌았습니다. 충녕은 오래도록 창가를 떠나지 못했습니다.</p>
       </div>
     </section>
 
-    <!-- 제2장 -->
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/02.jpg?v=20261230b">
       <div class="story-card">
-        <span class="story-chapter">👑 제2장</span>
-        <h2 class="story-title">왕위 계승</h2>
-        <div class="story-summary">📌 중심 내용: 형 양녕대군의 폐위 후, 예상치 못하게 왕위에 오른 충녕은 무거운 왕관의 무게를 느꼈다.</div>
-        <div class="story-content">
-          <p>충녕대군의 조용한 일상은 하루아침에 뒤집어졌습니다. 맏형 양녕대군이 세자에서 폐위된 것입니다. 양녕은 궁궐을 빠져나가 기생집을 드나들고, 사냥에 빠져 나라일을 내팽개쳤습니다. 아버지 태종은 여러 차례 경고했지만, 양녕은 변하지 않았습니다. 결국 태종은 고심 끝에 맏아들 대신 셋째 아들 충녕을 세자로 책봉했습니다.</p>
-          <p>이 소식을 들은 충녕은 기뻐하기는커녕 땅바닥에 엎드려 울었습니다. "아바마마, 소자는 형님을 대신할 그릇이 못 됩니다. 제발 다시 생각해 주옵소서!" 그러나 태종의 결심은 단호했습니다. "충녕아, 왕은 똑똑한 자가 하는 것이 아니라 백성을 사랑하는 자가 하는 것이다. 네가 그 자리에 앉아야 이 나라의 백성이 산다."</p>
-          <p>1418년, 스물한 살의 충녕은 조선의 네 번째 임금, 세종으로 즉위했습니다. 그러나 왕관은 생각보다 훨씬 무거웠습니다. 아버지 태종은 상왕으로 물러났지만 여전히 실권을 쥐고 있었고, 세종의 장인 심온과 그 동생을 역모 혐의로 죽여버리는 참혹한 일까지 벌어졌습니다. 아버지가 장인을 죽이다니! 세종은 피눈물을 흘렸지만, 겉으로는 태연함을 유지해야 했습니다. 임금이 흔들리면 나라가 흔들리기 때문입니다.</p>
-          <p>게다가 폐위된 형 양녕에 대한 미안함은 평생의 짐이 되었습니다. '내가 형의 자리를 빼앗은 것이 아닌가?' 이 질문은 세종을 밤마다 괴롭혔습니다. 어린 시절 함께 궁궐 마당에서 뛰어놀던 형의 얼굴이 떠오를 때마다, 세종은 다짐했습니다. '형 대신 이 자리에 앉은 이상, 나는 반드시 모든 백성을 행복하게 만들어야 한다. 그래야만 형에게도, 아버지에게도, 하늘에도 부끄럽지 않은 왕이 될 수 있다.'</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 왕관의 무게는 곧 책임의 무게이다. 형을 대신한 죄책감이 오히려 '누구보다 훌륭한 왕이 되겠다'는 다짐으로 승화된다.</div>
+        <span class="chapter">제2장</span>
+        <span class="theme">즉위</span>
+        <h2>원하지 않은 자리</h2>
+        <p>임금이 될 사람은 본래 맏형 양녕이었습니다. 하지만 양녕은 궁궐 담을 넘어 놀러 다니며 아버지의 속을 썩였습니다. 1418년, 태종은 세자를 충녕으로 바꾸고 두 달 만에 임금 자리까지 물려주었습니다. 임금의 자리에 오르는 <span class="vocab-tip" data-meaning="임금의 자리에 오르는 것">즉위</span>의 날, 스물두 살의 세종은 무거운 왕관 아래에서 고개를 들지 못했습니다.</p>
+        <p><span class="dialogue">"형님, 제가 형님의 자리를 빼앗은 것 같습니다."</span></p>
+        <p><span class="dialogue">"무슨 소리냐. 나는 새처럼 살고 싶고, 너는 책 속에 길이 있는 사람이다. 네가 나보다 잘할 거야."</span></p>
+        <p>양녕이 웃으며 어깨를 두드려 주었지만 마음은 가벼워지지 않았습니다. 더구나 군사의 일은 여전히 아버지가 쥐고 있었습니다. 태종은 왕비의 아버지까지 죄를 씌워 목숨을 빼앗았습니다. 세종은 막지 못했습니다. 우는 왕비 앞에서 할 말이 없었습니다.</p>
+        <p>그날 밤 세종은 촛불 아래에서 스스로에게 물었습니다. 임금이란 무엇일까. 무서운 사람일까. 창밖에 눈이 내리고 있었습니다. 문득 눈밭에 엎드려 울던 노인이 떠올랐습니다.</p>
+        <p><span class="dialogue">"나는 힘으로 누르는 임금은 되지 않겠다. 저 노인 같은 사람이 억울하지 않은 나라를 만들겠다."</span></p>
+        <p>어떻게? 세종의 눈길이 책장에 가닿았습니다. 답은 분명했습니다. 책이었습니다. 좋은 책을 많이 만들어 백성에게 나누어 주면 됩니다. 세종은 오랜만에 활짝 웃었습니다. 그것이 반쪽짜리 답이라는 것은 아직 몰랐습니다.</p>
       </div>
     </section>
 
-    <!-- 제3장 -->
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/03.jpg">
       <div class="story-card">
-        <span class="story-chapter">🏛️ 제3장</span>
-        <h2 class="story-title">집현전</h2>
-        <div class="story-summary">📌 중심 내용: 세종은 집현전을 설치하여 조선 최고의 두뇌들을 모으고, 학문의 꽃을 피울 토대를 만들었다.</div>
-        <div class="story-content">
-          <p>왕이 된 세종이 가장 먼저 한 일은 무엇이었을까요? 군대를 키운 것도 아니고, 궁궐을 화려하게 꾸민 것도 아닙니다. 바로 '집현전'이라는 학문 연구소를 크게 확장한 것이었습니다. 집현전이라는 이름은 '현자를 모은다'는 뜻입니다. 세종은 전국에서 가장 똑똑하고 열정적인 젊은 학자들을 불러모았습니다. 나이도 어리고 신분도 높지 않은 학자들이었지만, 세종은 그들의 재능만을 보았습니다. "신분이 낮다고 지혜까지 낮겠느냐? 나에게는 그대들의 머리가 필요하다."</p>
-          <p>세종은 집현전 학자들에게 파격적인 특혜를 주었습니다. 월급을 넉넉히 주는 것은 물론이고, 사가독서라는 제도를 만들어 학자들이 집에서 마음껏 책만 읽을 수 있게 했습니다. 공무를 쉬면서 오직 연구에만 집중하라는 것이었지요. 다른 신하들이 "공무원이 놀고 있으니 국고 낭비"라며 불평했지만, 세종은 웃으며 답했습니다. "지금 심는 씨앗이 나중에 큰 나무가 될 것이오. 학문에 투자하는 것이 가장 현명한 국고 사용이오."</p>
-          <p>정인지, 성삼문, 박팽년, 신숙주, 이개 등 훗날 역사에 이름을 남길 천재들이 바로 이 집현전에서 자라났습니다. 세종은 이들과 밤늦도록 토론하고, 함께 고민하고, 때로는 농담도 주고받았습니다. 다른 왕들은 신하들 위에 군림했지만, 세종은 학자들과 어깨를 나란히 하며 함께 걸었습니다. "내가 모든 것을 알 수는 없다. 그러나 우리가 함께라면 못 할 것이 없다."</p>
-          <p>집현전은 단순한 연구소가 아니었습니다. 그곳은 세종의 꿈이 자라는 온실이었고, 조선의 미래를 설계하는 비밀 작업실이었습니다. 그리고 그 안에서 역사상 가장 위대한 프로젝트가 조용히, 그러나 확실하게 시작되고 있었습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 인재를 모으는 것은 백성을 사랑하는 첫 번째 실천이다. 혼자서는 세상을 바꿀 수 없으며, 함께할 동료를 키우는 것이 지도자의 지혜이다.</div>
+        <span class="chapter">제3장</span>
+        <span class="theme">인재</span>
+        <h2>임금이 덮어 준 옷</h2>
+        <p>세종은 궁궐 안에 <span class="vocab-tip" data-meaning="세종 때 학자들이 모여 연구하던 곳">집현전</span>을 크게 고쳐 젊은 학자들을 모았습니다. 집안보다 실력을 보고 뽑았습니다. 학자들은 나라 안팎의 책을 모으고, 백성에게 도움이 될 새 책을 썼습니다. 농사, 의술, 역사, 하늘의 움직임. 세종은 날마다 찾아와 함께 읽고 물었습니다.</p>
+        <p><span class="dialogue">"이 대목은 왜 그러한가? 반대로 생각하는 이는 없는가?"</span></p>
+        <p><span class="dialogue">"전하, 저는 다르게 봅니다."</span></p>
+        <p><span class="dialogue">"좋다! 다른 생각을 들으려고 그대들을 불렀다."</span></p>
+        <p>임금과 신하가 밤늦도록 목소리를 높이며 다투었습니다. 다툼이 끝나면 함께 따뜻한 차를 마시며 웃었습니다. 세종은 이 시간이 하루 중에 가장 좋았습니다. 훗날의 어느 추운 새벽에는 집현전에 불이 켜진 것을 보고 사람을 보낸 일도 있었습니다. 젊은 학자 신숙주가 책을 읽다가 엎드려 잠들어 있었습니다. 세종은 자기가 입던 털옷을 벗어 덮어 주게 했습니다. 잠에서 깬 신숙주는 옷을 안고 눈물을 흘렸다고 합니다.</p>
+        <p><span class="dialogue">"이런 분을 위해서라면 무엇이든 하겠습니다."</span></p>
+        <p>또 세종은 학자들에게 집에서 마음 놓고 책만 읽을 수 있는 휴가도 주었습니다. 책상 위에 새 책이 산처럼 쌓여 갔습니다. 세종은 갓 찍은 책의 냄새를 맡으며 흐뭇해했습니다.</p>
+        <p><span class="dialogue">"이제 이 책들이 온 나라로 퍼지면 백성의 삶이 달라질 것이다."</span></p>
+        <p>집현전의 창문은 별이 질 때까지 환했습니다. 가장 먼저 만들 것은 정해져 있었습니다. 배고픈 백성을 위한 농사책이었습니다.</p>
       </div>
     </section>
 
-    <!-- 제4장 -->
-    <section class="story-section" data-bg="/images/창작도서/창작한국인물06/04.jpg?v=20261230b">
-      <div class="story-card">
-        <span class="story-chapter">🔤 제4장</span>
-        <h2 class="story-title">훈민정음 창제</h2>
-        <div class="story-summary">📌 중심 내용: 세종은 글을 모르는 백성을 위해 누구나 쉽게 배울 수 있는 새로운 문자, 훈민정음을 만들었다.</div>
-        <div class="story-content">
-          <p>세종의 마음속에 가장 크게 자리 잡은 고민은 하나였습니다. 백성들이 글을 모른다는 것. 당시 조선에서 쓰이는 글자는 중국의 한자뿐이었습니다. 한자는 수천 개의 복잡한 글자를 외워야 했고, 이를 배울 수 있는 사람은 양반 귀족뿐이었습니다. 평범한 농부나 장사꾼이 한자를 배운다는 것은 하늘의 별을 따는 것만큼 어려운 일이었지요.</p>
-          <p>그래서 무슨 일이 벌어졌을까요? 억울한 일을 당해도 관청에 글로 호소할 수 없었습니다. 약속을 해도 문서로 남길 수 없었습니다. 좋은 농사법을 알아도 이웃에게 글로 전할 수 없었습니다. 세종은 이것이 견딜 수 없었습니다. 어느 날, 세종은 관청 앞을 지나다가 한 늙은 농부가 울고 있는 것을 보았습니다. 이유를 물으니, 이웃에게 땅을 빼앗겼는데 문서를 읽을 수 없어 아무 대응도 못 한다는 것이었습니다. 세종의 마음이 찢어지는 듯했습니다. "내 백성이 하고 싶은 말이 있어도 글로 표현할 수 없으니, 이것이 임금으로서 가장 부끄러운 일이다."</p>
-          <p>그날부터 세종은 비밀 프로젝트에 착수했습니다. 세상에 없던 완전히 새로운 문자를 만드는 것! 세종은 사람의 입, 혀, 이, 목구멍의 모양을 관찰하며 자음을 설계했습니다. 'ㄱ'은 혀가 목구멍을 막는 모양, 'ㄴ'은 혀가 윗잇몸에 닿는 모양, 'ㅁ'은 입의 모양, 'ㅅ'은 이의 모양, 'ㅇ'은 목구멍의 모양을 본뜬 것이었습니다. 모음은 하늘(ㆍ), 땅(ㅡ), 사람(ㅣ)이라는 세 가지 기본 요소로 만들었습니다. 얼마나 과학적이고 아름다운 설계입니까!</p>
-          <p>세종은 밤마다 촛불 아래서 글자를 다듬고 또 다듬었습니다. 눈이 점점 나빠져 앞이 흐려졌지만 멈추지 않았습니다. "내 눈이 멀더라도, 내 백성이 세상을 읽을 수 있다면 그것으로 충분하다." 1443년, 마침내 스물여덟 글자가 완성되었습니다. 이름은 훈민정음 — '백성을 가르치는 바른 소리'. 아침에 배우면 저녁에 쓸 수 있는 이 기적의 글자는, 왕의 눈물에서 태어난 세상에서 가장 따뜻한 선물이었습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 훈민정음은 교훈의 정수이다. 백성의 목소리를 만들어 준 것이야말로, 지도자가 백성을 먼저 생각한 가장 위대한 증거이다.</div>
-      </div>
-    </section>
-
-    <!-- 제5장 -->
-    <section class="story-section" data-bg="/images/창작도서/창작한국인물06/05.jpg?v=20261230b">
-      <div class="story-card">
-        <span class="story-chapter">🔬 제5장</span>
-        <h2 class="story-title">과학 장려</h2>
-        <div class="story-summary">📌 중심 내용: 세종은 과학 기술을 발전시켜 백성의 생활을 실질적으로 개선하고자 했다.</div>
-        <div class="story-content">
-          <p>세종의 관심은 글자에만 머물지 않았습니다. "백성의 삶이 나아지려면, 하늘을 읽고 땅을 알아야 한다." 세종은 과학 기술의 발전이야말로 백성을 위한 가장 실용적인 사랑이라 믿었습니다.</p>
-          <p>먼저 세종은 장영실이라는 천재 과학자를 발견했습니다. 장영실은 관노, 즉 나라의 종이었습니다. 신분으로 따지면 조선에서 가장 낮은 곳에 있는 사람이었지요. 그러나 세종은 장영실의 손재주와 머릿속 설계도에 감탄했습니다. "이 사람에게 종의 신분을 벗겨주어라. 재능 앞에 신분이 무슨 의미가 있느냐!" 대신들이 "종에게 벼슬을 주다니, 전례가 없습니다!"라며 반대했지만, 세종은 뜻을 굽히지 않았습니다.</p>
-          <p>장영실은 자격루라는 자동 물시계를 만들었습니다. 물의 힘으로 인형이 움직이며 북을 치고 종을 울려 시간을 알려주는 놀라운 기계였습니다. 백성들은 이것을 보고 입을 다물지 못했습니다. "세상에! 사람 손을 빌리지 않고 스스로 시간을 알려주다니!"</p>
-          <p>하지만 세종의 과학 사랑은 여기서 끝나지 않았습니다. 해시계인 앙부일구를 길거리에 설치하여 글을 모르는 백성도 그림자를 보고 시간을 알 수 있게 했고, 측우기를 발명하여 전국의 강수량을 정확히 측정하게 했습니다. 측우기는 세계 최초의 공식 강수량 측정 기구였습니다. 서양보다 무려 200년이나 앞선 발명이었지요! 또한 천체 관측 기구인 혼천의와 간의를 제작하여 별의 움직임을 정밀하게 관찰할 수 있게 했습니다.</p>
-          <p>이 모든 것은 단순한 학문적 호기심이 아니었습니다. 비가 얼마나 올지 알아야 농사를 지을 수 있고, 시간을 정확히 알아야 일상이 돌아가고, 별자리를 알아야 계절의 변화를 예측할 수 있었으니까요. 세종에게 과학은 곧 백성 사랑의 다른 이름이었습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 과학 기술은 사랑의 도구이다. 추상적 학문이 아닌 백성의 실생활을 돕는 기술을 추구한 것이 세종의 과학 <span class="vocab-tip" data-meaning="마음가짐이나 생각">정신</span>이다.</div>
-      </div>
-    </section>
-
-    <!-- 제6장 -->
-    <section class="story-section" data-bg="/images/창작도서/창작한국인물06/06.jpg">
-      <div class="story-card">
-        <span class="story-chapter">🎵 제6장</span>
-        <h2 class="story-title">음악 정비</h2>
-        <div class="story-summary">📌 중심 내용: 세종은 아악을 정비하고 정간보를 창안하여 조선의 음악 문화를 꽃피웠다.</div>
-        <div class="story-content">
-          <p>세종대왕의 놀라운 재능은 음악 분야에서도 빛을 발했습니다. 여러분은 왕이 직접 음악을 작곡하고, 악보 체계까지 새로 만든다면 믿을 수 있겠습니까? 세종이 바로 그런 왕이었습니다.</p>
-          <p>당시 조선의 궁중 음악은 혼란 그 자체였습니다. 중국에서 들여온 아악은 조선의 정서와 맞지 않는 부분이 많았고, 악기의 음정도 뒤죽박죽이었습니다. 게다가 음악을 기록하는 체계적인 방법이 없어서, 훌륭한 곡이 만들어져도 정확히 전달되기 어려웠습니다. 스승이 죽으면 그 음악도 함께 사라지는 것이지요.</p>
-          <p>세종은 이것이 안타까웠습니다. "예악이 바로 서야 나라가 바로 선다. 음악은 백성의 마음을 어루만지는 약과 같은 것이다." 세종은 직접 악기를 연주해 보며 음정을 확인하고, 편경과 편종의 음높이를 하나하나 조율했습니다. 신하들이 "임금께서 직접 그런 일을 하실 필요가 있겠습니까?"라고 말리자, 세종은 단호하게 답했습니다. "내가 직접 듣지 않고 어찌 바른 소리를 알겠느냐?"</p>
-          <p>그리고 세종은 기막힌 것을 만들어냈습니다. 바로 정간보입니다. 정간보는 네모난 칸 안에 음의 높낮이와 길이를 표시하는 동양 최초의 유량 악보였습니다. 서양에서 오선보가 발전하던 것과 비슷한 시기에, 세종은 독자적으로 음악의 시간적 흐름을 기록하는 방법을 발명한 것입니다. 정간보 덕분에 음악은 더 이상 기억에만 의존하지 않아도 되었습니다. 기록되고, 전달되고, 보존될 수 있었습니다.</p>
-          <p>세종은 직접 여민락, 봉래의, 정대업, 보태평 등의 곡을 작곡하거나 감독했습니다. '여민락'이라는 이름의 뜻이 무엇인지 아시나요? '백성과 함께 즐긴다'입니다. 왕이 혼자 즐기는 음악이 아니라, 백성과 나누는 음악. 세종이 추구한 음악의 본질이 바로 이 이름 안에 담겨 있었습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 음악으로 마음을 어루만지는 것도 지도자의 역할이다. '여민락(백성과 함께 즐긴다)'이라는 이름이 세종의 철학을 그대로 보여준다.</div>
-      </div>
-    </section>
-
-    <!-- 제7장 -->
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/07.jpg">
       <div class="story-card">
-        <span class="story-chapter">🌾 제7장</span>
-        <h2 class="story-title">농사법 개발</h2>
-        <div class="story-summary">📌 중심 내용: 세종은 농사직설 편찬 등 실용적인 농업 정책으로 백성의 밥상을 풍요롭게 만들었다.</div>
-        <div class="story-content">
-          <p>세종이 가장 자주 물었던 질문이 있습니다. "올해 농사는 어떠하냐?" 이것은 단순한 안부가 아니었습니다. 조선은 농업 국가였고, 농사가 망하면 백성이 굶고, 백성이 굶으면 나라가 무너지는 것이었습니다. 세종은 백성의 밥그릇이야말로 임금이 가장 먼저 걱정해야 할 것이라 믿었습니다.</p>
-          <p>그런데 문제가 있었습니다. 당시 조선에서 사용하던 농서는 대부분 중국 책이었습니다. 중국의 기후와 토양은 조선과 달랐기 때문에, 중국 농법을 그대로 따라 하면 오히려 농사를 망치는 경우가 많았습니다. 남쪽의 따뜻한 지방에서 잘 되는 농법이 북쪽의 추운 지방에서는 통하지 않는 것도 문제였습니다.</p>
-          <p>세종은 결단을 내렸습니다. "전국의 노농(경험 많은 농부)들에게 직접 물어라. 각 고을의 땅과 기후에 맞는 농사법을 수집하라!" 관리들이 전국 팔도를 돌아다니며 노농들의 경험과 지혜를 수집했습니다. 양반 학자가 아니라 흙을 만지는 농부들의 목소리를 들은 것입니다.</p>
-          <p>이렇게 모은 정보를 정리하여 1429년에 펴낸 책이 바로 《농사직설》입니다. 이 책은 조선 최초의 자주적 농서였습니다. 씨 뿌리는 시기, 물 대는 방법, 거름 주는 법 등을 지역별로 구체적으로 설명했습니다. 쉬운 말로 쓰여져서 누구나 이해할 수 있었고, 전국의 관청에 배포되어 실제로 농민들의 삶을 바꾸었습니다.</p>
-          <p>세종은 또한 측우기를 통해 각 지역의 강수량을 체계적으로 측정하고, 이를 농사에 활용하게 했습니다. 가뭄이 들면 세금을 감면하고, 수해가 나면 구호 곡식을 보냈습니다. "임금의 창고에 곡식이 가득해도, 백성의 밥그릇이 비었다면 그것은 부끄러운 일이다." 세종에게 좋은 정치란 거창한 구호가 아니라, 백성의 밥상 위에 밥이 있는 것이었습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 밥상 위의 정치가 진짜 정치이다. 백성의 배를 채우는 것이 화려한 궁궐보다 중요하다는 것을 세종은 알고 있었다.</div>
+        <span class="chapter">제4장</span>
+        <span class="theme">실수</span>
+        <h2>벽에 바른 책</h2>
+        <p>그 무렵 농사짓는 법을 적은 책은 모두 중국 것이었습니다. 땅도 날씨도 달라 우리 논밭에는 맞지 않았습니다. 책대로 했다가 농사를 망치는 일도 있었습니다. 세종은 신하들을 고을마다 보내어 농사를 오래 지은 노인들에게 직접 물어보게 했습니다. 언제 씨를 뿌리는지, 거름은 어떻게 만드는지. 그렇게 모은 이야기를 묶어 1429년에 펴낸 책이 <span class="vocab-tip" data-meaning="우리 땅에 맞는 농사법을 모아 세종 때 펴낸 책">농사직설</span>이었습니다.</p>
+        <p><span class="dialogue">"이 책이면 흉년도 이길 수 있다! 고을마다 보내라."</span></p>
+        <p>이듬해 가을 세종은 들판을 돌아보았습니다. 벼가 누렇게 익은 논도 있었지만 텅 빈 논도 많았습니다. 세종은 막동이라는 늙은 농부에게 물었습니다.</p>
+        <p><span class="dialogue">"나라에서 보낸 책은 보았느냐?"</span></p>
+        <p><span class="dialogue">"예, 예. 참으로 고마운 책이었습니다. 겨울 내내 따뜻했습니다요."</span></p>
+        <p><span class="dialogue">"따뜻하다니?"</span></p>
+        <p>노인은 자랑스럽게 오두막을 가리켰습니다. 바람이 새는 벽에 농사직설의 책장이 가지런히 발라져 있었습니다. 거꾸로 붙은 것도 있었습니다. 따라온 신하들이 얼굴이 하얘져 노인을 꾸짖으려 했습니다. 세종이 손을 들어 막았습니다.</p>
+        <p><span class="dialogue">"읽어 준 사람은 없었느냐?"</span></p>
+        <p><span class="dialogue">"이 마을에는 글을 아는 이가 하나도 없습니다요."</span></p>
+        <p>세종은 벽에 붙은 글자를 손끝으로 만졌습니다. 정성껏 고른 글자들이 노인에게는 그저 까만 무늬였습니다. 씨 뿌리는 때를 적은 쪽도, 거름 만드는 법을 적은 쪽도 벽 틈을 막고 있었습니다. 눈밭의 노인이 또 떠올랐습니다. 책을 주면 된다고 믿었습니다. 읽을 수 있느냐고는 한 번도 묻지 않았습니다.</p>
       </div>
     </section>
 
-    <!-- 제8장 -->
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/08.jpg">
       <div class="story-card">
-        <span class="story-chapter">❤️ 제8장</span>
-        <h2 class="story-title">백성 사랑</h2>
-        <div class="story-summary">📌 중심 내용: 세종은 법과 제도를 통해 약자를 보호하고, 백성을 진심으로 아끼는 마음을 실천으로 보여주었다.</div>
-        <div class="story-content">
-          <p>세종대왕이 만든 수많은 <span class="vocab-tip" data-meaning="이루어 낸 큰일">업적</span> 중에서, 가장 빛나는 것은 어쩌면 화려한 발명품이 아니라 조용한 제도 개혁이었을지도 모릅니다. 세종은 법과 제도를 통해 가장 약한 사람들을 지키려 했습니다.</p>
-          <p>먼저, 세종은 노비에게도 출산 휴가를 주었습니다. 당시 노비는 사람 취급도 받지 못하는 시대였습니다. 그런데 세종은 "아이를 낳은 여종에게 100일의 휴가를 주어라"고 명했고, 몇 해 뒤에는 낳기 전 한 달도 쉬게 했습니다. 놀라운 것은 여기서 그치지 않고, 남편인 남종에게도 30일의 휴가를 주었다는 것입니다. 600년 전에 남성 출산 휴가를! 대신들이 "노비에게까지 그런 혜택을 줄 필요가 있겠습니까?"라고 반대하자, 세종은 엄하게 말했습니다. "노비라 해도 같은 사람이다. 어미가 편안해야 아이도 건강하고, 아이가 건강해야 나라가 건강하다."</p>
-          <p>또한 세종은 억울한 백성이 직접 왕에게 호소할 수 있는 신문고 제도를 활성화했습니다. 관청에서 부당한 대우를 받은 백성이 큰 북을 울리면, 왕이 직접 사연을 듣겠다는 것이었습니다.</p>
-          <p>세종은 형벌 제도도 개혁했습니다. "한 번의 심문으로 죄를 정하지 말라. 세 번을 신중히 심문하고, 그래도 의심이 남으면 풀어주어라." 누군가 억울하게 벌 받는 것을 세종은 결코 용납하지 않았습니다.</p>
-          <p>가뭄이 들어 흉년이 되면 세종은 자신의 수라상에서 반찬 수를 줄였습니다. "백성이 굶고 있는데, 임금이 어찌 배불리 먹겠느냐." 이런 이야기를 들은 백성들은 눈물을 흘리며 말했습니다. "우리 임금님은 정말로 우리를 사랑하시는구나." 세종의 백성 사랑은 말이 아닌 행동이었고, 구호가 아닌 제도였으며, 일시적 시혜가 아닌 근본적 변화였습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 가장 약한 사람을 보호하는 것이 진짜 지도자의 증거이다. 법과 제도로 실천한 사랑만이 진정한 사랑이다.</div>
+        <span class="chapter">제5장</span>
+        <span class="theme">경청</span>
+        <h2>북소리와 물음</h2>
+        <p>궁궐로 돌아온 세종은 달라졌습니다. 주기 전에 먼저 물었습니다. 세금을 거두는 법을 바꾸려 할 때는 벼슬아치부터 시골 농부까지 십칠만 명이 넘는 사람에게 좋은지 싫은지를 물어보게 했습니다. 다섯 달이나 걸린 일이었습니다. 싫다는 대답이 많은 고을의 까닭도 빠짐없이 적게 했습니다.</p>
+        <p><span class="dialogue">"농부의 생각을 일일이 물어 무엇 하십니까?"</span></p>
+        <p><span class="dialogue">"세금을 내는 사람이 농부가 아니냐."</span></p>
+        <p>관청에서 일하는 여자 종이 아기를 낳으면 쉬는 날을 백 일로 늘렸습니다. 그 남편에게도 한 달을 쉬게 했습니다. 아기 엄마를 돌볼 사람이 필요하다는 것을 알았기 때문입니다. 억울한 사람은 대궐의 북을 울려 하소연하게 했습니다. 남의 말을 귀 기울여 듣는 <span class="vocab-tip" data-meaning="귀를 기울여 듣는 것">경청</span>이 세종의 새로운 공부였습니다.</p>
+        <p>어느 날 북을 울린 사람은 젊은 아낙이었습니다.</p>
+        <p><span class="dialogue">"남편이 법을 어겼다고 잡혀갔습니다. 그런데 그런 법이 있는 줄도 몰랐습니다!"</span></p>
+        <p><span class="dialogue">"방을 써서 붙였는데 보지 못했느냐?"</span></p>
+        <p><span class="dialogue">"보기는 보았습니다. 까만 글씨가 많더이다."</span></p>
+        <p>세종은 말을 잃었습니다. 백성은 자기를 지켜 줄 법도, 자기를 벌할 법도 읽을 수가 없었습니다. 그림을 넣은 책도 만들어 보았습니다. 하지만 그림만으로는 뜻이 다 전해지지 않았습니다. 그림 옆의 글을 읽어 줄 사람이 또 있어야 했습니다. 세종은 잠을 이루지 못했습니다. 문제는 책이 아니라 글자였습니다.</p>
       </div>
     </section>
 
-    <!-- 제9장 -->
+    <section class="story-section" data-bg="/images/창작도서/창작한국인물06/05.jpg?v=20261230b">
+      <div class="story-card">
+        <span class="chapter">제6장</span>
+        <span class="theme">발명</span>
+        <h2>그림으로 읽는 시계</h2>
+        <p>세종은 신분이 낮은 기술자 장영실을 불러 물었습니다.</p>
+        <p><span class="dialogue">"글을 모르는 사람도 볼 수 있는 시계를 만들 수 있겠느냐?"</span></p>
+        <p><span class="dialogue">"글자 대신 동물 그림을 새기면 됩니다, 전하."</span></p>
+        <p>그렇게 해서 솥처럼 오목한 해시계가 길가에 놓였습니다. 쥐, 소, 호랑이, 토끼 그림이 시각을 알려 주었습니다. 세종은 평복으로 갈아입고 슬그머니 구경을 나갔습니다. 물건을 새로 만들어 내는 <span class="vocab-tip" data-meaning="전에 없던 것을 새로 만들어 내는 것">발명</span>은 많았지만, 사람들이 이렇게 신나게 모여드는 것은 처음 보았습니다.</p>
+        <p><span class="dialogue">"그림자가 토끼에 왔다! 새벽이 지났네!"</span></p>
+        <p><span class="dialogue">"나도 읽을 줄 안다! 나도 읽을 줄 알아!"</span></p>
+        <p>까막눈 짐꾼이 껑충껑충 뛰었습니다. 세종의 가슴이 뛰었습니다. 저 사람은 읽는 것을 싫어한 것이 아니었습니다. 읽을 수 있는 것이 없었을 뿐입니다. 쉬운 것을 주자 저렇게 좋아하지 않습니까.</p>
+        <p><span class="dialogue">"영실아, 사람의 말도 저렇게 한눈에 알아볼 수 있게 적을 수는 없을까?"</span></p>
+        <p><span class="dialogue">"말은 그림으로 그리기 어렵습니다. 동물은 모양이 있지만 말은 모양이 없으니까요."</span></p>
+        <p><span class="dialogue">"말의 모양이라……."</span></p>
+        <p>세종은 혼자 입을 벌려 아, 하고 소리를 내 보았습니다. 거울 앞에서 오, 하고 입술을 둥글게 모아 보았습니다. 지나가던 내시가 깜짝 놀라 달려왔습니다.</p>
+        <p><span class="dialogue">"전하, 어디 편찮으십니까?"</span></p>
+        <p><span class="dialogue">"아니다. 소리에도 모양이 있는 것 같아서 그런다."</span></p>
+        <p>세종의 눈이 아이처럼 반짝거렸습니다. 이제 귀를 기울일 차례였습니다.</p>
+      </div>
+    </section>
+
+    <section class="story-section" data-bg="/images/창작도서/창작한국인물06/06.jpg">
+      <div class="story-card">
+        <span class="chapter">제7장</span>
+        <span class="theme">소리</span>
+        <h2>돌이 내는 음</h2>
+        <p>세종은 음악을 맡은 박연과 함께 돌로 만든 악기 편경을 새로 만들었습니다. 지금까지는 중국에서 들여온 악기를 썼는데 소리가 우리와 잘 맞지 않았습니다. 완성된 날, 악사가 돌을 하나씩 두드렸습니다. 땡, 땡, 땡. 모두 훌륭하다고 손뼉을 치는데 세종이 고개를 갸웃했습니다.</p>
+        <p><span class="dialogue">"저 돌 하나의 소리가 조금 높구나."</span></p>
+        <p>박연이 깜짝 놀라 살펴보았습니다. 돌 한쪽에 먹으로 그은 금이 남아 있었습니다. 덜 갈아 낸 것이었습니다. 금까지 갈아 내자 소리가 꼭 맞았습니다.</p>
+        <p><span class="dialogue">"전하의 귀는 참으로 놀랍습니다!"</span></p>
+        <p>소리의 높낮이를 가려 듣는 <span class="vocab-tip" data-meaning="소리의 높낮이를 알아차리는 능력">음감</span>이 뛰어난 임금이었습니다. 그러나 그날 세종의 마음에 남은 것은 칭찬이 아니었습니다. 돌은 두께가 달라지면 소리가 달라진다. 그렇다면 사람의 입은 무엇이 달라져서 다른 소리를 낼까.</p>
+        <p>세종은 그날부터 이상한 버릇이 생겼습니다. 밥을 먹다가도 그, 느, 므 하고 중얼거렸습니다. 혀를 만져 보고 목에 손을 대 보았습니다. 왕자와 공주들까지 불러 함께 소리를 내게 했습니다.</p>
+        <p><span class="dialogue">"므, 할 때는 입술이 붙어요!"</span></p>
+        <p><span class="dialogue">"느, 할 때는 혀끝이 위에 닿아요!"</span></p>
+        <p><span class="dialogue">"그래, 바로 그거다!"</span></p>
+        <p>온 방 안에 이상한 소리가 가득했습니다. 웃음을 참지 못한 막내 왕자가 데굴데굴 굴렀습니다. 세종도 껄껄 웃었습니다. 세종은 붓을 들고 입의 모양을 종이에 그리기 시작했습니다. 창밖에서 신하들이 걱정스러운 얼굴로 수군거렸습니다.</p>
+      </div>
+    </section>
+
+    <section class="story-section" data-bg="/images/창작도서/창작한국인물06/04.jpg?v=20261230b">
+      <div class="story-card">
+        <span class="chapter">제8장</span>
+        <span class="theme">창제</span>
+        <h2>스물여덟 글자</h2>
+        <p>밤마다 임금의 방에는 불이 꺼지지 않았습니다. 세종은 이 일을 신하들에게 자세히 알리지 않았습니다. 시작도 하기 전에 막으려 들 것을 알았기 때문입니다. 책을 너무 많이 본 눈은 점점 침침해졌습니다. 촛불 옆의 글자가 뿌옇게 번졌습니다. 의원이 말렸습니다.</p>
+        <p><span class="dialogue">"전하, 이러다가 앞을 못 보게 되십니다."</span></p>
+        <p><span class="dialogue">"내 눈이 어두워지는 것은 나 하나의 일이다. 백성은 평생을 캄캄하게 살았다."</span></p>
+        <p>세종은 젖은 수건으로 눈을 누르고 다시 붓을 잡았습니다. 혀뿌리가 목을 막는 모양은 ㄱ, 혀가 위에 닿는 모양은 ㄴ, 입의 모양은 ㅁ. 하늘은 둥근 점, 땅은 누운 금, 사람은 선 금. 몇 개 안 되는 모양을 더하고 합치니 세상의 소리가 하나둘 종이 위로 걸어 들어왔습니다. 어려운 글자 수천 자를 외울 필요가 없었습니다. 스물여덟 개만 알면 되었습니다. 바람 소리도, 닭 우는 소리도 적을 수 있었습니다.</p>
+        <p>1443년 겨울, 세종은 스물여덟 글자를 세상에 내놓았습니다. 전에 없던 것을 처음으로 만들어 내는 <span class="vocab-tip" data-meaning="전에 없던 것을 처음으로 만드는 것">창제</span>였습니다. 세종은 가장 먼저 막동 할아버지를 불렀습니다. 한나절 동안 글자를 익힌 노인이 떨리는 손으로 종이에 무언가를 썼습니다. 삐뚤빼뚤한 세 글자였습니다.</p>
+        <p>‘막 동 이’</p>
+        <p><span class="dialogue">"이게…… 접니까요? 이게 제 이름입니까요?"</span></p>
+        <p>노인이 종이를 가슴에 안고 울었습니다. 세종도 아픈 눈을 비비며 울었습니다.</p>
+      </div>
+    </section>
+
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/09.jpg">
       <div class="story-card">
-        <span class="story-chapter">🛡️ 제9장</span>
-        <h2 class="story-title">반대 극복</h2>
-        <div class="story-summary">📌 중심 내용: 훈민정음 반포를 둘러싼 격렬한 반대에 맞서, 세종은 흔들리지 않는 신념으로 끝내 뜻을 이루었다.</div>
-        <div class="story-content">
-          <p>세종의 위대한 업적들이 순탄하게 이루어진 것은 아닙니다. 특히 훈민정음을 세상에 내놓으려 할 때, 가장 거센 폭풍이 몰아쳤습니다.</p>
-          <p>반대의 선봉에 선 사람은 집현전 부제학 최만리였습니다. 최만리는 무릎을 꿇고 상소를 올렸습니다. "전하, 우리 조선은 대대로 중국의 문자를 써 왔습니다. 이제 와서 새 문자를 만드는 것은 스스로 오랑캐의 나라임을 인정하는 것이옵니다!" 최만리의 논리는 이러했습니다. 중국 문명이 세계의 중심이고, 한자를 사용하는 것은 문명국의 증거인데, 독자적인 글자를 만드는 것은 야만인의 행동이라는 것이었습니다. 많은 대신들이 최만리의 편에 섰습니다. 조정은 발칵 뒤집어졌고, 세종에게 쏟아지는 반대 상소가 산더미처럼 쌓였습니다.</p>
-          <p>그러나 세종은 조금도 물러서지 않았습니다. 세종은 최만리를 불러 말했습니다. "최만리, 그대는 글을 아니 편하지 않은가? 그런데 저 백성들은 어떠한가? 억울해도 글로 쓰지 못하고, 알아야 할 것이 있어도 읽지 못하는 것이 그대 눈에는 보이지 않느냐?"</p>
-          <p>최만리가 답하지 못하자, 세종은 더 강하게 말했습니다. "내가 이 글자를 만든 것은 중국을 무시해서가 아니다. 내 백성이 하고 싶은 말을 할 수 있게 하기 위함이다. 그것이 오랑캐의 일이라면, 나는 기꺼이 오랑캐의 왕이 되겠다!" 이 말에 조정이 숨을 죽였습니다. 왕이 자신을 오랑캐라 칭하면서까지 백성을 위한 뜻을 관철하겠다는 것이었습니다.</p>
-          <p>1446년, 세종은 마침내 훈민정음을 정식으로 반포했습니다. "슬기로운 사람은 아침나절이 되기 전에 이를 깨칠 것이요, 어리석은 사람이라도 열흘이면 배울 수 있을 것이다." 서문에 담긴 이 문장은 세종의 승리 선언이 아니라, 백성에게 보내는 사랑의 편지였습니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 반대를 극복하는 힘은 신념이 아니라 사랑이다. 자존심이 아닌 백성에 대한 사랑이 세종을 끝까지 버티게 했다.</div>
+        <span class="chapter">제9장</span>
+        <span class="theme">설득</span>
+        <h2>반대하는 글</h2>
+        <p>이듬해 봄, 집현전의 최만리와 학자들이 긴 글을 올렸습니다. 새 글자를 쓰지 말라는 것이었습니다.</p>
+        <p><span class="dialogue">"중국과 다른 글자를 쓰면 오랑캐가 되는 것입니다. 너무 쉬운 글자가 퍼지면 아무도 어려운 학문을 하지 않을 것입니다. 이런 큰일을 어찌 서둘러 하십니까?"</span></p>
+        <p>세종의 얼굴이 붉어졌습니다. 믿고 아끼던 학자들이었습니다. 세종은 소리를 높여 꾸짖고, 화를 참지 못해 그들을 하룻밤 감옥에 가두었습니다. 그러나 혼자 남은 방에서 마음이 편하지 않았습니다. 촛불만 말없이 흔들렸습니다. 다른 생각을 들으려고 불렀다고 말한 사람은 자기였습니다. 이튿날 세종은 그들을 풀어 주었습니다. 상대가 알아듣도록 까닭을 들어 말하는 설득이 필요했습니다.</p>
+        <p><span class="dialogue">"그대들의 걱정도 안다. 그러나 책이 벽에 발라지는 것을 본 적이 있는가? 나는 보았다. 그대들이 쓴 좋은 책을 백성이 읽게 하려는 것이다."</span></p>
+        <p>고개를 끄덕이는 이도 있었고, 끝내 마음을 바꾸지 않은 이도 있었습니다. 세종은 서두르지 않았습니다. 세 해 동안 젊은 학자들과 함께 글자를 다듬고, 노래를 지어 보고, 쓰는 법을 풀이한 책을 만들었습니다. 1446년, 마침내 <span class="vocab-tip" data-meaning="백성을 가르치는 바른 소리라는 뜻으로, 세종이 만든 한글의 처음 이름">훈민정음</span>이 온 나라에 알려졌습니다. 첫머리에 세종은 이렇게 적었습니다.</p>
+        <p>‘백성이 말하고 싶은 것이 있어도 제 뜻을 펴지 못하는 사람이 많다. 내가 이를 가엾게 여겨 새로 스물여덟 글자를 만드니, 쉽게 익혀 날마다 편하게 쓰기를 바랄 뿐이다.’</p>
       </div>
     </section>
 
-    <!-- 제10장 -->
     <section class="story-section" data-bg="/images/창작도서/창작한국인물06/10.jpg?v=20261230b">
       <div class="story-card">
-        <span class="story-chapter">⭐ 제10장</span>
-        <h2 class="story-title">위대한 <span class="vocab-tip" data-meaning="후세에 남긴 것">유산</span></h2>
-        <div class="story-summary">📌 중심 내용: 세종은 세상을 떠났지만, 그가 남긴 한글과 업적은 수백 년이 지난 오늘날까지 빛나고 있다.</div>
-        <div class="story-content">
-          <p>세종대왕은 평생을 백성을 위해 바쳤습니다. 그러나 그 대가는 혹독했습니다. 끊임없는 독서와 밤샘 연구로 세종의 눈은 점점 어두워졌고, 당뇨와 종기 등 온갖 질병이 몸을 갉아먹었습니다. 신하들이 "전하, 제발 몸을 돌보소서"라고 간청하면, 세종은 쓸쓸히 웃으며 답했습니다. "내 한 몸이 편한 것과 만 백성이 편한 것, 어느 쪽이 더 중요하겠느냐?"</p>
-          <p>1450년, 세종은 54세의 나이로 세상을 떠났습니다. 눈이 거의 보이지 않는 상태에서도 마지막 순간까지 나랏일을 놓지 않았다 합니다. 세종이 눈을 감자, 궁궐 안팎으로 통곡 소리가 울려 퍼졌습니다. 양반도 울고, 상인도 울고, 농부도 울고, 노비까지 울었습니다. 한 노파가 이렇게 말했다 합니다. "우리에게 글을 주신 임금님이 가셨구나. 이제 누가 우리 같은 사람을 생각해 줄 것인가."</p>
-          <p>세월이 흘러 6백 년. 세종이 만든 한글은 어떻게 되었을까요? 처음에 '언문'이라며 무시당하던 그 글자는, 오늘날 대한민국의 공식 문자이자 전 세계 언어학자들이 감탄하는 과학적 문자 체계가 되었습니다. 유네스코는 문맹 퇴치에 기여한 이에게 '세종대왕 문해상'을 수여하고, 매년 10월 9일 한글날에는 온 국민이 세종의 정신을 기립니다.</p>
-          <p>만원짜리 지폐에 세종의 얼굴이 담겨 있는 것은, 돈이 아무리 많아도 세종의 <span class="vocab-tip" data-meaning="소중하게 여길 만한 것">가치</span>에는 미치지 못한다는 뜻일 것입니다. 세종이 남긴 진정한 유산은 한글도, 과학도, 음악도 아닙니다. 그것은 바로 '진짜 지도자는 백성을 먼저 생각한다'는 살아있는 교훈입니다.</p>
-          <p>세종의 이야기는 오늘 이 글을 읽고 있는 여러분에게 묻습니다. "지도자가 된다면, 너는 누구를 가장 먼저 생각하겠느냐?" 이 질문에 '사람들'이라고 답할 수 있는 사람이, 바로 세종의 진정한 후예입니다.</p>
-        </div>
-        <div class="story-link">🔗 서사 연결: 세종의 이야기는 교훈 그 자체이다. 진짜 지도자는 자신이 사라진 뒤에도 백성의 삶 속에 영원히 남는다.</div>
+        <span class="chapter">제10장</span>
+        <span class="theme">유산</span>
+        <h2>읽는 소리</h2>
+        <p>1450년 봄, 세종은 자리에 누웠습니다. 눈은 거의 보이지 않았습니다. 곁에서 아들이 책을 읽어 드리고 있었습니다. 새 글자로 쓴 책이었습니다. 세종은 눈을 감고 그 소리를 들었습니다. 어릴 적 이불 속에서 몰래 읽던 책이 떠올랐습니다.</p>
+        <p><span class="dialogue">"아직 궁궐 밖에서는 업신여기는 이가 많습니다, 아버님."</span></p>
+        <p><span class="dialogue">"괜찮다. 글자는 임금의 말이 아니라 백성의 입으로 퍼지는 것이다. 언젠가는."</span></p>
+        <p>뒤에 남기는 귀한 <span class="vocab-tip" data-meaning="앞 세대가 물려준 것">유산</span>이 무엇이 될지 세종은 알고 있는 것 같았습니다. 그날 밤 임금은 조용히 숨을 거두었습니다. 온 나라가 울었습니다.</p>
+        <p>산골 오두막에서도 울음소리가 났습니다. 막동 할아버지의 손녀가 삐뚤빼뚤한 글씨로 종이에 적었습니다. ‘임금님 고맙습니다.’ 할아버지가 한 글자씩 짚으며 소리 내어 읽었습니다. 이제 그 집 벽에는 책장이 붙어 있지 않았습니다. 책은 선반 위에 반듯하게 놓여 있었습니다.</p>
+        <p>오백 년도 더 지난 오늘, 도서관 창가에서 한 아이가 책을 읽습니다. 옆자리에는 한글을 갓 배운 할머니가 앉아 있습니다. 할머니는 돋보기를 고쳐 쓰고 손가락으로 글자를 짚습니다.</p>
+        <p><span class="dialogue">"나, 비, 가…… 날, 아, 간, 다. 나비가 날아간다!"</span></p>
+        <p><span class="dialogue">"우아, 할머니 다 읽으셨어요!"</span></p>
+        <p>할머니가 소녀처럼 웃었습니다. 유네스코는 글을 모르는 이들을 돕는 사람들에게 상을 줍니다. 그 상의 이름은 세종 대왕 문해상입니다. 창밖으로 나비 한 마리가 팔랑팔랑 날아가고 있었습니다.</p>
       </div>
-    </section>
-
-    <!-- 엔딩 섹션 -->
-    <section class="ending-section">
-      <div class="ending-icon">📚</div>
-      <h2 class="ending-title">백성을 사랑한 임금, 세종대왕</h2>
-      <div class="ending-lesson">
-        🌱 <strong>교훈</strong><br><br>
-        진짜 지도자는 백성을 먼저 생각한다. 세종대왕은 자신의 건강을 희생하면서까지 백성을 위한 글자를 만들고, 과학을 발전시키고, 약자를 보호하는 제도를 만들었습니다. 지도자가 된다면, 가장 먼저 누구를 생각하겠습니까? 그 답이 바로 여러분의 그릇을 보여줍니다.
-      </div>
-      <a href="/menu.html" class="back-btn">
-        <span>←</span>
-        <span>도서관으로 돌아가기</span>
-      </a>
     </section>
   </div>
 
-  <!-- 하단 네비게이션 버튼 -->
-  <div class="nav-buttons" style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; gap: 15px;">
-    <button class="nav-btn quiz-btn" onclick="location.href='korperson06_season1_quiz.html?season=season2'" style="padding: 12px 24px; border: none; border-radius: 25px; font-size: 14px; font-weight: 600; cursor: pointer; background: linear-gradient(135deg, #ffd700, #ffeb3b); color: #333; box-shadow: 0 4px 15px rgba(255,215,0,0.4); transition: all 0.3s ease;">📝 관문평가</button>
+  <!-- 네비게이션 버튼 -->
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goToQuiz()">📝 관문평가</button>
+  </div>
+
+  <!-- 스크롤 인디케이터 -->
+  <div class="scroll-indicator" id="scrollIndicator">
+    <svg viewBox="0 0 24 24" fill="white">
+      <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/>
+    </svg>
   </div>
 
   <script>
-    // 배경 이미지 전환 (Intersection Observer)
     const mapContainer = document.getElementById('map-container');
-    const sections = document.querySelectorAll('[data-bg]');
+    const sections = document.querySelectorAll('.story-section');
+    const scrollIndicator = document.getElementById('scrollIndicator');
+    let currentBg = '';
+    let ticking = false;
 
-    const bgObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const newBg = entry.target.getAttribute('data-bg');
-          mapContainer.style.backgroundImage = `url('${newBg}')`;
+    function updateBackground() {
+      const scrollPos = window.scrollY + window.innerHeight / 2;
+
+      // 스크롤 인디케이터 숨기기/보이기
+      if (window.scrollY > 100) {
+        scrollIndicator.style.opacity = '0';
+      } else {
+        scrollIndicator.style.opacity = '1';
+      }
+
+      sections.forEach((section, index) => {
+        const rect = section.getBoundingClientRect();
+        const sectionTop = window.scrollY + rect.top;
+        const sectionBottom = sectionTop + rect.height;
+
+        if (scrollPos >= sectionTop && scrollPos < sectionBottom) {
+          // 배경 업데이트
+          const bgImage = section.dataset.bg;
+          if (bgImage && bgImage !== currentBg) {
+            currentBg = bgImage;
+            mapContainer.style.backgroundImage = `url(${bgImage})`;
+          }
+
+          // 카드 활성화
+          const card = section.querySelector('.story-card');
+          if (card && !card.classList.contains('active')) {
+            card.classList.add('active');
+          }
         }
       });
-    }, {
-      threshold: 0.3
+    }
+
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          updateBackground();
+          ticking = false;
+        });
+        ticking = true;
+      }
     });
 
-    sections.forEach(section => bgObserver.observe(section));
+    // 초기 실행
+    updateBackground();
 
-    // 스토리 카드 애니메이션
-    const storyCards = document.querySelectorAll('.story-card');
+    function goBack() {
+      // 부모 창이 있으면 부모에게 메시지 전송
+      if (window.parent !== window) {
+        window.parent.postMessage({ action: 'closeStory' }, '*');
+      } else {
+        window.history.back();
+      }
+    }
 
-    const cardObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-        }
-      });
-    }, {
-      threshold: 0.2
-    });
-
-    storyCards.forEach(card => cardObserver.observe(card));
+    function goToQuiz() {
+      window.location.href = 'korperson06_season1_quiz.html?season=season2';
+    }
   </script>
 </body>
 </html>

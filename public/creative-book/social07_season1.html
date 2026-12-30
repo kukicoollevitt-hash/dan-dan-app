@@ -3,69 +3,159 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>좋아요 왕국의 빛과 그림자 - 창작사회문화07</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>📱 좋아요 왕국의 빛과 그림자</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
-
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      font-family: 'Noto Sans KR', sans-serif;
-      background: linear-gradient(135deg, #1DA1F2 0%, #0D47A1 100%);
-      min-height: 100vh;
-      overflow-x: hidden;
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
     }
 
-    /* 스크롤바 스타일 */
-    ::-webkit-scrollbar { width: 8px; }
-    ::-webkit-scrollbar-track { background: rgba(29, 161, 242, 0.1); }
-    ::-webkit-scrollbar-thumb { background: linear-gradient(135deg, #1DA1F2, #0D47A1); border-radius: 4px; }
+    body {
+      font-family: "Gmarket Sans", "Noto Sans KR", sans-serif;
+      overflow-x: hidden;
+      background: #1a1a1a;
+    }
 
-    /* 헤더 */
-    .header {
+    /* 고정 지도 캔버스 */
+    #map-container {
       position: fixed;
       top: 0;
       left: 0;
-      right: 0;
-      height: 60px;
-      background: rgba(13, 71, 161, 0.95);
-      backdrop-filter: blur(20px);
+      width: 100%;
+      height: 100vh;
+      background: url('/images/창작도서/창작사회문화07/00.jpg');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background-image 1s ease-in-out;
+      z-index: 1;
+    }
+
+    #map-canvas {
+      display: none;
+    }
+
+    /* 스크롤 가능한 콘텐츠 */
+    #content {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .story-section {
+      min-height: 100vh;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 0 20px;
-      z-index: 1000;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      justify-content: flex-start;
+      padding: 60px 120px;
+      pointer-events: none;
     }
 
-    .back-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.15);
-      border: none;
+    /* 홀수 섹션은 왼쪽 */
+    .story-section:nth-child(odd) {
+      justify-content: flex-start;
+    }
+
+    /* 짝수 섹션은 오른쪽 */
+    .story-section:nth-child(even) {
+      justify-content: flex-end;
+    }
+
+    .story-card {
+      background: transparent;
+      backdrop-filter: none;
+      padding: 40px;
+      border-radius: 24px;
+      max-width: 600px;
+      min-width: 0; /* 태블릿 세로 우측 글자 잘림 방지(flex 축소 허용) */
+      box-shadow: none;
+      transform: translateX(100px);
+      opacity: 0;
+      transition: all 0.8s cubic-bezier(0.165, 0.84, 0.44, 1);
+      pointer-events: auto;
+    }
+
+    /* 왼쪽에서 나오는 카드 */
+    .story-section:nth-child(odd) .story-card {
+      transform: translateX(-100px);
+    }
+
+    /* 오른쪽에서 나오는 카드 */
+    .story-section:nth-child(even) .story-card {
+      transform: translateX(100px);
+    }
+
+    .story-card.active {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .story-card .chapter {
+      display: inline-block;
+      padding: 8px 20px;
+      background: linear-gradient(135deg, #FF6B9D 0%, #C44569 100%);
       color: white;
-      font-size: 1.2em;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 15px rgba(255, 107, 157, 0.3);
     }
 
-    .back-btn:hover {
-      background: rgba(255,255,255,0.25);
-      transform: scale(1.1);
+    .story-card .theme {
+      display: inline-block;
+      padding: 4px 12px;
+      background: rgba(255, 107, 157, 0.15);
+      color: #C44569;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 8px;
     }
 
-    .header-title {
-      color: white;
-      font-size: 1.1em;
-      font-weight: 700;
+    .story-card h2 {
+      font-size: 26px;
+      color: #2c3e50;
+      margin-bottom: 20px;
+      line-height: 1.4;
+      background: rgba(255, 255, 255, 0.82);
+      border-radius: 10px;
+      padding: 8px 14px;
+      width: fit-content;
+      max-width: 100%;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
     }
 
-    .header-spacer { width: 40px; }
+    .story-card p {
+      font-size: 15px;
+      line-height: 1.9;
+      color: #34495e;
+      margin-bottom: 14px;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.75);
+      border-radius: 10px;
+      padding: 7px 13px;
+      width: fit-content;
+      max-width: 100%;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    .story-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .story-card .highlight {
+      color: #FF6B9D;
+      font-weight: 600;
+    }
+
+    .story-card .dialogue {
+      color: #C44569;
+      font-weight: 600;
+    }
 
     /* 인트로 섹션 */
     .intro-section {
@@ -74,228 +164,208 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 80px 20px 40px;
       text-align: center;
-      background: linear-gradient(135deg, #1DA1F2 0%, #0D47A1 100%);
+      padding: 60px;
     }
 
-    .cover-image {
-      width: 280px;
-      height: 380px;
-      border-radius: 20px;
-      overflow: hidden;
-      box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+    .intro-content {
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      padding: 60px 80px;
+      border-radius: 30px;
+      max-width: 850px;
+      animation: fadeInUp 1s ease-out;
+    }
+
+    .intro-content h1 {
+      font-size: 44px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 20px;
+      text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .intro-content .subtitle {
+      font-size: 20px;
+      line-height: 1.8;
+      color: #e0e0e0;
       margin-bottom: 30px;
-      position: relative;
+      font-weight: 400;
     }
 
-    .cover-image img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+    .intro-content .characters {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 25px;
+      border-radius: 16px;
+      margin-bottom: 20px;
     }
 
-    .book-title {
-      color: white;
-      font-size: 2em;
-      font-weight: 900;
-      margin-bottom: 10px;
-      text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    .intro-content .characters h3 {
+      color: #FFB6C1;
+      font-size: 16px;
+      margin-bottom: 15px;
     }
 
-    .book-subtitle {
-      color: rgba(255,255,255,0.9);
-      font-size: 1.1em;
+    .intro-content .characters p {
+      color: #d0d0d0;
+      font-size: 14px;
+      line-height: 1.7;
       margin-bottom: 8px;
     }
 
-    .book-description {
-      color: rgba(255,255,255,0.75);
-      font-size: 0.95em;
-      max-width: 500px;
-      line-height: 1.6;
+    .intro-content .conflict {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 25px;
+      border-radius: 16px;
       margin-bottom: 30px;
     }
 
-    /* 등장인물 & 갈등 박스 */
-    .info-box {
-      background: rgba(255,255,255,0.12);
-      backdrop-filter: blur(10px);
-      border-radius: 16px;
-      padding: 20px;
-      margin: 10px 0;
-      max-width: 600px;
-      width: 100%;
-      text-align: left;
-      border: 1px solid rgba(255,255,255,0.15);
+    .intro-content .conflict h3 {
+      color: #FFAB91;
+      font-size: 16px;
+      margin-bottom: 15px;
     }
 
-    .info-box-title {
-      color: #64B5F6;
-      font-size: 1em;
-      font-weight: 700;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .intro-content .conflict p {
+      color: #d0d0d0;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 8px;
     }
 
-    .info-box-content {
-      color: rgba(255,255,255,0.9);
-      font-size: 0.9em;
-      line-height: 1.8;
+    .intro-content .scroll-hint {
+      font-size: 16px;
+      color: #ffffff;
+      font-weight: 600;
+      animation: pulse 2s infinite;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
     }
 
-    .character-item {
-      margin-bottom: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
-    .character-item:last-child {
-      margin-bottom: 0;
-      padding-bottom: 0;
-      border-bottom: none;
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.5;
+      }
     }
 
-    .character-name {
-      color: #64B5F6;
-      font-weight: 700;
-    }
-
-    /* 스크롤 안내 */
+    /* 스크롤 인디케이터 */
     .scroll-indicator {
-      margin-top: 30px;
-      color: rgba(255,255,255,0.7);
-      font-size: 0.9em;
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
       animation: bounce 2s infinite;
+      pointer-events: none;
+    }
+
+    .scroll-indicator svg {
+      width: 40px;
+      height: 40px;
+      opacity: 0.7;
     }
 
     @keyframes bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(10px); }
+      0%, 20%, 50%, 80%, 100% {
+        transform: translateX(-50%) translateY(0);
+      }
+      40% {
+        transform: translateX(-50%) translateY(-20px);
+      }
+      60% {
+        transform: translateX(-50%) translateY(-10px);
+      }
     }
 
-    /* 스토리 섹션 */
-    .story-section {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 80px 20px;
-      position: relative;
-      background-size: cover;
-      background-position: center;
-      background-attachment: fixed;
+    /* 반응형 디자인 */
+    @media (max-width: 768px) {
+      .story-section {
+        padding: 40px 20px;
+      }
+
+      .story-card {
+        max-width: 100%;
+        padding: 30px;
+      }
+
+      .story-card h2 {
+        font-size: 22px;
+      }
+
+      .story-card p {
+        font-size: 14px;
+      }
+
+      .intro-content {
+        padding: 40px 30px;
+      }
+
+      .intro-content h1 {
+        font-size: 28px;
+      }
+
+      .intro-content .subtitle {
+        font-size: 15px;
+      }
     }
 
-    .story-section::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: linear-gradient(135deg, rgba(13, 71, 161, 0.85) 0%, rgba(29, 161, 242, 0.75) 100%);
-    }
-
-    .story-content {
-      position: relative;
-      z-index: 1;
-      max-width: 800px;
-      width: 100%;
-    }
-
-    .chapter-badge {
-      display: inline-block;
-      background: linear-gradient(135deg, #1DA1F2, #0D47A1);
-      color: white;
-      padding: 8px 20px;
-      border-radius: 30px;
-      font-size: 0.85em;
-      font-weight: 700;
-      margin-bottom: 20px;
-      box-shadow: 0 4px 15px rgba(29, 161, 242, 0.4);
-    }
-
-    .chapter-title {
-      color: white;
-      font-size: 1.8em;
-      font-weight: 900;
-      margin-bottom: 25px;
-      line-height: 1.3;
-      text-shadow: 0 4px 20px rgba(0,0,0,0.3);
-    }
-
-    .story-text-box {
-      background: rgba(255,255,255,0.12);
-      backdrop-filter: blur(15px);
-      border-radius: 20px;
-      padding: 30px;
-      border: 1px solid rgba(255,255,255,0.15);
-      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-    }
-
-    .story-text {
-      color: rgba(255,255,255,0.95);
-      font-size: 1.05em;
-      line-height: 2;
-      text-align: justify;
-      word-break: keep-all;
-    }
-
-    /* 진행률 표시 */
-    .progress-bar {
+    /* 네비게이션 버튼 */
+    .nav-buttons {
       position: fixed;
-      top: 60px;
-      left: 0;
-      height: 3px;
-      background: linear-gradient(90deg, #64B5F6, #1DA1F2);
-      z-index: 999;
-      transition: width 0.3s ease;
-    }
-
-    /* 챕터 네비게이션 */
-    .chapter-nav {
-      position: fixed;
-      right: 20px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 100;
+      bottom: 40px;
+      left: 50%; transform: translateX(-50%);
+      z-index: 1000;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      gap: 15px;
+      pointer-events: auto;
     }
 
-    .chapter-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.3);
+    .nav-btn {
+      padding: 15px 30px;
+      background: rgba(255, 107, 157, 0.9);
+      backdrop-filter: blur(10px);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
       cursor: pointer;
       transition: all 0.3s ease;
-      border: 2px solid transparent;
+      box-shadow: 0 4px 15px rgba(255, 107, 157, 0.3);
     }
 
-    .chapter-dot:hover {
-      background: rgba(255,255,255,0.6);
-      transform: scale(1.3);
+    .nav-btn:hover {
+      background: rgba(196, 69, 105, 0.9);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(255, 107, 157, 0.4);
     }
 
-    .chapter-dot.active {
-      background: #64B5F6;
-      border-color: white;
-      transform: scale(1.3);
-    }
-
-    /* 반응형 */
     @media (max-width: 768px) {
-      .book-title { font-size: 1.6em; }
-      .chapter-title { font-size: 1.4em; }
-      .story-text { font-size: 0.95em; }
-      .chapter-nav { right: 10px; }
-      .chapter-dot { width: 10px; height: 10px; }
-      .cover-image { width: 220px; height: 300px; }
+      .nav-buttons {
+        bottom: 20px;
+        right: 20px;
+        flex-direction: column;
+      }
+
+      .nav-btn {
+        padding: 12px 24px;
+        font-size: 14px;
+      }
     }
   
     .vocab-tip {
@@ -325,245 +395,301 @@
       opacity: 1;
     }
 
+      /* 🖼 그림 보기(peek): 글 배경을 숨겨 삽화 전체 감상 (다시 누르면 복귀) */
+    body.peek-illust .story-card { opacity: 0 !important; pointer-events: none !important; }
+    .peek-btn {
+      position: fixed; top: 18px; left: 18px; z-index: 1001;
+      padding: 12px 18px; background: rgba(45, 106, 79, 0.92); backdrop-filter: blur(10px);
+      color: #fff; border: none; border-radius: 12px; font-size: 14px; font-weight: 700;
+      cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.25); pointer-events: auto;
+    }
+    .peek-btn:active { transform: scale(0.96); }
+    /* 카드 제자리: 좁은 화면에서 옆으로 밀려 글자가 잘리던 문제 */
+    @media (max-width: 768px) { .story-section:nth-child(n) .story-card.active, .story-section:nth-child(n) .story-card.visible { transform: none; } }
+    .intro-section h1 { word-break: keep-all; }
   </style>
 </head>
 <body>
-  <!-- 헤더 -->
-  <header class="header">
-    <button class="back-btn" onclick="goBack()">
-      <i class="fas fa-arrow-left"></i>
-    </button>
-    <div class="header-title">창작사회문화07</div>
-    <button class="back-btn" onclick="goToQuiz()" title="퀴즈 풀기">
-      <i class="fas fa-pencil-alt"></i>
-    </button>
-  </header>
+  <button id="peekBtn" class="peek-btn" onclick="document.body.classList.toggle('peek-illust'); this.textContent=document.body.classList.contains('peek-illust')?'📖 글 보기':'🖼 그림 보기';">🖼 그림 보기</button>
 
-  <!-- 진행률 바 -->
-  <div class="progress-bar" id="progressBar"></div>
+  <!-- 고정된 배경 컨테이너 -->
+  <div id="map-container">
+    <canvas id="map-canvas"></canvas>
+  </div>
 
-  <!-- 챕터 네비게이션 -->
-  <nav class="chapter-nav" id="chapterNav"></nav>
-
-  <!-- 인트로 섹션 -->
-  <section class="intro-section" data-bg="/images/창작도서/창작사회문화07/00.jpg">
-    <div class="cover-image">
-      <img src="/images/창작도서/창작사회문화07/00.jpg" alt="좋아요 왕국의 빛과 그림자">
-    </div>
-    <h1 class="book-title">📱 좋아요 왕국의 빛과 그림자</h1>
-    <p class="book-subtitle">SNS, 연결인가 감옥인가</p>
-    <p class="book-description">— 좋아요 하나로 연결된 세상, SNS의 두 얼굴 이야기 —</p>
-
-    <div class="info-box">
-      <div class="info-box-title"><i class="fas fa-users"></i> 등장인물</div>
-      <div class="info-box-content">
-        <div class="character-item"><span class="character-name">👧 수아 (디지털 원주민 소녀)</span><br>태어날 때부터 스마트폰과 함께 자란 초등학교 6학년. 친구들과 SNS로 소통하는 것이 일상이지만, 어느 날 SNS 속의 빛나는 세상과 현실 사이에서 혼란에 빠진다. 좋아요 숫자에 기뻐하고 상처받는 자신을 발견하며 성장하는 주인공. 입버릇: "좋아요 100개! 근데… 왜 기분이 이상하지?"</div>
-        <div class="character-item"><span class="character-name">👍 라이키 (좋아요의 요정)</span><br>SNS의 '좋아요' 버튼에서 태어난 밝고 매력적인 존재. 처음에는 긍정적 에너지를 전달하지만, 사람들이 좋아요 숫자에 집착하게 되면서 점점 자신의 힘에 불안해진다. 연결의 상징이자 비교의 원인이라는 이중성. 입버릇: "나는 마음을 전하려고 태어났어. 숫자가 되려고 태어난 게 아닌데…"</div>
-        <div class="character-item"><span class="character-name">🕶️ 아논 (익명의 그림자)</span><br>SNS의 익명성이 만들어낸 어두운 존재. 가면 뒤에 숨어 악플을 달고, 거짓 정보를 퍼뜨리며, 사이버 폭력을 일으킨다. 원래는 소심한 존재였지만, 이름을 숨길 수 있다는 사실이 그를 대담하고 잔인하게 만들었다. 입버릇: "누가 나인지 아무도 몰라. 그래서 뭐든 할 수 있어."</div>
-        <div class="character-item"><span class="character-name">🔗 커넥트 (연결의 다리)</span><br>SNS가 만들어내는 긍정적 연결의 화신. 멀리 떨어진 친구를 이어주고, 공통 관심사를 가진 사람들을 모으고, 위기 상황에서 도움을 요청할 수 있게 해주는 밝은 존재. 입버릇: "나는 바다 건너 친구도, 같은 취미의 동료도, 세상의 소식도 연결해줘!"</div>
-        <div class="character-item"><span class="character-name">🪞 미러 (비교의 거울)</span><br>SNS 속 타인의 화려한 모습만 비춰주는 왜곡된 거울. 필터로 보정된 사진, 편집된 일상, 과장된 행복만 보여주며 수아에게 열등감과 불안을 심어준다. 진짜 적이 아니라 착시를 일으키는 존재. 입버릇: "봐, 다들 너보다 예쁘고, 행복하고, 멋져 보이지?"</div>
-        <div class="character-item"><span class="character-name">🛡️ 가디언 (디지털 시민성의 수호자)</span><br>건강한 디지털 생활을 지키는 수호자. 개인정보 보호, 비판적 사고, 디지털 예절, 미디어 리터러시를 가르치며 수아가 SNS의 주인이 되도록 돕는다. 입버릇: "기술의 주인은 너야. 기술에 끌려다니지 마."</div>
+  <!-- 스크롤 가능한 스토리 콘텐츠 -->
+  <div id="content">
+    <section class="intro-section">
+      <div class="intro-content">
+        <h1>📱 좋아요 왕국의 빛과 그림자</h1>
+        <p class="subtitle">— 이름 없는 댓글 —<br>교과기반 창작도서 · 사회문화 07</p>
+        <div class="characters">
+          <h3>등장인물 소개</h3>
+          <p><strong>▸ 수아:</strong> 6학년. 그림을 잘 그린다. 엄마와 함께 만든 첫 계정에 푹 빠진다.</p>
+          <p><strong>▸ 채원:</strong> 수아의 단짝. 사진을 잘 찍고 솔직하게 말한다.</p>
+          <p><strong>▸ 할머니:</strong> 시장에서 국숫집을 한다. 화면보다 얼굴을 보고 말하는 것이 좋다.</p>
+          <p><strong>▸ 라이키와 가디언:</strong> ‘좋아요’에서 태어난 요정과, 왕국의 규칙을 지키는 기사.</p>
+          <p><strong>▸ 아논:</strong> 이름을 가린 그림자. 누구에게나 가면을 빌려준다.</p>
+        </div>
+        <div class="conflict">
+          <h3>갈등 구조</h3>
+          <p><strong>▸ 수아의 마음:</strong> 하트를 더 받고 싶다 vs. 채원이를 잃고 싶지 않다</p>
+          <p><strong>▸ 이름과 가면:</strong> 이름을 걸고 하는 말 vs. 이름을 숨기고 던지는 말</p>
+          <p><strong>▸ 화면 안과 밖:</strong> 숫자로 재는 마음 vs. 얼굴을 보고 나누는 마음</p>
+        </div>
+        <p class="scroll-hint">↓ 아래로 스크롤하여 이야기를 시작하세요 ↓</p>
       </div>
-    </div>
+    </section>
 
-    <div class="scroll-indicator">
-      <i class="fas fa-chevron-down"></i> 아래로 스크롤하여 이야기 시작
-    </div>
-  </section>
-
-  <!-- 제1장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/01.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제1장</div>
-      <h2 class="chapter-title">🚪 SNS 시작 — 좋아요 왕국에 입장하다</h2>
-      <div class="story-text-box">
-        <p class="story-text">수아의 열두 번째 생일, 엄마가 드디어 스마트폰을 사주셨습니다. 친구들이 모두 쓰는 SNS 앱을 설치하고, 프로필 사진을 올리고, 첫 번째 게시물을 작성했습니다. 생일 케이크 사진과 함께 "열두 살이 되었어요!" 라는 글을 올렸지요. 1분, 5분, 10분. 좋아요가 하나둘 늘어났습니다. 친구들의 생일 축하 댓글이 달렸습니다. 수아의 가슴이 두근거렸습니다. "와, 이게 SNS구나! 세상과 연결되는 느낌이야!" 그때 화면에서 작은 빛이 피어오르더니, 라이키가 나타났습니다. 엄지 모양의 밝고 귀여운 요정이었습니다. "환영해, 수아! 나는 라이키. 좋아요 왕국의 안내자야!" SNS, 소셜 네트워크 서비스(Social Network Service)의 역사는 비교적 짧습니다. 2004년 페이스북이 등장하고, 2006년 트위터, 2010년 인스타그램, 2016년 틱톡이 차례로 나타났습니다. 한국에서는 싸이월드(1999년)가 선구자였고, 이후 카카오스토리, 네이버 밴드 등이 등장했지요. 2024년 기준 전 세계 SNS 이용자는 약 50억 명, 세계 인구의 60퍼센트 이상이 어떤 형태로든 SNS를 사용하고 있습니다. 한국의 SNS 이용률은 약 89퍼센트로 세계 최상위권입니다. 라이키가 수아의 손을 잡고 좋아요 왕국의 문을 열었습니다. 반짝이는 사진들, 웃는 얼굴들, 끝없이 흐르는 피드. 아름답고 화려한 세상이 펼쳐졌습니다. 하지만 라이키의 눈 한구석에 불안이 스쳐 지나갔습니다. "이 왕국에는 빛만 있는 게 아니야…" 수아는 그 말을 듣지 못했습니다. 이미 반짝이는 세상에 매료되어 있었으니까요.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/01.jpg">
+      <div class="story-card">
+        <span class="chapter">제1장</span>
+        <span class="theme">누리 소통망</span>
+        <h2>첫 번째 하트</h2>
+        <p>열두 번째 생일, 수아는 휴대폰을 선물 받았습니다. 친구들이 다 쓰는 앱은 나이가 어리면 혼자 가입할 수 없어서, 엄마와 나란히 앉아 규칙을 정하고 계정을 만들었습니다. 아는 사람에게만 보이게 할 것. 하루 삼십 분만 할 것. 무슨 일이 생기면 바로 말할 것.</p>
+        <p><span class="dialogue">"약속할게요!"</span></p>
+        <p>수아는 생일 케이크 그림을 그려 첫 게시물로 올렸습니다. 일 분, 이 분. 화면에 빨간 하트가 톡 떠올랐습니다. 비눗방울처럼 동그랗고 예쁜 하트였습니다. 단짝 채원이 누른 것이었습니다. 하트에서 분홍 날개를 단 조그만 요정이 튀어나왔습니다.</p>
+        <p><span class="dialogue">"안녕! 나는 라이키야. 누군가 마음을 전할 때마다 태어나지. 좋아요 왕국에 온 걸 환영해!"</span></p>
+        <p>인터넷에서 글과 사진으로 사람들과 이어지는 <span class="vocab-tip" data-meaning="인터넷에서 글이나 사진을 올려 여러 사람과 소통하는 곳, SNS">누리 소통망</span>의 문이 활짝 열린 것입니다. 하트가 하나씩 늘 때마다 라이키의 날개가 반짝였습니다. 수아의 가슴도 콩닥콩닥 뛰었습니다.</p>
+        <p>‘케이크 진짜 먹고 싶게 그렸다!’ ‘수아 그림 최고!’</p>
+        <p>교실에서는 그림을 보여 준 적이 별로 없었습니다. 그런데 한꺼번에 열 명이 칭찬해 준 것입니다. 세상에서 가장 그림을 잘 그리는 아이가 된 기분이었습니다. 이불을 차며 웃었습니다. 볼이 발그레해졌습니다. 수아는 잠자리에 누워서도 화면을 들여다보았습니다. 약속한 삼십 분은 진작에 지나 있었습니다. 새로 고침을 누를 때마다 하트가 몇 개인지부터 세었습니다. 라이키가 하품을 하며 말했습니다.</p>
+        <p><span class="dialogue">"나는 세라고 있는 게 아닌데."</span></p>
+        <p>수아는 듣지 못했습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제2장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/02.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제2장</div>
-      <h2 class="chapter-title">🌐 관계의 확장 — 바다 건너 친구가 생기다</h2>
-      <div class="story-text-box">
-        <p class="story-text">SNS를 시작한 지 한 달. 수아의 세계가 놀라울 정도로 넓어졌습니다. 커넥트가 보이지 않는 다리를 놓아주었기 때문이지요. "수아, 봐! 너와 같은 취미를 가진 친구가 부산에도, 제주에도, 심지어 일본에도 있어!" 수아는 그림 그리기를 좋아했는데, SNS에 자신의 그림을 올리자 같은 취미를 가진 또래들이 모여들었습니다. 서울에 사는 수아가 부산의 민지, 대구의 준호, 일본의 유키와 온라인 그림 모임을 만들었습니다. 학교에서는 같은 반 30명이 전부였지만, SNS에서는 취미, 관심사, 꿈을 공유하는 수백 명의 사람과 연결될 수 있었습니다. SNS의 가장 큰 장점은 이 '관계의 확장'입니다. 물리적 거리, 나이, 배경의 제한 없이 관심사를 기반으로 사람들이 연결됩니다. '약한 유대(weak ties)'라 불리는 이런 느슨한 관계들은 새로운 정보와 기회를 가져다줍니다. 사회학자 마크 그래노베터는 이 약한 유대가 강한 유대만큼이나 중요하다고 말했습니다. 커넥트가 기뻐하며 말했습니다. "봐, SNS가 없었으면 수아는 유키를 절대 만나지 못했을 거야. 나는 국경도, 언어도, 시간대도 뛰어넘어!" 실제로 SNS는 사회적 자본을 확장시킵니다. 이사를 자주 다니는 아이가 옛 친구와 관계를 유지하고, 같은 병을 가진 환자들이 서로 위로하고 정보를 나누며, 소수의 관심사를 가진 사람들이 커뮤니티를 형성합니다. 수아는 행복했습니다. 세상이 넓어지고, 친구가 늘어나고, 자신의 그림을 인정받는 경험. 하지만 좋아요 왕국의 모든 것이 이렇게 밝지만은 않았습니다. 라이키가 조용히 속삭였습니다. "수아, 다음 방도 볼래? 조금 어두울 수 있어."</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/02.jpg">
+      <div class="story-card">
+        <span class="chapter">제2장</span>
+        <span class="theme">관계의 확장</span>
+        <h2>무지개 길</h2>
+        <p>수아의 그림은 점점 인기를 얻었습니다. 채원이 멋진 풍경 사진을 찍으면 수아가 그 위에 고양이와 토끼를 그려 넣었습니다. 둘은 ‘수채 콤비’라고 이름을 붙였습니다. 수아의 수, 채원의 채였습니다.</p>
+        <p><span class="dialogue">"우리 그림, 다른 나라 애들도 보면 좋겠다. 그렇지?"</span></p>
+        <p><span class="dialogue">"그럼 전체 공개로 바꿔야 하는데. 엄마랑 약속했잖아."</span></p>
+        <p>수아가 망설이자 채원이 그럼 숨기지 말고 엄마에게 먼저 물어보자고 했습니다. 엄마는 얼굴과 이름과 학교를 올리지 않는다는 조건으로 그림 계정만 열어 주었습니다. 그러자 화면에서 무지개 길이 뻗어 나갔습니다. 바다를 건너고 산을 넘어, 호주의 아이가 캥거루를 그려 보냈습니다. 이집트의 아이는 낙타 위에 수아의 고양이를 태워 주었습니다.</p>
+        <p><span class="dialogue">"채원아, 이거 봐! 사막에 우리 고양이가 있어!"</span></p>
+        <p>두 아이는 할머니의 국숫집 구석에 붙어 앉아 깔깔 웃었습니다. 한 번도 만난 적 없는 친구와 이어지는 일은 마법 같았습니다. 관계가 사방으로 넓어지는 것, <span class="vocab-tip" data-meaning="알고 지내는 사람과 이어지는 범위가 넓어지는 것">관계의 확장</span>은 누리 소통망이 주는 선물이었습니다.</p>
+        <p><span class="dialogue">"쪼그만 데 얼굴 박고 있지 말고 국수 불기 전에 먹어라."</span></p>
+        <p>할머니가 멸치 국물이 넘실대는 그릇을 내려놓았습니다. 채원은 얼른 사진부터 찍었습니다. 수아는 그날 올린 그림의 하트를 확인했습니다. 백 개가 넘어 있었습니다. 그런데 댓글 하나가 눈에 들어왔습니다. ‘사진이 더 예쁘네요. 그림은 없어도 될 듯.’ 수아의 젓가락이 멈추었습니다. 백 개의 하트보다 그 한 줄이 더 크게 보였습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제3장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/03.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제3장</div>
-      <h2 class="chapter-title">📰 정보 공유 — 세상의 모든 뉴스가 손안에</h2>
-      <div class="story-text-box">
-        <p class="story-text">커넥트가 수아에게 SNS의 또 다른 힘을 보여주었습니다. "SNS는 사람만 연결하는 게 아니야. 정보도 연결해." SNS는 21세기의 가장 강력한 정보 유통 플랫폼 중 하나입니다. 전통적 미디어(신문, TV, 라디오)가 정보를 '일 대 다수'로 전달하는 일방향 구조였다면, SNS는 누구나 정보를 생산하고 공유할 수 있는 '다수 대 다수'의 양방향 구조입니다. 이것은 민주주의적 정보 유통이라는 혁명적 변화를 가져왔습니다. 2010년 아랍의 봄에서 SNS는 시민들의 연대 도구가 되었고, 재난 상황에서는 실시간 구조 요청과 안전 확인의 창구가 됩니다. 한국에서도 각종 사회 이슈, 시민 운동, 기부 캠페인이 SNS를 통해 빠르게 확산됩니다. "하지만 문제도 있어." 가디언이 진지하게 나타났습니다. "가짜 뉴스, 즉 허위 정보의 확산이야. SNS에서는 검증되지 않은 정보가 진짜 뉴스처럼 퍼질 수 있어." MIT의 연구에 따르면, 가짜 뉴스는 진짜 뉴스보다 6배 빠르게 확산됩니다. 자극적이고 감정적인 내용일수록 더 많이 공유되기 때문이지요. 가짜 뉴스는 건강 관련 오정보, 선거 조작, 혐오 선동 등 심각한 사회적 피해를 일으킵니다. 수아도 경험한 적이 있었습니다. SNS에서 '특정 음식이 키를 20센티미터 자라게 한다'는 게시물을 보고 믿었다가, 나중에 거짓 정보임을 알게 되었지요. 가디언이 중요한 교훈을 알려주었습니다. "정보를 받아들이기 전에 출처를 확인하고, 여러 매체를 비교하고, 너무 자극적이거나 감정적인 내용은 의심해봐. 이것을 '미디어 리터러시'라고 해. 정보의 바다에서 진짜와 가짜를 구별하는 능력이야." SNS는 정보의 민주화를 가져왔지만, 동시에 정보 판별 능력이라는 새로운 과제를 안겨주었습니다.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/03.jpg">
+      <div class="story-card">
+        <span class="chapter">제3장</span>
+        <span class="theme">가짜 뉴스</span>
+        <h2>너무 빨리 누른 손가락</h2>
+        <p>며칠 뒤 수아의 화면에 빨간 글씨가 떴습니다. ‘긴급! 내일 전국 초등학교 휴교! 빨리 퍼뜨려 주세요!’ 하트가 벌써 만 개였습니다. 수아의 심장이 뛰었습니다. 이걸 가장 먼저 알리면 하트가 쏟아질 것입니다.</p>
+        <p>은빛 갑옷을 입은 기사가 화면 앞을 막아섰습니다. 왕국의 규칙을 지키는 가디언이었습니다.</p>
+        <p><span class="dialogue">"멈춰라. 누가 쓴 글이냐? 언제 쓴 글이냐? 다른 곳에도 나와 있느냐?"</span></p>
+        <p><span class="dialogue">"만 명이나 눌렀잖아요. 만 명이 다 틀렸겠어요?"</span></p>
+        <p>수아는 방패를 피해 손가락을 뻗었습니다. 공유하기. 꾹. 하트가 비처럼 쏟아졌습니다. 반 친구들이 만세를 불렀습니다. 수아는 진짜 기자가 된 것처럼 으쓱했습니다. 하지만 다음 날 아침, 학교는 멀쩡히 문을 열었습니다. 수아의 글을 믿고 늦잠을 잔 아이 셋이 지각을 했습니다. 이 년 전 태풍이 왔을 때의 글을 누군가 고쳐 올린 것이었습니다. 사실처럼 꾸며 퍼뜨린 거짓 소식, <span class="vocab-tip" data-meaning="사실이 아닌 것을 사실처럼 꾸며 퍼뜨린 소식">가짜 뉴스</span>였습니다.</p>
+        <p><span class="dialogue">"수아야, 확인도 안 하고 올리면 어떡해."</span></p>
+        <p>채원이 모두가 있는 대화방에 그렇게 적었습니다. 맞는 말이었습니다. 하지만 수아의 얼굴은 불에 덴 것처럼 뜨거워졌습니다. 아이들이 웃는 그림말을 줄줄이 달았습니다. ‘거짓말쟁이 수아 기자님.’ 단짝이 자기 편을 들어 주지 않고 모두 앞에서 창피를 준 것만 같았습니다. 수아는 대화방을 나와 버렸습니다. 휴대폰을 던져 놓고도 귀에서 웃음소리가 떠나지 않았습니다. 가디언의 방패에 비친 자기 얼굴이 몹시 일그러져 보였습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제4장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/04.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제4장</div>
-      <h2 class="chapter-title">🕶️ 익명성 — 가면 뒤에 숨은 또 다른 얼굴</h2>
-      <div class="story-text-box">
-        <p class="story-text">좋아요 왕국의 밝은 거리를 지나자, 어두운 골목이 나타났습니다. 그곳에서 아논이 모습을 드러냈습니다. 후드를 뒤집어쓰고 선글라스를 낀, 얼굴이 보이지 않는 존재였습니다. "안녕, 수아. 나는 아논. 익명성이라고도 불려." 익명성(anonymity)은 자신의 정체를 밝히지 않고 활동할 수 있는 특성입니다. 인터넷과 SNS에서 익명성은 양날의 검입니다. 긍정적으로는 내부고발자가 부정을 알리고, 억압받는 사람이 자유롭게 의견을 표현하며, 민감한 주제에 대해 솔직하게 이야기할 수 있게 해줍니다. 하지만 아논의 어두운 면이 드러났습니다. "이름을 숨기면 책임도 숨길 수 있어. 현실에서 하지 못할 말을 온라인에서는 거침없이 할 수 있지. 누가 나인지 아무도 모르니까." 심리학에서 이것을 '탈억제 효과(online disinhibition effect)'라고 합니다. 익명 상황에서 사람들은 자기 통제력이 약해지고, 공격적이거나 비윤리적인 행동을 하기 쉬워집니다. 얼굴을 마주하는 대면 상황에서는 상대방의 표정, 감정을 읽을 수 있지만, 화면 뒤에서는 그 피드백이 차단되기 때문입니다. 수아가 두려워졌습니다. "익명이면 뭐든 해도 되는 거야?" 가디언이 단호하게 말했습니다. "절대 아니야. 온라인에서의 행동도 현실과 똑같은 윤리적 책임이 따라. 익명이라고 법적 책임이 사라지는 것도 아니야. 사이버 모욕, 명예훼손, 스토킹은 모두 처벌받을 수 있어. IP 추적으로 익명도 밝혀질 수 있지." "그리고 가장 중요한 것은," 가디언이 수아의 눈을 바라보며 말했습니다. "화면 너머에도 감정을 가진 사람이 있다는 거야. 그 사실을 잊지 않는 것이 디지털 세상에서의 기본 예절이란다."</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/06.jpg">
+      <div class="story-card">
+        <span class="chapter">제4장</span>
+        <span class="theme">비교</span>
+        <h2>반짝이는 거울</h2>
+        <p>그날부터 채원의 계정이 자꾸 눈에 밟혔습니다. 채원은 새 카메라로 찍은 노을 사진을 올렸습니다. 하트가 오백 개였습니다. 가족과 바다에 간 사진, 새 원피스를 입은 사진. 침대에 웅크린 수아 앞에 금테를 두른 거울들이 둥둥 떠올랐습니다. 거울마다 채원이 웃고 있었습니다. 바람에 날리는 머리카락까지 영화 속 주인공 같았습니다.</p>
+        <p><span class="dialogue">"봐, 쟤는 너보다 행복해. 너보다 예쁘고, 친구도 많아."</span></p>
+        <p>거울이 속삭였습니다. 수아는 자기 그림의 하트를 세어 보았습니다. 마흔두 개. 며칠 전까지는 많다고 좋아했을 숫자였습니다. 이제는 초라하기만 했습니다. 숫자는 그대로인데 마음이 달라진 것이었습니다. 수아는 그림을 확 지워 버리고 싶었습니다. 남과 견주며 자기를 작게 여기는 마음, <span class="vocab-tip" data-meaning="남보다 못하다고 느끼는 마음">열등감</span>이 가슴에 차올랐습니다.</p>
+        <p>가디언이 방패를 비스듬히 세웠습니다. 방패에 다른 장면이 비쳤습니다. 바다에 간 날 채원이 멀미로 울던 모습, 노을을 찍으려고 추위에 떨며 두 시간을 기다린 모습, 혼자 저녁을 먹는 모습이었습니다.</p>
+        <p><span class="dialogue">"거울은 잘된 순간만 비춘다. 비추지 않은 것도 보아야지."</span></p>
+        <p>하지만 수아는 이불을 뒤집어썼습니다. 보고 싶지 않았습니다. 채원에게서 문자가 와 있었습니다. ‘화났어? 할머니 국숫집에서 볼까?’ 수아는 답하지 않았습니다. 대신 채원의 노을 사진을 한참 노려보았습니다. 그때 침대 밑 어둠 속에서 검은 옷자락이 스르르 기어 나왔습니다.</p>
+        <p><span class="dialogue">"속상하지? 한마디 해 주고 싶지? 네 이름만 안 쓰면 되는데."</span></p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제5장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/04.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제5장</div>
-      <h2 class="chapter-title">💔 악플 문제 — 말의 칼날이 심장을 찌르다</h2>
-      <div class="story-text-box">
-        <p class="story-text">어느 날, 수아에게 끔찍한 일이 벌어졌습니다. 수아가 올린 그림에 알 수 없는 계정에서 악플이 달린 것입니다. "이런 그림은 쓰레기통에 버려라." "재능도 없으면서 왜 올리냐." "얼굴이나 보여주지 그림은 ㅋㅋ." 수아의 손이 떨렸습니다. 가슴이 쿵쿵 뛰고, 눈물이 나왔습니다. 자신이 좋아하는 그림을 세상과 나누고 싶었을 뿐인데, 날카로운 말들이 심장을 찔렀습니다. 아논이 어둠 속에서 킥킥 웃고 있었습니다. 악성 댓글(악플)과 사이버 불링(cyberbullying)은 SNS의 가장 심각한 문제 중 하나입니다. 한국 청소년의 사이버 폭력 경험률은 약 30퍼센트에 달하며, 피해 유형으로는 악플, 개인정보 유출, 따돌림, 허위 사실 유포 등이 있습니다. 사이버 폭력의 피해는 현실의 폭력 못지않게 심각합니다. 우울, 불안, 자존감 저하, 수면 장애, 학교 기피, 극단적인 경우 자해까지 이어질 수 있습니다. 온라인의 글은 삭제하기 전까지 계속 남아있고, 스크린샷으로 퍼져나가면 회수가 불가능하기 때문에, 오프라인 괴롭힘보다 도망칠 곳이 없다는 특징이 있습니다. 라이키가 슬프게 말했습니다. "나는 마음을 전하려고 태어났는데, 어떤 사람들은 나 대신 가시를 던져…" 가디언이 수아에게 다가왔습니다. "수아, 기억해. 악플은 네 가치를 말해주는 것이 아니야. 그것은 쓴 사람의 문제이지, 네 문제가 아니야." 그리고 대처 방법을 알려주었습니다. 증거를 캡처하고, 신고하고, 차단하고, 신뢰할 수 있는 어른에게 알리기. 수아는 엄마에게 이야기했고, 해당 계정은 신고되어 제재를 받았습니다. 상처는 쉽게 아물지 않았지만, 혼자 견디지 않아도 된다는 것을 배웠습니다.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/04.jpg">
+      <div class="story-card">
+        <span class="chapter">제5장</span>
+        <span class="theme">익명성</span>
+        <h2>가면을 쓴 밤</h2>
+        <p>그림자의 이름은 아논이었습니다. 얼굴이 있어야 할 자리에 하얀 가면만 있었습니다. 아논은 수아에게도 가면을 하나 내밀었습니다. 이름을 숨기는 것, <span class="vocab-tip" data-meaning="이름이나 신분이 드러나지 않는 성질">익명성</span>의 가면이었습니다.</p>
+        <p><span class="dialogue">"이걸 쓰면 아무도 네가 누군지 몰라. 무슨 말을 해도 괜찮아."</span></p>
+        <p>가디언이 달려와 방패로 막아섰지만 수아는 눈을 질끈 감고 가면을 썼습니다. 새 계정이 뚝딱 만들어졌습니다. 이름 칸에는 아무 뜻 없는 글자를 넣었습니다. 손가락이 저 혼자 움직이는 것 같았습니다.</p>
+        <p>‘사진 보정 티 난다. 잘난 척 심하네.’</p>
+        <p>딱 한 줄이었습니다. 올리고 나니 속이 시원했습니다. 숨을 죽이고 기다렸습니다. 정말로 아무 일도 일어나지 않았습니다. 다음 날 수아는 한 줄을 더 썼습니다. ‘친구 덕분에 유명해진 주제에.’</p>
+        <p>그런데 그 밑에 다른 가면들이 몰려들었습니다. 수아가 모르는 사람들이었습니다.</p>
+        <p>‘나도 그렇게 생각했음.’ ‘얘 원래 재수 없다던데.’ ‘어느 학교냐?’</p>
+        <p>댓글이 열 개, 서른 개, 백 개로 불어났습니다. 수아가 던진 조약돌 하나가 산사태가 되어 굴러 내렸습니다. 말은 점점 날카롭고 더러워졌습니다. 차마 소리 내어 읽을 수 없는 말도 있었습니다. 수아는 이불 속에서 덜덜 떨었습니다. 수아는 겁이 나서 자기 댓글을 지웠습니다. 하지만 다른 것들은 지울 수가 없었습니다.</p>
+        <p><span class="dialogue">"내가 쓴 건 두 줄뿐인데…."</span></p>
+        <p><span class="dialogue">"처음 던진 게 누구였더라?"</span></p>
+        <p>아논이 어깨 뒤에서 낄낄 웃었습니다. 다음 날 채원은 학교에 오지 않았습니다. 그다음 날에도 오지 않았습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제6장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/05.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제6장</div>
-      <h2 class="chapter-title">📢 소통의 장점 — 목소리가 없던 사람들의 광장</h2>
-      <div class="story-text-box">
-        <p class="story-text">악플의 상처가 아물어가면서, 수아는 SNS를 그만둘까 고민했습니다. 그때 커넥트가 다른 면을 보여주었습니다. "수아, SNS에는 어두운 면도 있지만, 세상을 바꾸는 밝은 힘도 있어." 커넥트가 보여준 것은 SNS를 통해 목소리를 낸 사람들의 이야기였습니다. 장애인 접근성 개선을 요청하는 해시태그 운동, 학교 급식 개선을 요구한 학생들의 온라인 청원, 유기 동물 입양 캠페인, <span class="vocab-tip" data-meaning="생물을 둘러싼 자연과 조건">환경</span> 보호 챌린지. 이 모든 것이 SNS에서 시작되어 현실의 변화를 이끌어낸 사례들이었습니다. SNS는 전통적으로 목소리를 낼 기회가 적었던 사람들에게 '디지털 광장'을 제공합니다. 청소년, 소수자, 지역 주민, 소규모 예술가 등이 자신의 이야기를 세상에 알릴 수 있게 되었지요. 특히 위기 상황에서 SNS의 힘은 놀랍습니다. 수아도 SNS의 긍정적 힘을 경험했습니다. 자신의 그림 실력을 응원해주는 온라인 그림 모임 친구들, 어려운 수학 문제를 함께 풀어주는 학습 커뮤니티, 좋아하는 작가와 직접 소통할 수 있는 팬 계정. "나쁜 사람도 있지만, 좋은 사람이 훨씬 많았어." 수아가 깨달았습니다. 커넥트가 미소 지었습니다. "SNS 자체는 좋지도 나쁘지도 않아. 도로와 같지. 도로 위에서 사고가 나기도 하지만, 도로 없이는 어디에도 갈 수 없잖아. 중요한 것은 도로를 안전하게 이용하는 방법을 아는 거야." 수아는 SNS를 그만두는 대신, 더 현명하게 사용하기로 결심했습니다. 어두운 골목을 피하고, 밝은 광장에서 소통하기로요.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/07.jpg">
+      <div class="story-card">
+        <span class="chapter">제6장</span>
+        <span class="theme">디지털 발자국</span>
+        <h2>지워지지 않는 길</h2>
+        <p>수아는 노트북 앞에 앉아 떨고 있었습니다. 가면 계정을 없애면 끝날 줄 알았습니다. 그런데 화면 위로 빛나는 발자국들이 떠올랐습니다. 학교 이름이 적힌 명찰 사진, 자주 가는 국숫집 위치, 학원 가는 요일. 하나씩 보면 별것 아닌 것들이었습니다. 수아와 채원이 무심코 올린 것들이 선으로 이어져 지도 한 장이 되어 있었습니다.</p>
+        <p><span class="dialogue">"이게 다 뭐예요?"</span></p>
+        <p><span class="dialogue">"<span class="vocab-tip" data-meaning="인터넷을 쓰면서 남기는 글, 사진, 위치 같은 기록">디지털 발자국</span>이다. 네가 지나간 자리마다 남는 기록이지."</span></p>
+        <p>가디언의 목소리가 무거웠습니다. 누군가 그 지도를 보고 채원의 학교를 알아냈습니다. ‘여기 가면 볼 수 있음’이라는 글까지 올라와 있었습니다. 수아의 등에 소름이 쫙 끼쳤습니다. 더구나 수아가 지운 댓글은 사라지지 않았습니다. 누군가 화면을 찍어 두었고, 몇 장인지도 모를 그 사진이 이곳저곳을 떠돌고 있었습니다.</p>
+        <p><span class="dialogue">"지웠는데 왜 안 없어져요!"</span></p>
+        <p><span class="dialogue">"물에 던진 돌은 건져도 물결은 번진단다."</span></p>
+        <p>라이키가 구겨진 날개로 수아의 어깨에 내려앉았습니다. 빛이 거의 꺼져 있었습니다.</p>
+        <p><span class="dialogue">"나는 마음을 전하려고 태어났는데, 저 밑에도 하트가 달렸어. 나쁜 말 밑에도."</span></p>
+        <p>그때 휴대폰이 울렸습니다. 채원의 엄마였습니다. 혹시 누가 그런 글을 썼는지 아느냐고, 채원이 밥도 먹지 못한다고 했습니다. 수아의 입안이 바짝 말랐습니다.</p>
+        <p><span class="dialogue">"저, 저는… 모르겠어요."</span></p>
+        <p>전화를 끊고 나서 수아는 그대로 주저앉았습니다. 가면을 벗었는데도 얼굴에 가면이 그대로 붙어 있는 것 같았습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제7장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/06.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제7장</div>
-      <h2 class="chapter-title">🪞 비교 <span class="vocab-tip" data-meaning="사람들의 생활 방식">문화</span> — 나만 불행한 것 같은 착각</h2>
-      <div class="story-text-box">
-        <p class="story-text">수아가 악플 문제를 극복한 뒤에도, 또 다른 문제가 조용히 다가오고 있었습니다. 미러, 비교의 거울이었습니다. SNS 피드를 넘기면 넘길수록, 다른 사람들의 삶이 너무 완벽해 보였습니다. 친구 지은이는 가족여행으로 유럽에 갔고, 서연이는 새 운동화를 자랑했고, 하늘이는 수학 100점 인증샷을 올렸습니다. 미러가 수아 앞에 나타나 속삭였습니다. "봐, 다들 너보다 행복하고, 예쁘고, 잘 나가지? 너만 평범하고, 너만 부족해 보이지 않아?" 수아의 마음이 무거워졌습니다. 자신의 일상이 초라해 보이기 시작했습니다. 이것이 바로 SNS의 '사회적 비교(social comparison)' 문제입니다. 사람들은 SNS에 자신의 가장 좋은 순간만 올립니다. 여행지에서 찍은 100장 중 가장 잘 나온 1장, 필터로 보정된 얼굴, 편집된 일상. 현실은 기쁨과 슬픔, 성공과 실패가 섞여있지만, SNS에는 기쁨과 성공만 보이는 것이지요. 이것을 '하이라이트 릴 효과(highlight reel effect)'라고 합니다. 영국 왕립공중보건학회의 연구에 따르면, SNS 사용은 청소년의 불안, 우울, 외로움, 자존감 저하와 상관관계가 있습니다. 특히 인스타그램이 청소년 정신건강에 가장 부정적인 영향을 미치는 것으로 나타났지요. 가디언이 미러를 밀어내며 말했습니다. "미러가 보여주는 것은 현실이 아니야. 편집된 환상이지. 다른 사람의 하이라이트와 네 일상의 비하인드를 비교하면 당연히 네가 부족해 보여." 수아가 깨달았습니다. "지은이도 여행에서 비행기 멀미로 힘들었을 수 있고, 하늘이도 수학 100점을 위해 밤새 울면서 공부했을 수 있잖아. 그 부분은 안 올렸을 뿐이야!" 미러가 힘을 잃고 흐려졌습니다. 비교의 함정에서 벗어나는 열쇠는, SNS가 현실의 일부만 보여준다는 것을 아는 것이었습니다.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/08.jpg">
+      <div class="story-card">
+        <span class="chapter">제7장</span>
+        <span class="theme">디지털 시민성</span>
+        <h2>돌에 새긴 규칙</h2>
+        <p>가디언은 수아를 왕국 한가운데로 데려갔습니다. 커다란 돌비석에 그림들이 새겨져 있었습니다. 악수하는 손, 저울, 돋보기, 자물쇠. 인터넷에서도 지켜야 할 예의와 책임, <span class="vocab-tip" data-meaning="인터넷에서도 예의와 책임을 지키며 바르게 살아가는 태도">디지털 시민성</span>을 적은 것이었습니다.</p>
+        <p><span class="dialogue">"이 규칙은 누가 정했어요?"</span></p>
+        <p><span class="dialogue">"다친 사람들이 정했지. 돌을 맞아 본 이들이, 다른 이는 맞지 않기를 바라며."</span></p>
+        <p>수아는 저울 그림에 손을 댔습니다. 한쪽에는 자기가 쓴 두 줄이, 다른 쪽에는 채원의 빈 책상이 놓였습니다. 저울은 바닥까지 기울었습니다. 손을 떼어도 다시 올라오지 않았습니다. 고작 두 줄이 이렇게 무거울 줄은 정말 몰랐습니다.</p>
+        <p><span class="dialogue">"그런데 왜 저한테 벌을 안 주세요? 다 알고 계시잖아요."</span></p>
+        <p><span class="dialogue">"벌은 줄 수 있다. 하지만 네 입으로 말하는 건 내가 대신할 수 없다."</span></p>
+        <p>수아는 집으로 돌아와 엄마의 방문 앞에 섰습니다. 문을 두드리는 데 십 분이 걸렸습니다. 무슨 일이 생기면 바로 말하기로 한 첫날의 약속이 떠올랐습니다.</p>
+        <p><span class="dialogue">"엄마, 저예요. 채원이한테 나쁜 댓글 쓴 거… 처음 쓴 게 저예요."</span></p>
+        <p>엄마의 얼굴이 하얘졌습니다. 수아는 휴대폰을 빼앗기고 크게 혼날 줄 알았습니다. 하지만 엄마는 소리치지 않았습니다. 떨고 있는 수아의 두 손을 꼭 잡고, 이제 무엇을 해야 하는지 하나씩 말해 주었습니다. 화면을 증거로 남길 것. 나쁜 글을 신고할 것. 학교에 알릴 것. 그리고 채원에게 직접 사과할 것.</p>
+        <p><span class="dialogue">"전화로 하면 안 돼요? 글로 쓰면요?"</span></p>
+        <p><span class="dialogue">"돌은 글로 던졌지만, 줍는 건 얼굴 보고 해야지."</span></p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제8장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/07.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제8장</div>
-      <h2 class="chapter-title">🔒 사생활 보호 — 한번 올린 것은 영원히 남는다</h2>
-      <div class="story-text-box">
-        <p class="story-text">가디언이 수아에게 매우 중요한 경고를 했습니다. "수아, SNS에서 가장 주의해야 할 것 중 하나가 개인정보 보호야." 수아는 자신도 모르게 많은 개인정보를 SNS에 노출하고 있었습니다. 프로필에 학교 이름, 게시물에 단골 카페 위치, 사진에 찍힌 집 앞 풍경. 이 정보들을 조합하면 수아의 일상과 동선을 파악할 수 있었습니다. "인터넷에 올린 정보는 완전히 삭제하기 어려워." 가디언이 경고했습니다. "누군가 스크린샷을 찍으면 네가 삭제해도 남아있고, 검색 엔진의 캐시에 저장될 수도 있어. '잊힐 권리'라는 개념이 있지만, 현실에서는 한번 퍼진 정보를 완전히 회수하는 것은 거의 불가능해." 디지털 발자국(digital footprint)이라는 개념이 있습니다. 우리가 온라인에서 하는 모든 활동은 흔적을 남깁니다. 게시물, 댓글, 좋아요, 검색 기록, 위치 정보. 이것들이 모여 '디지털 나'를 형성합니다. 미래의 입학사정관이나 고용주가 SNS를 확인할 수도 있고, 과거의 부주의한 게시물이 수년 후 문제가 될 수도 있습니다. 가디언이 구체적인 보호 방법을 알려주었습니다. 계정을 비공개로 설정하기, 모르는 사람의 팔로우 요청은 거절하기, 위치 정보 태그를 끄기, 개인을 특정할 수 있는 정보(학교, 집, 전화번호)는 올리지 않기, 비밀번호를 정기적으로 변경하기, 수상한 링크는 클릭하지 않기. "올리기 전에 한 번만 생각해봐." 가디언이 말했습니다. "이것이 10년 후에도 괜찮을 내용인가? 모르는 사람이 봐도 안전한 내용인가? 대답이 '아니요'면, 올리지 마." 수아가 고개를 끄덕였습니다. "내 정보는 내가 지켜야 하는 거구나."</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/05.jpg">
+      <div class="story-card">
+        <span class="chapter">제8장</span>
+        <span class="theme">선한 영향력</span>
+        <h2>이름을 건 글</h2>
+        <p>수아는 밤새 글을 썼습니다. 이번에는 가면 없이, 자기 그림 계정에 올렸습니다. 읽는 사람이 삼천 명이나 되는 곳이었습니다. 하트가 모두 날아가도 할 수 없었습니다.</p>
+        <p>‘제 단짝에게 이름을 숨기고 나쁜 댓글을 처음 쓴 사람이 저입니다. 부러워서 그랬습니다. 거짓말이었습니다. 제 친구는 노을 한 장을 찍으려고 추운 데서 두 시간을 기다리는 사람입니다. 나쁜 글을 보시면 퍼 나르지 말고 신고해 주세요.’</p>
+        <p>올리자마자 화난 댓글이 쏟아졌습니다. 구독자가 뚝뚝 떨어졌습니다. 손이 덜덜 떨리고 눈물이 고여 화면이 흐릿하게 보였습니다. 그래도 자기가 한 일이었습니다. 수아는 도망치지 않고 하나하나 읽었습니다. 그런데 한 시간쯤 지나자 다른 글이 올라오기 시작했습니다.</p>
+        <p>‘신고했어요.’ ‘저도 퍼 나른 적 있는데 지웠어요. 미안합니다.’ ‘저도 이름 걸고 칭찬 하나 쓸게요.’</p>
+        <p>호주의 아이는 채원의 노을 위에 캥거루를 그려 보냈습니다. 어떤 반은 다 함께 고운 말 쓰기 약속을 하고 사진을 올렸습니다. 돌멩이 하나가 산사태가 되었듯이, 작은 고백 하나도 물결이 되어 번져 나갔습니다. 다른 사람들을 좋은 쪽으로 움직이게 하는 힘, <span class="vocab-tip" data-meaning="다른 사람이 좋은 행동을 하도록 이끄는 힘">선한 영향력</span>이었습니다.</p>
+        <p><span class="dialogue">"와, 하트가 만 개야!"</span></p>
+        <p>라이키의 날개가 환하게 빛났습니다. 하지만 수아는 숫자를 보지 않았습니다. 기다리는 이름은 하나뿐이었습니다. 채원의 이름은 끝내 나타나지 않았습니다. 아논이 구석에서 이를 갈며 가면을 만지작거렸습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제9장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/08.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제9장</div>
-      <h2 class="chapter-title">🏛️ 디지털 시민성 — 온라인에도 규칙이 있다</h2>
-      <div class="story-text-box">
-        <p class="story-text">가디언이 수아를 좋아요 왕국의 중심 광장으로 데려갔습니다. 광장에는 커다란 비석이 있었고, 그 위에 '디지털 시민 헌장'이 새겨져 있었습니다. "온라인 세상도 현실 세상처럼 시민이 지켜야 할 규칙이 있어." 가디언이 비석을 가리켰습니다. 디지털 시민성(digital citizenship)이란 디지털 환경에서 책임감 있고 윤리적으로 행동하는 능력을 말합니다. 현실에서 좋은 시민이 법을 지키고, 이웃을 존중하고, 공동체에 기여하듯이, 온라인에서도 동일한 원칙이 적용됩니다. 비석에 새겨진 원칙들을 하나씩 읽어보았습니다. 첫째, 존중. 화면 너머에도 감정을 가진 사람이 있다. 현실에서 면전에 하지 못할 말은 온라인에서도 하지 않는다. 둘째, 책임. 내가 올리는 모든 글과 사진에 책임을 진다. 익명이라도 윤리적 기준은 동일하다. 셋째, 비판적 사고. 모든 정보를 무조건 믿지 않는다. 출처를 확인하고, 사실과 의견을 구별한다. 넷째, 사생활 존중. 타인의 사진이나 개인정보를 동의 없이 공유하지 않는다. 다섯째, 균형. 온라인 활동과 오프라인 생활의 균형을 유지한다. "이 원칙들은 어려운 것이 아니야." 가디언이 말했습니다. "현실에서의 예절과 완전히 같거든. 상대방을 존중하고, 책임을 지고, 생각하고 행동하기. 다만 온라인에서는 상대의 표정이 보이지 않고, 결과가 바로 나타나지 않기 때문에 더 의식적으로 실천해야 해." 수아가 원칙들을 가슴에 새기며 말했습니다. "현실의 나와 온라인의 내가 같은 사람이 되어야 하는 거네요." "정확해!" 가디언이 환하게 웃었습니다.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/10.jpg">
+      <div class="story-card">
+        <span class="chapter">제9장</span>
+        <span class="theme">만남</span>
+        <h2>국숫집까지 걷는 길</h2>
+        <p>수아는 할머니에게도 모든 것을 말했습니다. 할머니는 한참 국자를 저었습니다.</p>
+        <p><span class="dialogue">"나는 그 조그만 데서 일어나는 일은 잘 모른다. 그래도 하나는 안다. 사람한테 상처를 줬으면 그 집 앞까지 걸어가는 거야."</span></p>
+        <p>할머니가 앞장서서 수아의 손을 잡았습니다. 채원의 집까지는 다리를 하나 건너야 했습니다. 늘 문자 한 통으로 오가던 길이 이렇게 멀었나 싶었습니다. 수아는 몇 번이나 멈추어 섰습니다. 그때마다 할머니는 재촉하지 않고 함께 서 있어 주었습니다. 강바람이 차가웠지만 잡은 손은 따뜻했습니다. 초인종을 누르는 손가락이 돌처럼 무거웠습니다.</p>
+        <p>문이 열리고 채원이 나왔습니다. 볼이 홀쭉했습니다. 화면 속에서 늘 반짝이던 얼굴이 아니었습니다. 준비해 온 말이 다 날아가 버렸습니다.</p>
+        <p><span class="dialogue">"채원아… 미안해. 네가 부러워서 그랬어. 대화방에서 창피한 것도 네 탓으로 돌렸어. 전부 내 잘못이야."</span></p>
+        <p>채원의 눈에 눈물이 고였습니다.</p>
+        <p><span class="dialogue">"글 봤어. 하지만 답은 못 하겠더라. 나, 그 댓글 보고 혹시 너일까 봐 제일 무서웠어. 진짜 너여서 더 아팠고."</span></p>
+        <p>화면으로는 들을 수 없는 떨림이었습니다. 직접 얼굴을 보고 마음을 주고받는 <span class="vocab-tip" data-meaning="직접 얼굴을 보면서 주고받는 소통">대면 소통</span>은 숨을 곳이 없어서 무섭고, 그래서 진짜였습니다. 한참 뒤 채원이 말했습니다.</p>
+        <p><span class="dialogue">"아직 용서는 못 해. 그런데 국수는 먹고 싶다. 며칠 굶었더니."</span></p>
+        <p>할머니가 얼른 보자기를 풀었습니다. 따뜻한 김이 두 아이 사이로 피어올랐습니다. 둘은 한 그릇에 젓가락을 두 벌 꽂았습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 제10장 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/09.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">제10장</div>
-      <h2 class="chapter-title">🌟 건강한 사용 — "기술은 사용하는 사람에 따라 달라진다"</h2>
-      <div class="story-text-box">
-        <p class="story-text">모든 여정이 끝나고, 좋아요 왕국의 광장에서 모든 존재가 모였습니다. 라이키, 커넥트, 아논, 미러, 가디언. 그리고 중앙에 수아가 서 있었습니다. 라이키가 먼저 말했습니다. "나는 좋아요야. 마음을 전하는 도구로 태어났어. 하지만 사람들이 나를 숫자로, 인기의 척도로 사용하면 나는 독이 돼. 나를 어떻게 쓸지는 사람이 결정하는 거야." 커넥트가 이어 말했습니다. "나는 연결이야. 세상을 가깝게 만들고, 외로운 사람에게 친구를 찾아줘. 하지만 현실의 관계를 소홀히 하게 만들 수도 있어. 온라인 연결과 오프라인 연결의 균형이 중요해." 아논이 후드를 벗으며 말했습니다. "나는 익명성이야. 자유로운 표현을 가능하게 하지만, 책임 없는 공격도 가능하게 해. 가면 뒤에서도 사람다움을 잃지 않는 것이 진짜 용기야." 미러가 깨지며 말했습니다. "나는 비교의 착각이야. SNS의 화려한 모습은 편집된 하이라이트일 뿐이야. 나에게 속지 마. 네 일상의 소중함을 잊지 마." 가디언이 마지막으로 수아에게 말했습니다. "수아, 기억해. 기술은 사용하는 사람에 따라 달라진다. 같은 SNS가 누군가에게는 세상을 넓히는 창이 되고, 누군가에게는 자존감을 갉아먹는 감옥이 돼. 차이를 만드는 것은 기술이 아니라 사람이야." 수아가 스마트폰을 내려다보았습니다. 화면 위의 좋아요, 댓글, 팔로워 숫자. 이제 그것들이 다르게 보였습니다. 숫자가 아니라, 그 뒤에 있는 사람들의 마음이 보였습니다. "나는 SNS의 주인이야." 수아가 미소 지었습니다. "SNS가 나의 주인이 아니라." 수아는 스마트폰을 주머니에 넣고, 옆에 있는 할머니의 손을 잡았습니다. 화면 밖의 따뜻함이, 좋아요 백만 개보다 소중했습니다.</p>
+    <section class="story-section" data-bg="/images/창작도서/창작사회문화07/09.jpg">
+      <div class="story-card">
+        <span class="chapter">제10장</span>
+        <span class="theme">건강한 사용</span>
+        <h2>고개를 들다</h2>
+        <p>봄이 되자 채원은 다시 카메라를 들었습니다. 수아도 다시 붓을 잡았습니다. 둘이 예전처럼 웃기까지는 석 달이 걸렸습니다. 그동안 수아는 날마다 채원의 집 앞에서 기다렸다가 함께 학교에 갔습니다. 처음에는 말없이 걸었고, 나중에는 날씨 이야기를 조금씩 했습니다.</p>
+        <p><span class="dialogue">"수채 콤비, 다시 할래?"</span></p>
+        <p>먼저 말한 것은 채원이었습니다. 이번에는 둘이 머리를 맞대고 규칙부터 적었습니다. 올리기 전에 하룻밤 재울 것. 얼굴 보고 못 할 말은 쓰지 않을 것. 하트는 하루에 한 번만 볼 것. 밥 먹을 때는 휴대폰을 뒤집어 놓을 것. 기술에 끌려다니지 않고 알맞게 쓰는 힘, <span class="vocab-tip" data-meaning="자기 행동을 스스로 알맞게 다스리는 것">자기 조절</span>을 배우는 중이었습니다.</p>
+        <p>할머니의 국숫집 앞에 모두 모였습니다. 라이키가 폴짝폴짝 뛰고, 가디언은 갑옷을 벗어 어깨에 걸쳤습니다. 깨진 거울 조각에는 국수 가락을 입에 문 채원과 수아가 비쳤습니다. 구석에서는 아논이 머쓱하게 서 있었습니다.</p>
+        <p><span class="dialogue">"나는 이제 쫓겨나는 거야?"</span></p>
+        <p>수아는 고개를 저었습니다. 이름을 숨겨야만 힘든 일을 말할 수 있는 사람도 있다는 것을 이제는 알았습니다.</p>
+        <p><span class="dialogue">"가면은 약한 사람을 숨겨 줄 때 써. 돌 던지는 손을 숨기지 말고."</span></p>
+        <p><span class="dialogue">"얘들아, 국수 분다!"</span></p>
+        <p>할머니가 소리쳤습니다. 채원이 카메라를 들었다가, 잠깐 생각하더니 도로 내려놓았습니다.</p>
+        <p><span class="dialogue">"찍지 말자. 이건 우리끼리만."</span></p>
+        <p>수아는 휴대폰을 뒤집어 놓고 젓가락을 들었습니다. 하트가 몇 개인지는 아무도 세지 않았습니다. 국수가 아주 뜨거웠습니다.</p>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
-  <!-- 교훈 섹션 -->
-  <section class="story-section" data-bg="/images/창작도서/창작사회문화07/10.jpg">
-    <div class="story-content">
-      <div class="chapter-badge">🌱 교훈</div>
-      <h2 class="chapter-title">이야기 속 교훈</h2>
-      <div class="story-text-box">
-        <p class="story-text">이 이야기는 매일 우리 손안에 있는 SNS의 빛과 그림자에 대한 이야기입니다. SNS는 세상을 연결하고, 목소리를 내고, 정보를 나누는 놀라운 도구입니다. 하지만 동시에 악플, 비교, 개인정보 유출, 가짜 뉴스라는 그림자도 가지고 있습니다. 기술은 사용하는 사람에 따라 달라집니다. 같은 도구가 누군가에게는 창이 되고 누군가에게는 감옥이 됩니다. SNS의 주인은 기술이 아니라 우리 자신입니다. 화면 너머에도 사람이 있음을 기억하고, 현실의 따뜻함을 놓치지 않는 것. 그것이 디지털 시대를 살아가는 지혜입니다.</p>
-      </div>
-    </div>
-  </section>
+  <!-- 네비게이션 버튼 -->
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goToQuiz()">📝 관문평가</button>
+  </div>
+
+  <!-- 스크롤 인디케이터 -->
+  <div class="scroll-indicator" id="scrollIndicator">
+    <svg viewBox="0 0 24 24" fill="white">
+      <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/>
+    </svg>
+  </div>
 
   <script>
-    // 뒤로가기
-    function goBack() {
-      if (document.referrer && document.referrer.includes(window.location.hostname)) {
-        history.back();
-      } else {
-        window.location.href = '/menu.html';
-      }
-    }
-
-    // 퀴즈 페이지로 이동
-    function goToQuiz() {
-      window.location.href = 'social07_season1_quiz.html?season=season2';
-    }
-
-    // 챕터 네비게이션 생성
-    const sections = document.querySelectorAll('.story-section, .intro-section');
-    const chapterNav = document.getElementById('chapterNav');
-
-    sections.forEach((_, index) => {
-      const dot = document.createElement('div');
-      dot.className = 'chapter-dot';
-      dot.onclick = () => {
-        sections[index].scrollIntoView({ behavior: 'smooth' });
-      };
-      chapterNav.appendChild(dot);
-    });
-
-    // 스크롤 이벤트
-    const progressBar = document.getElementById('progressBar');
-    const dots = document.querySelectorAll('.chapter-dot');
+    const mapContainer = document.getElementById('map-container');
+    const sections = document.querySelectorAll('.story-section');
+    const scrollIndicator = document.getElementById('scrollIndicator');
+    let currentBg = '';
+    let ticking = false;
 
     function updateBackground() {
-      requestAnimationFrame(() => {
-        const scrollPos = window.scrollY;
-        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-        const progress = (scrollPos / docHeight) * 100;
-        progressBar.style.width = progress + '%';
+      const scrollPos = window.scrollY + window.innerHeight / 2;
 
-        // 현재 섹션 찾기
-        let currentSection = 0;
-        sections.forEach((section, index) => {
-          const rect = section.getBoundingClientRect();
-          if (rect.top <= window.innerHeight / 2) {
-            currentSection = index;
+      // 스크롤 인디케이터 숨기기/보이기
+      if (window.scrollY > 100) {
+        scrollIndicator.style.opacity = '0';
+      } else {
+        scrollIndicator.style.opacity = '1';
+      }
+
+      sections.forEach((section, index) => {
+        const rect = section.getBoundingClientRect();
+        const sectionTop = window.scrollY + rect.top;
+        const sectionBottom = sectionTop + rect.height;
+
+        if (scrollPos >= sectionTop && scrollPos < sectionBottom) {
+          // 배경 업데이트
+          const bgImage = section.dataset.bg;
+          if (bgImage && bgImage !== currentBg) {
+            currentBg = bgImage;
+            mapContainer.style.backgroundImage = `url(${bgImage})`;
           }
-        });
 
-        // 네비게이션 업데이트
-        dots.forEach((dot, index) => {
-          dot.classList.toggle('active', index === currentSection);
-        });
-
-        // 배경 업데이트
-        sections.forEach(section => {
-          const rect = section.getBoundingClientRect();
-          if (rect.top < window.innerHeight && rect.bottom > 0) {
-            const bg = section.dataset.bg;
-            if (bg && section.classList.contains('story-section')) {
-              section.style.backgroundImage = `url('${bg}')`;
-            }
+          // 카드 활성화
+          const card = section.querySelector('.story-card');
+          if (card && !card.classList.contains('active')) {
+            card.classList.add('active');
           }
-        });
+        }
       });
     }
 
-    window.addEventListener('scroll', updateBackground);
-    window.addEventListener('load', updateBackground);
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          updateBackground();
+          ticking = false;
+        });
+        ticking = true;
+      }
+    });
+
+    // 초기 실행
+    updateBackground();
+
+    function goBack() {
+      // 부모 창이 있으면 부모에게 메시지 전송
+      if (window.parent !== window) {
+        window.parent.postMessage({ action: 'closeStory' }, '*');
+      } else {
+        window.history.back();
+      }
+    }
+
+    function goToQuiz() {
+      window.location.href = 'social07_season1_quiz.html?season=season2';
+    }
   </script>
-  <!-- 네비게이션 버튼 -->
-  <div class="nav-buttons" style="position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 15px; z-index: 1000; pointer-events: auto;">
-    <button onclick="goToQuiz()" style="padding: 15px 30px; background: linear-gradient(135deg, #f39c12 0%, #e74c3c 100%); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 15px rgba(255, 165, 0, 0.4);">📝 관문평가</button>
-  </div>
 </body>
 </html>
