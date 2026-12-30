@@ -1759,7 +1759,7 @@
       '지리': 85, '법': 82, '정치경제': 78, '현대문학': 87, '고전문학': 80,
       '인물': 82   // 초등모의 전용
     };
-    const MOCK_FILE = { elem: 'monthly_elem_1', mid: 'monthly_mid_1' };
+    const MOCK_FILE = { elem: 'monthly_elem_1', mid: 'monthly_mid_1', mid2: 'diag_mid_v2' };   // mid=옛 중등 시험지, mid2=신규(2026-12-30~)
     // 🎯 모의테스트 등급 구간 [시작,끝,라벨,색,등급명,시리즈] — 점수 막대·상단 배지 공용(단일 출처)
     //    경계 변경 시 여기만 고치면 바·배지가 함께 바뀜 (예: 중등 온 등급 확장 반영)
     const MOCK_SEGS = {
@@ -1786,6 +1786,18 @@
         [85, 89, '핏(하)', '#84cc16', '우수 A',  'BRAIN 핏'],
         [90, 94, '핏(중)', '#22c55e', '우수 A',  'BRAIN 핏'],
         [95, 100,'핏(상)', '#15803d', '우수 A',  'BRAIN 핏']
+      ],
+      // 신규 중등모의 — 임시 기준. 응시 페이지 mockGrade('mid2')와 동일하게 유지
+      mid2: [
+        [0, 32,  '온(하)', '#7f1d1d', '기초 D',  'BRAIN 온'],
+        [33, 42, '온(중)', '#b91c1c', '기초 D',  'BRAIN 온'],
+        [43, 52, '온(상)', '#ea580c', '기초 D',  'BRAIN 온'],
+        [53, 59, '업(하)', '#f97316', '보통 C+', 'BRAIN 업'],
+        [60, 66, '업(중)', '#f59e0b', '보통 C+', 'BRAIN 업'],
+        [67, 73, '업(상)', '#eab308', '보통 C+', 'BRAIN 업'],
+        [74, 81, '핏(하)', '#84cc16', '우수 A',  'BRAIN 핏'],
+        [82, 89, '핏(중)', '#22c55e', '우수 A',  'BRAIN 핏'],
+        [90, 100,'핏(상)', '#15803d', '우수 A',  'BRAIN 핏']
       ]
     };
     // 점수 → 등급 라벨(예: '온(하)'). 저장된 옛 등급 대신 현재 구간표로 재계산.
@@ -1801,7 +1813,7 @@
     async function loadMockQuizForView(level) {
       const file = MOCK_FILE[level];
       if (!file) throw new Error('알 수 없는 모의테스트 종류');
-      const res = await fetch('/monthly_exam_data/' + file + '.json');
+      const res = await fetch('/monthly_exam_data/' + file + '.json?v=20261230');
       if (!res.ok) throw new Error('모의고사 데이터 로드 실패(' + res.status + ')');
       const data = await res.json();
       const items = [];
@@ -1853,7 +1865,7 @@
         }
 
         // 모의테스트면 해당 회차 문항셋으로 교체 (과목·5지수·상세 모두 모의 기준)
-        if (data.testType === 'elem' || data.testType === 'mid') {
+        if (Object.prototype.hasOwnProperty.call(MOCK_FILE, data.testType)) {
           try {
             quizData = await loadMockQuizForView(data.testType);
             VIEW_IS_MOCK = true;
@@ -1996,6 +2008,11 @@
           { label: 'BRAIN 온 (0~74) · 온하~온상', color: '#991b1b' },
           { label: 'BRAIN 업 (75~84) · 업하~업상', color: '#eab308' },
           { label: 'BRAIN 핏 (85~100) · 핏하~핏상', color: '#15803d' }
+        ],
+        mid2: [
+          { label: 'BRAIN 온 (0~52) · 온하~온상', color: '#991b1b' },
+          { label: 'BRAIN 업 (53~73) · 업하~업상', color: '#eab308' },
+          { label: 'BRAIN 핏 (74~100) · 핏하~핏상', color: '#15803d' }
         ]
       };
       const groups = (VIEW_IS_MOCK && MOCK_GROUPS[VIEW_MOCK_LEVEL]) ? MOCK_GROUPS[VIEW_MOCK_LEVEL] : isElementary
