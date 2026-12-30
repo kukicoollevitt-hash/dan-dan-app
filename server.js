@@ -625,13 +625,15 @@ const LOGIN_TOLERANT_NAME = process.env.LOGIN_TOLERANT_NAME !== 'false'; // 기�
 function baseName(name) { return String(name == null ? '' : name).replace(/\(\d+\)$/, ''); }
 function escapeRegExpLocal(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 // 등록 시 유일 이름 배정: 전역 (grade+name) 기준, 삭제 포함 검사(유령데이터 키 재사용 방지)
-async function assignUniqueName(grade, rawName) {
+//  excludeId: 회원 수정처럼 이미 등록된 본인을 검사에서 빼야 할 때 지정
+async function assignUniqueName(grade, rawName, excludeId) {
   const base = baseName(String(rawName == null ? '' : rawName).trim());
   if (!base || !STUDENT_DEDUP_ON) return base;
   // "base" 또는 "base(숫자)" 형태 전부 조회해 사용 중 이름 집합 구성
   const re = new RegExp('^' + escapeRegExpLocal(base) + '(\\(\\d+\\))?$');
   const taken = new Set(
-    (await User.find({ grade, name: re }).select('name').lean()).map(u => u.name)
+    (await User.find(Object.assign({ grade, name: re }, excludeId ? { _id: { $ne: excludeId } } : {}))
+      .select('name').lean()).map(u => u.name)
   );
   if (!taken.has(base)) return base;                 // 안 겹치면 원래 이름 그대로
   for (let n = 1; n <= 999; n++) {                   // 빈 번호 찾기
@@ -639,6 +641,76 @@ async function assignUniqueName(grade, rawName) {
     if (!taken.has(cand)) return cand;
   }
   return base + '(' + Date.now() + ')';              // 극단적 폴백(거의 불가)
+}
+// 요청한 학년+이름이 로그인한 학생 본인이면 계정 _id로 조회 (같은 학년·이름의 다른 센터 학생이 잡히는 것 방지)
+//  세션이 없거나 관리자 미리보기처럼 본인이 아니면 기존대로 학년+이름으로 조회
+function isOwnSession(req, grade, name) {
+  const s = req.session && req.session.user;
+  return !!(s && s._id && s.grade === grade && s.name === name);
+}
+async function findStudentForRequest(req, grade, name) {
+  if (isOwnSession(req, grade, name)) {
+    const own = await User.findOne({ _id: req.session.user._id, grade, name, deleted: { $ne: true } }).lean();
+    if (own) return own;
+  }
+  return User.findOne({ grade, name, deleted: { $ne: true } }).lean();
+}
+
+// 회원 수정으로 학년·이름이 바뀌면 함께 옮겨야 하는 기록 (학년+이름을 열쇠로 쓰는 컬렉션)
+//  수상·이벤트 응모·상태변경 이력처럼 당시 정보를 남겨야 하는 것은 제외
+const STUDENT_KEYED_COLLECTIONS = [
+  'learninglogs', 'userprogresses', 'learningbehaviors', 'autotasksettings',
+  'critiquesubmissions', 'writing100submissions', 'creativequizresults', 'sentencereads', 'seosulscores',
+  'khsubmissions', 'khexamresults', 'khcertexams', 'worldhistprogresses', 'suneungstates', 'midtermevals',
+  'gateattempts', 'gatepasses', 'gukeoexpeditionstates',
+  'monggeulstates', 'monggeulscores', 'monggeuldexes', 'monggeulraffles',
+  'santamonggeulscores', 'santasnackapplies', 'snackorders',
+  'wordbattlerecords', 'wordbattlealltimes', 'wordbattlestudentstates', 'wordbattlecapstates', 'wordbattledailies',
+  'literacykingrecords', 'literacykingalltimes', 'literacykingstudentstates', 'literacykingdailies',
+  'speedreadingkings', 'speedvocabkings',
+  'dailyloginsents', 'dailycompletesents', 'dailyreportsents'
+];
+// 계정 _id로 연결되고 학년·이름은 표시용으로만 들어 있는 컬렉션
+const STUDENT_LABELED_COLLECTIONS = ['monthlyexamresults', 'klcresults', 'ltiresults'];
+
+async function moveStudentRecords(userId, oldGrade, oldName, newGrade, newName) {
+  const db = mongoose.connection.db;
+  const summary = { moved: 0, skipped: 0, shared: false };
+
+  // _id로 연결된 기록은 겹칠 일이 없으므로 항상 갱신
+  for (const c of STUDENT_LABELED_COLLECTIONS) {
+    try {
+      const r = await db.collection(c).updateMany(
+        { userId: { $in: [userId, String(userId)] } },
+        { $set: { studentGrade: newGrade, studentName: newName } }
+      );
+      summary.moved += r.modifiedCount;
+    } catch (e) { console.error(`❌ [학생정보 변경] ${c} 갱신 실패:`, e.message); }
+  }
+
+  // 옛 학년+이름을 쓰는 다른 학생이 있으면 누구 기록인지 알 수 없으므로 옮기지 않는다
+  if (await User.exists({ _id: { $ne: userId }, grade: oldGrade, name: oldName, deleted: { $ne: true } })) {
+    summary.shared = true;
+    return summary;
+  }
+
+  const from = { grade: oldGrade, name: oldName };
+  const to = { $set: { grade: newGrade, name: newName } };
+  await Promise.all(STUDENT_KEYED_COLLECTIONS.map(async (c) => {
+    const col = db.collection(c);
+    try {
+      summary.moved += (await col.updateMany(from, to)).modifiedCount;
+    } catch (e) {
+      if (e.code !== 11000) { console.error(`❌ [학생정보 변경] ${c} 이동 실패:`, e.message); return; }
+      // 새 이름에 이미 같은 기록이 있으면 그 건만 남겨 두고 나머지는 옮긴다
+      const rest = await col.find(from, { projection: { _id: 1 } }).toArray();
+      for (const d of rest) {
+        try { await col.updateOne({ _id: d._id }, to); summary.moved++; }
+        catch (e2) { summary.skipped++; console.warn(`⚠️ [학생정보 변경] ${c} ${d._id} 건너뜀:`, e2.message); }
+      }
+    }
+  }));
+  return summary;
 }
 const CourseApplication = require("./models/CourseApplication");
 const MockExamResult = require("./models/MockExamResult");
@@ -13815,7 +13887,7 @@ app.get("/admin/user-edit", async (req, res) => {
 
         <div class="row">
           <label>이름</label>
-          <input type="text" name="name" value="${user.name || ""}" />
+          <input type="text" name="name" value="${baseName(user.name)}" />
         </div>
 
         <div class="row">
@@ -13845,7 +13917,7 @@ app.get("/admin/user-edit", async (req, res) => {
 
         <div class="row">
           <label>이름</label>
-          <input type="text" name="name" value="${user.name || ""}" />
+          <input type="text" name="name" value="${baseName(user.name)}" />
         </div>
 
         <div class="row">
@@ -13959,7 +14031,12 @@ app.post("/admin/user-edit", async (req, res) => {
     // 🛡️ 학년이 빈 값으로 오면 기존 학년 유지 — 수정 폼 옵션 누락 등으로
     //    학년이 지워지던 사고 방지 (봉선센터 초1·초2 학년 소실 건, 2026-10-14)
     const newGrade = (grade || "").trim() || oldGrade;
-    const newName = name || "";
+    // 🔑 동명이인 "(N)" 보호: 이름·학년이 그대로면(번호만 지운 경우 포함) 기존 이름 유지,
+    //    실제로 바뀌었으면 새 학년+이름이 다른 학생과 겹치지 않게 유일화
+    const typedName = (name || "").trim() || oldName;
+    const isSameStudentKey = newGrade === oldGrade && baseName(typedName) === baseName(oldName);
+    const newName = isSameStudentKey ? oldName : await assignUniqueName(newGrade, typedName, user._id);
+    const isKeyChanged = oldGrade !== newGrade || oldName !== newName;
 
     // 필드 업데이트 - 센터용/학교용 분기
     // 전화번호에서 하이픈 제거 (숫자만 저장)
@@ -13981,22 +14058,16 @@ app.post("/admin/user-edit", async (req, res) => {
       user.school = school || "";
     }
 
+    // 이미 로그인된 기기는 옛 학년·이름으로 계속 저장하므로 다시 로그인하게 한다
+    if (isKeyChanged && user.activeSessionId) user.activeSessionId = "profile-changed";
+
     await user.save();
 
     // 🔹 학년 또는 이름이 변경된 경우, 기존 학습 기록도 함께 업데이트
-    if (oldGrade !== newGrade || oldName !== newName) {
-      const logUpdateResult = await LearningLog.updateMany(
-        { grade: oldGrade, name: oldName },
-        { $set: { grade: newGrade, name: newName } }
-      );
-      console.log(`📝 학습 기록 업데이트: ${oldGrade}/${oldName} → ${newGrade}/${newName} (${logUpdateResult.modifiedCount}건)`);
-
-      // UserProgress도 함께 업데이트
-      const progressUpdateResult = await UserProgress.updateMany(
-        { grade: oldGrade, name: oldName },
-        { $set: { grade: newGrade, name: newName } }
-      );
-      console.log(`📊 진행도 업데이트: ${oldGrade}/${oldName} → ${newGrade}/${newName} (${progressUpdateResult.modifiedCount}건)`);
+    if (isKeyChanged) {
+      const moved = await moveStudentRecords(user._id, oldGrade, oldName, newGrade, newName);
+      console.log(`📝 학습 기록 이동: ${oldGrade}/${oldName} → ${newGrade}/${newName}`, moved);
+      if (moved.shared) console.warn(`⚠️ 같은 학년·이름 학생이 있어 기록을 옮기지 않음: ${oldGrade}/${oldName}`);
     }
 
     console.log("✅ 회원 정보 수정 완료:", user.name, user.id, isAcademy ? "(센터용)" : "(학교용)");
@@ -17526,7 +17597,7 @@ app.get("/api/user-info", async (req, res) => {
       return res.status(400).json({ error: "grade and name are required" });
     }
 
-    const user = await User.findOne({ grade, name, deleted: { $ne: true } });
+    const user = await findStudentForRequest(req, grade, name);
 
     if (!user) {
       return res.status(404).json({ error: "User not found" });
@@ -42995,7 +43066,10 @@ app.get("/api/menu-init", async (req, res) => {
     }
 
     // ✅ 캐시 키 생성 및 확인 (30초 캐시)
-    const cacheKey = getCacheKey('menu-init', { grade, name, series: series || '', phone: phone || '' });
+    const cacheKey = getCacheKey('menu-init', {
+      grade, name, series: series || '', phone: phone || '',
+      uid: isOwnSession(req, grade, name) ? String(req.session.user._id) : ''   // 동명이인끼리 캐시가 섞이지 않게
+    });
     const cached = getCache(cacheKey);
     if (cached) {
       console.log("💾 [/api/menu-init] 캐시 사용");
@@ -43017,7 +43091,7 @@ app.get("/api/menu-init", async (req, res) => {
       allLogs
     ] = await Promise.all([
       // 1. user-info: 사용자 정보
-      User.findOne({ grade, name, deleted: { $ne: true } }).lean(),
+      findStudentForRequest(req, grade, name),
 
       // 2. UserProgress: study-room, today, last-assigned 모두 포함
       UserProgress.findOne({ grade, name }).lean(),
@@ -46851,7 +46925,7 @@ app.get('/api/critique/init', async (req, res) => {
       return res.status(400).json({ ok: false, message: '학생 정보 필요' });
     }
     // 1) 학생 정보 조회 → assignedSeries
-    const user = await User.findOne({ grade, name }).lean();
+    const user = (await findStudentForRequest(req, grade, name)) || (await User.findOne({ grade, name }).lean());
     if (!user) {
       return res.status(404).json({ ok: false, message: '학생 정보를 찾을 수 없습니다.' });
     }
@@ -46915,7 +46989,7 @@ app.post('/api/critique/submit', async (req, res) => {
       return res.status(400).json({ ok: false, message: '필수 정보가 누락되었습니다.' });
     }
     // 백엔드 검증: 학생 등급 ≠ 요청 grade 차단 (Q27)
-    const user = await User.findOne({ grade, name }).lean();
+    const user = (await findStudentForRequest(req, grade, name)) || (await User.findOne({ grade, name }).lean());
     if (!user) {
       return res.status(404).json({ ok: false, message: '학생 정보를 찾을 수 없습니다.' });
     }
