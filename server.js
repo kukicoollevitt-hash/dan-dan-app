@@ -31483,8 +31483,9 @@ app.post("/api/polish-writing", async (req, res) => {
     console.log("🤖 OpenAI API로 글 다듬기 시작...");
 
     // OpenAI API 호출
-    const response = await openai.chat.completions.create({
+    const callPolish = () => openai.chat.completions.create({
       model: "gpt-4o-mini",
+      response_format: { type: "json_object" },
       messages: [
         {
           role: "system",
@@ -31525,49 +31526,29 @@ app.post("/api/polish-writing", async (req, res) => {
       max_tokens: 2000
     });
 
-    const aiResponse = response.choices[0].message.content.trim();
-    console.log("🤖 AI 응답:", aiResponse);
+    // 답변을 못 읽거나 학생 글이 그대로 돌아오면 1회 재시도.
+    // 그래도 안 되면 실패로 응답한다 — 학생 글을 '다듬은 글'인 것처럼 돌려주지 않음.
+    const plain = (v) => String(v || '').replace(/<\/?mark>/g, '').replace(/\s+/g, '');
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await callPolish();
+        const result = JSON.parse(response.choices[0].message.content);
+        const polished = typeof result.polished_text === 'string' ? result.polished_text.trim() : '';
+        if (!polished || plain(polished) === plain(text)) throw new Error('다듬은 글이 없거나 원문과 같음');
 
-    // JSON 파싱 시도
-    try {
-      // JSON 블록 추출
-      let jsonStr = aiResponse;
-      const jsonMatch = aiResponse.match(/```json\s*([\s\S]*?)\s*```/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[1];
-      } else {
-        // JSON 객체만 추출
-        const jsonStart = aiResponse.indexOf('{');
-        const jsonEnd = aiResponse.lastIndexOf('}');
-        if (jsonStart !== -1 && jsonEnd !== -1) {
-          jsonStr = aiResponse.substring(jsonStart, jsonEnd + 1);
-        }
+        console.log("✅ 글 다듬기 완료");
+        return res.json({
+          success: true,
+          original_text: text,
+          directions: Array.isArray(result.directions) ? result.directions : [],
+          polished_text: polished,
+          feedback: result.feedback || "다시 한 번 글을 완성해보세요!"
+        });
+      } catch (attemptError) {
+        console.log(`글 다듬기 시도 ${attempt}/2 실패:`, attemptError.message);
       }
-
-      const result = JSON.parse(jsonStr);
-
-      console.log("✅ 글 다듬기 완료");
-
-      return res.json({
-        success: true,
-        original_text: text,
-        directions: result.directions || [],
-        polished_text: result.polished_text || text,
-        feedback: result.feedback || "다시 한 번 글을 완성해보세요!"
-      });
-
-    } catch (parseError) {
-      console.log("JSON 파싱 실패, 원본 응답 사용:", parseError.message);
-
-      // JSON 파싱 실패시 간단한 응답
-      return res.json({
-        success: true,
-        original_text: text,
-        directions: [],
-        polished_text: text,
-        feedback: "다시 한 번 글을 완성해보세요!"
-      });
     }
+    return res.json({ success: false, error: "AI 답변을 만들지 못했습니다." });
 
   } catch (err) {
     console.error("❌ /api/polish-writing 에러:", err.message);

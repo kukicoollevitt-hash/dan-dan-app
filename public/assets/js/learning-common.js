@@ -2466,6 +2466,7 @@
         taKw.addEventListener('input', syncCreativeKeywords);
         taKw.dataset.kwBound = '1';
       }
+      window.syncCreativeKeywords = syncCreativeKeywords;
       // 초기 동기화 (저장 복원 / OCR 채움 / 단원 전환 시)
       syncCreativeKeywords();
     }
@@ -3444,6 +3445,18 @@
       console.log('[saveCreativeState] 저장 완료:', stateKey);
     }
 
+    // 저장된 글을 넣은 직후 글자 수·키워드 표시를 다시 계산 (값만 넣으면 input 이벤트가 없어 0으로 남음)
+    function refreshCreativeCounters() {
+      if (typeof window.updateCreativeCharCount === 'function') window.updateCreativeCharCount();
+      if (typeof window.syncCreativeKeywords === 'function') window.syncCreativeKeywords();
+    }
+    window.refreshCreativeCounters = refreshCreativeCounters;
+    // 한국사·세계사처럼 단원 파일이 글을 직접 복원하는 경우까지 맞춤: 로드 완료 후·창의활동 탭을 열 때 다시 계산
+    window.addEventListener('load', function () { setTimeout(refreshCreativeCounters, 0); });
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.tab-btn')) setTimeout(refreshCreativeCounters, 0);
+    });
+
     function loadCreativeState() {
       const stu = getCurrentStudent();
       if (!stu) return;
@@ -3457,6 +3470,7 @@
       const textarea = document.getElementById('creative-input');
       if (textarea) {
         textarea.value = saved;
+        refreshCreativeCounters();
         console.log('[loadCreativeState] 복원 완료:', stateKey);
       }
     }
@@ -3473,6 +3487,7 @@
       const textarea = document.getElementById('creative-input');
       if (textarea && creativeState.text) {
         textarea.value = creativeState.text;
+        refreshCreativeCounters();
         console.log('[restoreCreativeStateFromServer] 텍스트 복원 완료');
       }
 
@@ -4062,6 +4077,116 @@
   }
   window.runCreativeOcr = runCreativeOcr;
 
+  /* ===== 🐋 고래쌤 도와줘요 — 단원당 1번 ===== */
+  let _creativeHelpMemo = null;   // 저장소를 못 쓰는 경우 대비(현재 화면 동안 유지)
+
+  function creativeHelpKey() {
+    const stu = getCurrentStudent();
+    return stu ? `creative-help:${buildStudentKey(stu)}:${window.CUR_UNIT || 'unknown'}` : null;
+  }
+  function loadCreativeHelp() {
+    try {
+      const key = creativeHelpKey();
+      const saved = key && JSON.parse(localStorage.getItem(key) || 'null');
+      if (saved && saved.polished_text) return saved;
+    } catch (e) {}
+    return _creativeHelpMemo;
+  }
+  function saveCreativeHelp(r) {
+    _creativeHelpMemo = { directions: r.directions || [], polished_text: r.polished_text, feedback: r.feedback || '' };
+    try {
+      const key = creativeHelpKey();
+      if (key) localStorage.setItem(key, JSON.stringify(_creativeHelpMemo));
+    } catch (e) {}
+  }
+  // '다시 풀기' 시 초기화
+  window.clearCreativeHelp = function () {
+    _creativeHelpMemo = null;
+    try { const key = creativeHelpKey(); if (key) localStorage.removeItem(key); } catch (e) {}
+    const el = document.getElementById('ai-feedback-result');
+    if (el) el.remove();
+  };
+
+  function getCreativeHelpEl() {
+    let el = document.getElementById('ai-feedback-result');
+    if (!el) {
+      const anchor = document.getElementById('spelling-correct');
+      if (!anchor) return null;
+      el = document.createElement('div');
+      el.id = 'ai-feedback-result';
+      el.className = 'creative-result';
+      el.style.cssText = 'margin-top: 18px; background: #f0f7ff; border: 2px solid #7d9fc9; border-radius: 10px; padding: 14px 16px; font-size: 15px; line-height: 1.7;';
+      anchor.parentNode.insertBefore(el, anchor.nextSibling);
+    }
+    return el;
+  }
+
+  function renderCreativeHelp(polishResult) {
+    const aiFeedbackEl = getCreativeHelpEl();
+    if (!aiFeedbackEl) return;
+    // 다듬은 방향 HTML 생성
+    let directionsHtml = '';
+    if (polishResult.directions && polishResult.directions.length > 0) {
+      directionsHtml = `
+        <div style="background: #fff8e8; padding: 12px; border-radius: 8px; border: 1px solid #f0d9a0; margin-bottom: 12px;">
+          <div style="font-weight: 600; color: #c08030; margin-bottom: 8px;">이렇게하면 더 글을 잘 쓸 수 있어요!</div>
+          <ol style="margin: 0; padding-left: 20px; line-height: 1.8; color: #555;">
+            ${polishResult.directions.map(d => `<li>${d}</li>`).join('')}
+          </ol>
+        </div>
+      `;
+    }
+
+    aiFeedbackEl.innerHTML = `
+      <style>
+        #ai-feedback-result mark {
+          background: linear-gradient(180deg, transparent 60%, #ffe066 60%);
+          padding: 0 2px;
+          border-radius: 2px;
+        }
+      </style>
+      <div style="margin-bottom: 10px; font-weight: 700; color: #4a7ab0; font-size: 16px;">
+        고래샘의 글쓰기 추천 방향
+      </div>
+      ${directionsHtml}
+      <div style="background: #fff; padding: 12px; border-radius: 8px; border: 1px solid #d4e4f7;">
+        <div style="font-weight: 600; color: #333; margin-bottom: 8px;">고래쌤 모범답안 — 참고해서 스스로 다시 써보세요!</div>
+        <div style="line-height: 1.8; white-space: pre-wrap; color: #333;">${polishResult.polished_text}</div>
+      </div>
+      <div style="margin-top: 12px; padding: 10px; background: #e8f4e8; border-radius: 8px;">
+        <span style="font-weight: 600; color: #3a8755;">고래샘 한마디:</span> ${polishResult.feedback}
+      </div>
+    `;
+    aiFeedbackEl.style.display = 'block';
+  }
+
+  // 두 번째부터 뜨는 안내 팝업
+  function showCreativeHelpUsedPopup() {
+    const old = document.getElementById('creative-help-used-overlay');
+    if (old) old.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'creative-help-used-overlay';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(20,50,70,0.55); display:flex; align-items:center; justify-content:center; z-index:99999; padding:20px; box-sizing:border-box;';
+    overlay.innerHTML = `
+      <style>
+        @keyframes creativeHelpPop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+      </style>
+      <div role="dialog" aria-modal="true" style="background:linear-gradient(180deg,#e6f5fd 0%,#ffffff 46%); border:3px solid #9fd0ea; border-radius:24px; padding:28px 28px 24px; width:100%; max-width:380px; box-sizing:border-box; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,0.28); animation:creativeHelpPop 0.25s ease-out; word-break:keep-all;">
+        <div style="font-size:58px; line-height:1; margin-bottom:14px;">🐳</div>
+        <div style="font-size:20px; font-weight:800; color:#23607f; line-height:1.45; margin-bottom:10px;">고래쌤이 더 이상 도울 수 없어요</div>
+        <div style="font-size:16px; color:#4a5a63; line-height:1.7; margin-bottom:22px;">모범답안을 보면서<br><b style="color:#2f7d4f;">스스로 써보세요!</b></div>
+        <button type="button" id="creative-help-used-ok" style="width:100%; background:linear-gradient(135deg,#4f9a6c 0%,#3a7f56 100%); color:#fff; border:none; border-radius:14px; padding:14px 20px; font-size:16px; font-weight:700; cursor:pointer; box-shadow:0 3px 10px rgba(58,127,86,0.35);">모범답안 보러 가기</button>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => {
+      overlay.remove();
+      const el = document.getElementById('ai-feedback-result');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    overlay.querySelector('#creative-help-used-ok').addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  }
+
   function initCreativeButtons() {
     creativeBtn = document.getElementById('creative-submit-btn');
     creativeCheckBtn = document.getElementById('creative-check-btn');
@@ -4103,6 +4228,10 @@
       });
       // 초기 글자수 표시
       updateCharCount();
+      window.updateCreativeCharCount = updateCharCount;
+      // 이전에 받은 고래쌤 도움이 있으면 다시 표시 (새로고침·재접속 시)
+      const savedHelp = loadCreativeHelp();
+      if (savedHelp) renderCreativeHelp(savedHelp);
     }
 
     // 📷 창의활동 OCR 버튼 동적 주입 (모든 단원 적용)
@@ -4113,6 +4242,14 @@
     // 맞춤법 검사 + AI 다듬기 버튼 클릭 시
     if (creativeCheckBtn) {
       creativeCheckBtn.addEventListener('click', async () => {
+        // 🐋 이미 도움을 받은 단원이면 모범답안을 다시 보여 주고 안내 팝업
+        const usedHelp = loadCreativeHelp();
+        if (usedHelp) {
+          renderCreativeHelp(usedHelp);
+          showCreativeHelpUsedPopup();
+          return;
+        }
+
         const text = creativeTextarea ? creativeTextarea.value.trim() : '';
 
         // 🐋 AI 글다듬기 최소 글자 수 — 학생이 어느 정도 써야 의미 있는 피드백이 가능
@@ -4144,15 +4281,7 @@
           const spellingResult = document.getElementById('spelling-result');
           const spellingCorrect = document.getElementById('spelling-correct');
 
-          // AI 피드백 영역 (동적 생성)
-          let aiFeedbackEl = document.getElementById('ai-feedback-result');
-          if (!aiFeedbackEl) {
-            aiFeedbackEl = document.createElement('div');
-            aiFeedbackEl.id = 'ai-feedback-result';
-            aiFeedbackEl.className = 'creative-result';
-            aiFeedbackEl.style.cssText = 'margin-top: 18px; background: #f0f7ff; border: 2px solid #7d9fc9; border-radius: 10px; padding: 14px 16px; font-size: 15px; line-height: 1.7;';
-            spellingCorrect.parentNode.insertBefore(aiFeedbackEl, spellingCorrect.nextSibling);
-          }
+          const aiFeedbackEl = getCreativeHelpEl();
 
           // 맞춤법 결과 숨김 (AI 고래샘 피드백만 표시)
           spellingResult.style.display = 'none';
@@ -4160,43 +4289,11 @@
 
           // AI 피드백 결과 표시
           if (polishResult.success) {
-            // 다듬은 방향 HTML 생성
-            let directionsHtml = '';
-            if (polishResult.directions && polishResult.directions.length > 0) {
-              directionsHtml = `
-                <div style="background: #fff8e8; padding: 12px; border-radius: 8px; border: 1px solid #f0d9a0; margin-bottom: 12px;">
-                  <div style="font-weight: 600; color: #c08030; margin-bottom: 8px;">이렇게하면 더 글을 잘 쓸 수 있어요!</div>
-                  <ol style="margin: 0; padding-left: 20px; line-height: 1.8; color: #555;">
-                    ${polishResult.directions.map(d => `<li>${d}</li>`).join('')}
-                  </ol>
-                </div>
-              `;
-            }
-
-            aiFeedbackEl.innerHTML = `
-              <style>
-                #ai-feedback-result mark {
-                  background: linear-gradient(180deg, transparent 60%, #ffe066 60%);
-                  padding: 0 2px;
-                  border-radius: 2px;
-                }
-              </style>
-              <div style="margin-bottom: 10px; font-weight: 700; color: #4a7ab0; font-size: 16px;">
-                고래샘의 글쓰기 추천 방향
-              </div>
-              ${directionsHtml}
-              <div style="background: #fff; padding: 12px; border-radius: 8px; border: 1px solid #d4e4f7;">
-                <div style="font-weight: 600; color: #333; margin-bottom: 8px;">다듬어진 글을 참고해서 다시 작성해보세요!</div>
-                <div style="line-height: 1.8; white-space: pre-wrap; color: #333;">${polishResult.polished_text}</div>
-              </div>
-              <div style="margin-top: 12px; padding: 10px; background: #e8f4e8; border-radius: 8px;">
-                <span style="font-weight: 600; color: #3a8755;">고래샘 한마디:</span> ${polishResult.feedback}
-              </div>
-            `;
-            aiFeedbackEl.style.display = 'block';
+            renderCreativeHelp(polishResult);
+            saveCreativeHelp(polishResult);   // 도움은 단원당 1번 — 성공했을 때만 사용한 것으로 기록
           } else {
             aiFeedbackEl.innerHTML = `
-              <div style="color: #999;">AI 피드백을 가져오는 데 실패했습니다.</div>
+              <div style="color: #b0563f; font-weight: 600;">고래쌤이 답을 준비하지 못했어요. 잠시 후 버튼을 다시 눌러 주세요.</div>
             `;
             aiFeedbackEl.style.display = 'block';
           }
@@ -4730,6 +4827,8 @@
       creativeTextarea.value = '';
       creativeTextarea.disabled = false;
     }
+    if (typeof window.clearCreativeHelp === 'function') window.clearCreativeHelp();
+    if (typeof window.refreshCreativeCounters === 'function') window.refreshCreativeCounters();
 
     // 지문 완독 탭으로 이동
     setTimeout(function() {
