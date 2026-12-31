@@ -329,7 +329,7 @@ async function buildPaper(B,kind,box){
 async function buildFront(list,no,box){
   const c=document.createElement('div');c.className='pg p-cover';box.append(c);pageNo=1;
   c.style.background='#ffd45c';
-  c.innerHTML=`<div class="t" style="top:96px"><p style="color:var(--ink)">혼자 읽고 노는</p><h1>입문 창작도서 ${no}권</h1></div><div class="v-g"></div><div class="me"><div style="white-space:nowrap">이름<span style="width:140px"></span></div><div style="white-space:nowrap">시작한 날<span style="width:46px"></span>월<span style="width:46px"></span>일</div></div>`;
+  c.innerHTML=`<div class="t" style="top:96px"><p style="color:var(--ink)">교과기반독서</p><h1>입문 창작도서 ${no}권</h1></div><div class="v-g"></div><div class="me"><div style="white-space:nowrap">이름<span style="width:140px"></span></div><div style="white-space:nowrap">시작한 날<span style="width:46px"></span>월<span style="width:46px"></span>일</div></div>`;
   for(const B of list)c.querySelector('.v-g').append(await thumb(B,158,250));
   const d=document.createElement('div');d.className='pg p-play';box.append(d);pageNo=2;
   d.innerHTML=`<div class="band"><h2>차례</h2><p>다 읽은 책의 동그라미를 색칠해요.</p></div><div class="in v-c">${list.map((B,i)=>`<div><b>${B.title}<span>${6+i*12}쪽</span><i></i></b></div>`).join('')}</div>`;
