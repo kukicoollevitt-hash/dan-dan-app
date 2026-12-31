@@ -5173,8 +5173,21 @@
             var newHtml = html.replace(regex, function (match) {
               // 🔧 문장 경계에서 하이라이트 span을 닫고 다시 연다.
               //   채점 시점엔 문장 span이 class="sentence selected"(또는 read)이므로 추가 클래스 허용([^"]*).
-              var fixed = match.replace(/(<\/span>)(\s*)(<span class="sentence[^"]*">)/g, '</span>$1$2$3' + open);
-              return open + fixed + tag + '</span>';
+              // 🔧 굵은 글씨(<b>)에서 근거가 시작·끝나는 경우도 같은 방식으로 처리(2026-12-31):
+              //   근거 안에서 짝이 안 맞는 태그 앞뒤로만 하이라이트를 끊어 색칠·번호표가 중간에 끊기지 않게 한다.
+              var stack = [], cut = {};
+              match.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>/g, function (t, slash, name, pos) {
+                name = name.toLowerCase();
+                if (name === 'br' || name === 'img' || name === 'hr') return t;
+                if (!slash) stack.push([name, pos]);
+                else if (stack.length && stack[stack.length - 1][0] === name) stack.pop();
+                else cut[pos] = 1;
+                return t;
+              });
+              stack.forEach(function (s) { cut[s[1]] = 1; });
+              var fixed = match.replace(/<\/?[a-zA-Z][^>]*>/g, function (t, pos) { return cut[pos] ? '</span>' + t + open : t; });
+              // 문장 사이 빈칸만 든 조각은 칠하지 않음
+              return (open + fixed + tag + '</span>').replace(/<span class="evidence-highlight evidence-q\d">(\s*)<\/span>/g, '$1');
             });
             if (newHtml !== html) area.innerHTML = newHtml;
           } catch (e) { /* 조용히 생략 */ }

@@ -6142,7 +6142,7 @@
     };
 
     // 📌 콘텐츠 캐시 버전 — content.js 본문/문제 수정 시 여기만 올리면 모든 로더에 반영됨
-    const CONTENT_VERSION = '20261230w';
+    const CONTENT_VERSION = '20261231e';
 
     // 시리즈별 content.js 파일명 접두사
     const SERIES_PREFIX = {
@@ -6956,11 +6956,11 @@
     }
 
     function extractArray(block, fieldName) {
-      const regex = new RegExp(`${fieldName}:\\s*\\[([\\s\\S]*?)\\]`);
-      const match = block.match(regex);
+      // 배열 끝 ]는 따옴표 밖에서만 인정 — 지문 속 [A] 같은 대괄호에서 잘리지 않게 한다
+      const match = block.match(new RegExp(`${fieldName}:\\s*\\[`));
       if (!match) return [];
 
-      const arrayContent = match[1];
+      const arrayContent = block.slice(match.index + match[0].length);
       const items = [];
       // 문자별 파싱: 따옴표 종류 추적 + 이스케이프(\') 처리
       // → 본문 안에 \'왜 그랬을까?\' 같은 인용구가 있어도 한 항목으로 유지
@@ -6989,6 +6989,8 @@
             }
           }
           items.push(item);
+        } else if (ch === ']') {
+          break;
         } else {
           i++;
         }
@@ -7123,6 +7125,7 @@
             if (v == null) continue;
             // 표시용: 값이 다시 따옴표로 감싸져 있으면 한 겹 제거 ('"..."' → ...)
             v = v.replace(/^(["'])([\s\S]*)\1$/, '$2').trim();
+            v = v.replace(/\\(['"`])/g, '$1');   // 이스케이프된 따옴표의 \ 제거
             if (v) opts.push(v);
           }
           quiz[`q${i}_opts`] = opts;
@@ -7164,7 +7167,7 @@
         const regex = new RegExp(`q${i}:\\s*['"\`]([\\s\\S]*?)['"\`]\\s*,?\\s*(?=q\\d|$)`);
         const match = detailBlock.match(regex);
         if (match) {
-          detail[`q${i}`] = match[1].trim();
+          detail[`q${i}`] = match[1].trim().replace(/\\(['"`])/g, '$1');
         }
       }
 
@@ -54239,11 +54242,11 @@
         '배경': '하천 지형학',
         '핵심개념': '하천 작용, 침식·운반·퇴적, 하천 지형',
         '주제': '하천의 상류·중류·하류 지형 발달',
-        '관련개념': '흄의 제곱 법칙, 하방 침식, 곡류, 삼각주',
+        '관련개념': '흄의 6제곱 법칙, 하방 침식, 곡류, 삼각주',
         '주요 어휘': '유량, 유속, V자곡, 우각호, 선상지, 삼각주'
       },
       qna: [
-        { question: '흄의 제곱 법칙이란?', answer: '유속이 2배 증가하면 운반력이 64배 증가하는 법칙입니다.' },
+        { question: '흄의 6제곱 법칙이란?', answer: '유속이 2배가 되면 운반할 수 있는 입자의 부피가 약 64배로 늘어난다는 법칙입니다.' },
         { question: '우각호는 어떻게 형성되나요?', answer: '곡류 절단으로 본류에서 분리되어 형성됩니다.' },
         { question: '에스추어리란?', answer: '조차가 큰 해안에서 형성되는 나팔형 하구입니다.' }
       ],
