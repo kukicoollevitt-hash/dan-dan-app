@@ -45,21 +45,21 @@
   .info-line { font-size: 12px; color: #64748b; margin: 8px 4px 0; }
   /* 상단 탭바 */
   .tab-bar {
-    display: flex; gap: 10px;
+    display: flex; flex-wrap: wrap; gap: 6px;
     background: #fff; border-radius: 14px; padding: 6px;
     margin-bottom: 18px;
     box-shadow: 0 4px 18px rgba(13,148,136,0.07);
     border: 1px solid #ccfbf1;
   }
   .tab-btn {
-    flex: 1;
-    padding: 12px 18px;
+    flex: 1 1 auto; white-space: nowrap; /* 탭이 8개라 이름이 중간에 끊기지 않게 */
+    padding: 12px 10px;
     border: none;
     background: transparent;
     color: #64748b;
     font-size: 15px;
     font-weight: 800;
-    letter-spacing: 0.5px;
+    letter-spacing: 0;
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.18s ease;
@@ -102,6 +102,7 @@
     <button class="tab-btn" data-tab="kh">🇰🇷 BRAIN한국사 <span class="badge-count" id="tabKhCount">0</span></button>
     <button class="tab-btn" data-tab="wh">🌍 BRAIN세계사 <span class="badge-count" id="tabWhCount">0</span></button>
     <button class="tab-btn" data-tab="wr100">✍️ BRAIN입문 쓰기문해 <span class="badge-count" id="tabWr100Count">0</span></button>
+    <button class="tab-btn" data-tab="intro12">🐣 BRAIN창작도서입문 <span class="badge-count" id="tabIntro12Count">0</span></button>
     <button class="tab-btn" data-tab="mock">📊 BRAIN모고 <span class="badge-count" id="tabMockCount">0</span></button>
     <button class="tab-btn" data-tab="grammar">🧭 BRAIN문법 <span class="badge-count" id="tabGrammarCount">0</span></button>
     <button class="tab-btn" data-tab="seosul">📚 BRAIN서술형 <span class="badge-count" id="tabSeosulCount">0</span></button>
@@ -418,6 +419,59 @@
     </div>
     <div class="info-line" id="wr100Info"></div>
     <div class="more-bar"><button class="more-btn" id="wr100MoreBtn" style="display:none;">더보기 (+10)</button></div>
+  </div>
+
+  <!-- 창작도서입문 섹션 -->
+  <div class="section" id="sectionIntro12">
+    <h2 class="section-title">
+      🐣 BRAIN창작도서입문 (1~2학년) 이야기별 읽기 기록
+      <span class="count" id="intro12Count">0건</span>
+    </h2>
+    <div class="filter-row">
+      <input type="text" id="intro12SearchName" placeholder="👤 이름 검색" />
+      <input type="text" id="intro12Grade" placeholder="🎓 학년 검색 (예: 초1)" />
+      <input type="text" id="intro12Academy" placeholder="🏫 센터 검색" />
+      <select id="intro12Sort">
+        <option value="date-desc">최근 읽은 순</option>
+        <option value="date-asc">오래된 순</option>
+        <option value="vol-asc">권·화 오름차순</option>
+        <option value="vol-desc">권·화 내림차순</option>
+        <option value="total-desc">전체 오답률 높은 순</option>
+        <option value="total-asc">전체 오답률 낮은 순</option>
+        <option value="grade-asc">학년 오름차순</option>
+        <option value="name-asc">이름 가나다순</option>
+      </select>
+      <button class="reset-btn" onclick="resetIntro12Filter()">초기화</button>
+    </div>
+    <div class="table-wrap" style="overflow-x:auto;">
+      <table style="min-width:1340px;table-layout:fixed;">
+        <thead>
+          <tr>
+            <th style="width:44px;">#</th>
+            <th data-sort-section="intro12" data-sort="grade" style="width:56px;">학년</th>
+            <th data-sort-section="intro12" data-sort="name" style="width:84px;">학생명</th>
+            <th data-sort-section="intro12" data-sort="academy" style="width:120px;">센터</th>
+            <th data-sort-section="intro12" data-sort="vol" style="width:48px;text-align:center;">권</th>
+            <th style="width:48px;text-align:center;">화</th>
+            <th style="width:176px;">제목</th>
+            <th style="width:66px;text-align:center;">본문<br>오답률</th>
+            <th style="width:74px;text-align:center;">빈칸 글자<br>오답률</th>
+            <th style="width:74px;text-align:center;">숨은 낱말<br>오답률</th>
+            <th style="width:84px;text-align:center;">이야기 순서<br>오답률</th>
+            <th style="width:64px;text-align:center;">줄거리<br>오답률</th>
+            <th data-sort-section="intro12" data-sort="total" style="width:68px;text-align:center;">전체<br>오답률</th>
+            <th style="width:76px;text-align:center;">읽은 시간</th>
+            <th data-sort-section="intro12" data-sort="date" style="width:150px;">완료일</th>
+            <th style="width:104px;">리포트</th>
+          </tr>
+        </thead>
+        <tbody id="intro12Tbody">
+          <tr><td colspan="16" class="empty">불러오는 중…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="info-line" id="intro12Info"></div>
+    <div class="more-bar"><button class="more-btn" id="intro12MoreBtn" style="display:none;">더보기 (+10)</button></div>
   </div>
 
   <!-- BRAIN모고 (초·중 월말 모의고사) 섹션 -->
@@ -1342,7 +1396,7 @@
   function switchTab(t) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    const _secMap = { crit: 'sectionCrit', kh: 'sectionKh', wh: 'sectionWh', wr100: 'sectionWr100', mock: 'sectionMock', grammar: 'sectionGrammar', seosul: 'sectionSeosul' };
+    const _secMap = { crit: 'sectionCrit', kh: 'sectionKh', wh: 'sectionWh', wr100: 'sectionWr100', intro12: 'sectionIntro12', mock: 'sectionMock', grammar: 'sectionGrammar', seosul: 'sectionSeosul' };
     const targetId = _secMap[t] || 'sectionCrit';
     const target = document.getElementById(targetId);
     if (target) target.classList.add('active');
@@ -1354,7 +1408,7 @@
   try {
     const params = new URLSearchParams(location.search);
     const initialTab = params.get('tab');
-    if (['kh', 'wh', 'crit', 'wr100', 'mock', 'grammar', 'seosul'].includes(initialTab)) switchTab(initialTab);
+    if (['kh', 'wh', 'crit', 'wr100', 'intro12', 'mock', 'grammar', 'seosul'].includes(initialTab)) switchTab(initialTab);
   } catch {}
 
   // 카운트 동기화 — 섹션 count → 탭 배지
@@ -1614,7 +1668,96 @@
       window.open(`/menu?grade=${encodeURIComponent(grade)}&name=${encodeURIComponent(name)}&autoOpen=wr100Report`, '_blank');
       return;
     }
+    if (type === 'intro12') { // 그 학생의 입문 창작도서 책장으로
+      window.open(`/menu?grade=${encodeURIComponent(grade)}&name=${encodeURIComponent(name)}&autoOpen=intro12Library`, '_blank');
+      return;
+    }
     _origOpenReport(type, grade, name);
+  };
+
+  // ===== 🐣 BRAIN창작도서입문 (입문 창작도서) 로드 =====
+  state.intro12 = { sort: 'date', dir: 'desc', offset: 0, total: 0, searchTimer: null };
+  async function loadIntro12(reset) {
+    const st = state.intro12, call = st.call = (st.call || 0) + 1; // 늦게 온 옛 검색 결과가 새 결과에 섞이지 않게
+    if (reset) { st.offset = 0; $('intro12Tbody').innerHTML = ''; }
+    document.querySelectorAll('th[data-sort-section="intro12"]').forEach(th => {
+      th.classList.remove('sorted-asc', 'sorted-desc');
+      if (th.dataset.sort === st.sort) th.classList.add(st.dir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+    });
+    const params = new URLSearchParams({
+      search: $('intro12SearchName').value.trim(),
+      grade: $('intro12Grade').value.trim(),
+      academy: $('intro12Academy').value.trim(),
+      sort: st.sort, dir: st.dir, limit: PAGE_SIZE, offset: st.offset
+    });
+    try {
+      const res = await fetch(`/api/admin/intro12/list?${params}`);
+      const data = await res.json();
+      if (call !== st.call) return;
+      if (!data.ok) {
+        $('intro12Tbody').innerHTML = `<tr><td colspan="16" class="empty" style="color:#c00;">${esc(data.message || '오류')}</td></tr>`;
+        return;
+      }
+      st.total = data.total;
+      $('intro12Count').textContent = $('tabIntro12Count').textContent = data.total;
+      $('intro12Count').textContent += '건';
+      $('intro12Info').textContent = `총 ${data.total}건 중 ${st.offset + data.items.length}건 표시`;
+      renderIntro12Rows(data.items);
+      st.offset += data.items.length;
+      $('intro12MoreBtn').style.display = st.offset < st.total ? 'inline-block' : 'none';
+    } catch (err) {
+      console.error(err);
+      if (call === st.call) $('intro12Tbody').innerHTML = '<tr><td colspan="16" class="empty" style="color:#c00;">네트워크 오류</td></tr>';
+    }
+  }
+  function fmtWrong(v, n) { // 오답률: 높을수록 붉게
+    if (v == null) return '<span style="color:#cbd5e1">-</span>';
+    const color = v <= 10 ? '#0d9488' : v <= 30 ? '#0891b2' : v <= 50 ? '#d97706' : '#c62828';
+    return `<span style="color:${color};font-weight:700;" title="틀린 횟수 ${n}번">${v}%</span>`;
+  }
+  function renderIntro12Rows(items) {
+    const tbody = $('intro12Tbody'), st = state.intro12;
+    if (st.offset === 0 && items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="16" class="empty">창작도서입문 읽기 기록이 없습니다.</td></tr>';
+      return;
+    }
+    const cut = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    tbody.insertAdjacentHTML('beforeend', items.map((it, idx) => `<tr>
+        <td class="num">${st.offset + idx + 1}</td>
+        <td style="white-space:nowrap;">${esc(it.grade)}</td>
+        <td style="${cut}"><b>${esc(it.name)}</b></td>
+        <td style="${cut}">${esc(it.academyName || '-')}</td>
+        <td style="text-align:center;font-weight:800;color:#0d9488;white-space:nowrap;">${it.vol}권</td>
+        <td style="text-align:center;white-space:nowrap;">${it.no}화</td>
+        <td style="${cut}" title="${esc(it.title)}">${esc(it.title)}</td>
+        ${it.rates.map((v, i) => `<td style="text-align:center;">${fmtWrong(v, it.miss[i])}</td>`).join('')}
+        <td style="text-align:center;font-weight:900;">${fmtWrong(it.total, it.wrong)}</td>
+        <td style="text-align:center;font-size:12px;color:#6b7280;white-space:nowrap;">${it.time ? (it.time >= 60 ? Math.floor(it.time / 60) + '분 ' : '') + it.time % 60 + '초' : '-'}</td>
+        <td style="font-size:12px;color:#6b7280;white-space:nowrap;">${it.done ? fmtDate(it.at) : `<span style="color:#b45309;font-weight:700;">${it.p < 6 ? '읽는 중 ' + it.p + '/6' : '놀이 ' + it.g + '/4'}</span>`}</td>
+        <td><button class="report-btn" style="white-space:nowrap;" onclick="openReport('intro12','${esc(it.grade)}','${esc(it.name)}')">📋 리포트</button></td>
+      </tr>`).join(''));
+  }
+  function bindIntro12Controls() {
+    ['intro12SearchName', 'intro12Grade', 'intro12Academy'].forEach(id => { $(id).oninput = debounce('intro12', () => loadIntro12(true)); });
+    $('intro12Sort').onchange = () => {
+      [state.intro12.sort, state.intro12.dir] = $('intro12Sort').value.split('-');
+      loadIntro12(true);
+    };
+    $('intro12MoreBtn').onclick = () => loadIntro12(false);
+    document.querySelectorAll('th[data-sort-section="intro12"]').forEach(th => {
+      th.onclick = () => {
+        const st = state.intro12, key = th.dataset.sort;
+        if (st.sort === key) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+        else { st.sort = key; st.dir = 'desc'; }
+        loadIntro12(true);
+      };
+    });
+  }
+  window.resetIntro12Filter = function() {
+    ['intro12SearchName', 'intro12Grade', 'intro12Academy'].forEach(id => { $(id).value = ''; });
+    $('intro12Sort').value = 'date-desc';
+    state.intro12.sort = 'date'; state.intro12.dir = 'desc';
+    loadIntro12(true);
   };
 
   // ===== 🧭 BRAIN문법 (국어 개념 원정대) 소단원 완료 로드 =====
@@ -2472,6 +2615,7 @@
   bindWhControls();
   bindWhExamControls();
   bindWr100Controls();
+  bindIntro12Controls();
   bindMockControls();
   bindGrammarControls();
   bindSeosulControls();
@@ -2482,6 +2626,7 @@
   loadWh(true);
   loadWhExam(true);
   loadWr100(true);
+  loadIntro12(true);
   loadMock(true);
   loadGrammar(true);
   loadSeosul(true);

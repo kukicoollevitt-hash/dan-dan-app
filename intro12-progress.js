@@ -3,6 +3,9 @@
 // books[책] = { p:맞힌 장면 수(0~6), w:[장면마다 틀린 횟수], t:[장면마다 걸린 초], g:[끝낸 놀이 1~4],
 //              e:[놀이마다 틀린 횟수], m:[놀이마다 틀린 것의 번호들](intro12.js의 miss 참고),
 //              c:이번 읽기를 끝냈는지, n:끝까지 읽은 횟수, first:{at,w,t,e,m} 처음 끝냈을 때 기록, at:마지막 저장 }
+const fs = require('fs');
+const path = require('path');
+
 module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter }) => {
   const Progress = mongoose.model('Intro12Progress', new mongoose.Schema({
     _id: mongoose.Schema.Types.ObjectId,
@@ -97,6 +100,75 @@ module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilte
       res.set('Cache-Control', 'no-store').json({ ok: true, all: !f, students });
     } catch (err) {
       console.error('[intro12/progress]', err.message);
+      res.status(500).json({ ok: false, message: '서버 오류' });
+    }
+  });
+
+  // 책 이름 → 권·화·제목. 묶음 책(intro12_vol*.html)에 담긴 차례와 책 자료의 제목을 그대로 읽는다
+  let catalog = null;
+  function books() {
+    if (catalog) return catalog;
+    const dir = path.join(__dirname, 'public', 'creative-book'), map = {};
+    for (let vol = 1; fs.existsSync(path.join(dir, `intro12_vol${vol}.html`)); vol++) {
+      const ids = [...fs.readFileSync(path.join(dir, `intro12_vol${vol}.html`), 'utf8').matchAll(/intro12\/([a-z]+\d{2})\.js/g)].map(m => m[1]).filter(id => id !== 'intro12');
+      ids.forEach((id, i) => {
+        const t = fs.readFileSync(path.join(dir, 'intro12', id + '.js'), 'utf8').match(/title:'([^']+)'/);
+        map[id] = { vol, no: i + 1, title: t ? t[1] : id };
+      });
+    }
+    return (catalog = map);
+  }
+
+  // 관리자 데이터 화면(BRAIN창작도서입문 탭): 학생이 읽은 이야기 한 편 = 한 줄
+  // 오답률 = 틀린 횟수 ÷ (맞힌 수 + 틀린 횟수). 끝까지 읽은 책은 처음 끝냈을 때 기록 (돋보기 리포트와 같은 기준)
+  app.get('/api/admin/intro12/list', requireAdminLogin, async (req, res) => {
+    try {
+      const f = await getAdminAcademyFilter(req);
+      if (f === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+      const text = k => (typeof req.query[k] === 'string' ? req.query[k].trim().toLowerCase() : '');
+      const has = (v, k) => String(v || '').toLowerCase().includes(text(k));
+      const pick = 'grade name academyName';
+      let users, docs;
+      if (f) {
+        users = await User.find({ academyName: f.academyName, deleted: { $ne: true } }).select(pick).lean();
+        docs = await Progress.find({ _id: { $in: users.map(u => u._id) } }).lean();
+      } else {
+        docs = await Progress.find({}).lean();
+        users = await User.find({ _id: { $in: docs.map(d => d._id) }, deleted: { $ne: true } }).select(pick).lean();
+      }
+      const by = new Map(users.map(u => [String(u._id), u])), cat = books(), rows = [];
+      const SIZE = [6, 5, 5, 4, 3]; // 본문 문제, 빈칸, 낱말 찾기, 순서, 줄거리의 문항 수 (72편 모두 같다)
+      const rate = (right, miss) => (right + miss ? 100 - Math.floor(right / (right + miss) * 100) : null);
+      for (const d of docs) {
+        const u = by.get(String(d._id));
+        if (!u || !has(u.name, 'search') || !has(u.grade, 'grade') || (!f && !has(u.academyName, 'academy'))) continue;
+        for (const [id, r] of Object.entries(d.books || {})) {
+          if (!cat[id]) continue;
+          const done = r.n > 0, v = done && r.first ? r.first : r, miss = [(v.w || []).reduce((a, b) => a + b, 0)], right = [v === r.first ? 6 : r.p || 0];
+          for (let k = 1; k <= 4; k++) {
+            const on = v.e && (done || (r.g || []).includes(k));
+            right.push(on ? SIZE[k] : null); miss.push(on ? v.e[k - 1] || 0 : null);
+          }
+          if (!done && !right[0] && !miss[0]) continue; // 열어 보기만 한 책
+          const sum = a => a.reduce((x, y) => x + (y || 0), 0);
+          rows.push({
+            grade: u.grade, name: u.name, academyName: u.academyName || '', book: id, ...cat[id],
+            rates: right.map((n, i) => (n == null ? null : rate(n, miss[i]))), miss, total: rate(sum(right), sum(miss)), wrong: sum(miss),
+            time: sum(v.t || []), done, p: r.p || 0, g: (r.g || []).length, at: v.at || r.at
+          });
+        }
+      }
+      const dir = req.query.dir === 'asc' ? 1 : -1, ko = k => (a, b) => String(a[k]).localeCompare(String(b[k]), 'ko');
+      const sorts = {
+        date: (a, b) => new Date(a.at) - new Date(b.at), grade: ko('grade'), name: ko('name'), academy: ko('academyName'),
+        vol: (a, b) => a.vol - b.vol || a.no - b.no, total: (a, b) => (a.total ?? -1) - (b.total ?? -1)
+      };
+      const by1 = sorts[req.query.sort] || sorts.date;
+      rows.sort((a, b) => dir * by1(a, b) || new Date(b.at) - new Date(a.at));
+      const off = int(req.query.offset, 1e6), lim = int(req.query.limit, 200) || 10;
+      res.set('Cache-Control', 'no-store').json({ ok: true, total: rows.length, items: rows.slice(off, off + lim) });
+    } catch (err) {
+      console.error('[intro12/list]', err.message);
       res.status(500).json({ ok: false, message: '서버 오류' });
     }
   });
