@@ -2059,7 +2059,24 @@
       document.body.appendChild(bar);
       document.body.appendChild(container);
 
-      setTimeout(function(){ window.print(); }, 300);
+      // 📄 만점 등 오답이 없는 결과: 마지막 문구만 다음 장으로 넘어가지 않게 한 장에 맞춤
+      // (A4 한 장 약 1047px 중 여유를 두고 980px 이하로. 오답이 이어지는 긴 결과는 그대로)
+      function fitOnePage() {
+        const body = container.querySelector('.pdf-body');
+        if (!body) return;
+        body.style.zoom = ''; body.style.width = '';
+        const h = body.getBoundingClientRect().height;
+        if (h <= 980 || h > 1200) return;
+        for (let z = 0.865; z >= 0.74; z -= 0.01) {
+          body.style.zoom = z;
+          body.style.width = (820 * 0.875 / z) + 'px'; // 좌우 폭은 그대로 유지
+          if (body.getBoundingClientRect().height <= 980) break;
+        }
+      }
+      window.addEventListener('beforeprint', fitOnePage);
+      fitOnePage();
+
+      setTimeout(function(){ fitOnePage(); window.print(); }, 300);
     }
 
     async function downloadPdf() {
