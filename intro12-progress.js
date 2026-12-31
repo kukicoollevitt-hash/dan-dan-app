@@ -1,0 +1,103 @@
+// 입문(초1~2) 창작도서 읽기 기록: 이어 읽기, 책장의 '참 잘했어요' 표시, 선생님이 보는 기록
+// 학생 한 명 = 문서 한 개. _id가 학생 계정 번호라서 학년이 오르거나 이름을 고쳐도 기록이 그대로 이어진다.
+// books[책] = { p:맞힌 장면 수(0~6), w:[장면마다 틀린 횟수], t:[장면마다 걸린 초], g:[끝낸 놀이 1~4],
+//              e:[놀이마다 틀린 횟수], m:[놀이마다 틀린 것의 번호들](intro12.js의 miss 참고),
+//              c:이번 읽기를 끝냈는지, n:끝까지 읽은 횟수, first:{at,w,t,e,m} 처음 끝냈을 때 기록, at:마지막 저장 }
+module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter }) => {
+  const Progress = mongoose.model('Intro12Progress', new mongoose.Schema({
+    _id: mongoose.Schema.Types.ObjectId,
+    books: { type: mongoose.Schema.Types.Mixed, default: {} },
+    at: Date
+  }, { versionKey: false, minimize: false, autoCreate: false, autoIndex: false }));
+
+  const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  const six = (a, max) => Array.from({ length: 6 }, (_, i) => int(Array.isArray(a) ? a[i] : 0, max));
+
+  // 화면에 보이는 학생(학년+이름)을 찾고, 없으면 로그인한 학생으로 본다 (다른 학습 저장과 같은 방식)
+  async function studentId(req, src) {
+    const grade = typeof src.grade === 'string' ? src.grade.trim() : '', name = typeof src.name === 'string' ? src.name.trim() : '';
+    if (grade && name) {
+      const u = await User.findOne({ grade, name, deleted: { $ne: true } }).select('_id').lean();
+      return u ? u._id : null;
+    }
+    const s = req.session && req.session.user;
+    return s && s._id ? new mongoose.Types.ObjectId(String(s._id)) : null;
+  }
+
+  app.get('/api/intro12/my', async (req, res) => {
+    try {
+      const id = await studentId(req, req.query);
+      if (!id) return res.status(404).json({ ok: false, message: '학생을 찾을 수 없습니다.' });
+      const d = await Progress.findById(id).lean();
+      res.set('Cache-Control', 'no-store').json({ ok: true, books: (d && d.books) || {} });
+    } catch (err) {
+      console.error('[intro12/my]', err.message);
+      res.status(500).json({ ok: false, message: '서버 오류' });
+    }
+  });
+
+  // 같은 학생의 저장이 겹쳐 오면 온 차례대로 하나씩 처리한다 (늦게 온 옛 기록이 새 기록을 덮지 않게)
+  const waiting = new Map();
+  const inTurn = (key, fn) => {
+    const run = (waiting.get(key) || Promise.resolve()).then(fn, fn);
+    waiting.set(key, run);
+    const done = () => { if (waiting.get(key) === run) waiting.delete(key); };
+    run.then(done, done);
+    return run;
+  };
+
+  app.post('/api/intro12/save', async (req, res) => {
+    try {
+      const b = req.body || {}, book = String(b.book || '');
+      if (!/^[a-z]{3,12}\d{2}$/.test(book)) return res.status(400).json({ ok: false, message: '책 정보가 올바르지 않습니다.' });
+      const id = await studentId(req, b);
+      if (!id) return res.status(404).json({ ok: false, message: '학생을 찾을 수 없습니다.' });
+      const saved = await inTurn(String(id), async () => {
+        const d = await Progress.findById(id).select('books.' + book).lean();
+        const old = (d && d.books && d.books[book]) || {}, now = new Date();
+        // 다른 기기에서 더 많이 읽었으면 그 기록을 지킨다 ('처음부터 다시 읽기'는 fresh로 온다)
+        if (!b.fresh && int(b.p, 6) < (old.p || 0)) return old;
+        const next = { p: int(b.p, 6), w: six(b.w, 99), t: six(b.t, 3600), g: [1, 2, 3, 4].filter(k => (Array.isArray(b.g) && b.g.includes(k)) || (!b.fresh && (old.g || []).includes(k))), n: old.n || 0, at: now };
+        const e = Array.isArray(b.e) ? b.e : b.fresh ? null : old.e;
+        if (e) next.e = [0, 1, 2, 3].map(i => int(e[i], 99));
+        const m = Array.isArray(b.m) ? b.m : b.fresh ? null : old.m;
+        if (m) next.m = [0, 1, 2, 3].map(i => Array.isArray(m[i]) ? [...new Set(m[i].slice(0, 20).map(v => int(v, 624)))] : []);
+        next.c = next.p === 6 && next.g.length === 4;
+        if (old.first) next.first = old.first;
+        // 틀린 것(m)을 남기기 전에 읽은 책은 다시 끝까지 읽으면 그 기록으로 바꾼다
+        if (next.c && !old.c) { next.n++; if (!next.first || !next.first.m) next.first = { at: now, w: next.w, t: next.t, ...(next.e && { e: next.e }), ...(next.m && { m: next.m }) }; }
+        await Progress.updateOne({ _id: id }, { $set: { ['books.' + book]: next, at: now } }, { upsert: true });
+        return next;
+      });
+      res.json({ ok: true, book: saved });
+    } catch (err) {
+      console.error('[intro12/save]', err.message);
+      res.status(500).json({ ok: false, message: '서버 오류' });
+    }
+  });
+
+  // 선생님용: 우리 센터의 초1·초2는 모두, 다른 학년은 읽은 기록이 있는 학생만
+  app.get('/api/admin/intro12/progress', requireAdminLogin, async (req, res) => {
+    try {
+      const f = await getAdminAcademyFilter(req);
+      if (f === undefined) return res.status(403).json({ ok: false, message: '권한 없음' });
+      const pick = 'grade name academyName status';
+      let users, docs;
+      if (f) {
+        users = await User.find({ academyName: f.academyName, deleted: { $ne: true } }).select(pick).lean();
+        docs = await Progress.find({ _id: { $in: users.map(u => u._id) } }).lean();
+      } else { // 본사: 기록이 있는 학생을 최근 순서로
+        docs = await Progress.find({}).sort({ at: -1 }).limit(500).lean();
+        users = await User.find({ _id: { $in: docs.map(d => d._id) }, deleted: { $ne: true } }).select(pick).lean();
+      }
+      const by = new Map(docs.map(d => [String(d._id), d]));
+      const students = users.map(u => ({ grade: u.grade, name: u.name, academyName: u.academyName, on: u.status === 'approved', d: by.get(String(u._id)) }))
+        .filter(s => s.d || (s.on && /^초[12]$/.test(s.grade || '')))
+        .map(({ d, on, ...s }) => ({ ...s, at: d ? d.at : null, books: d ? d.books : {} }));
+      res.set('Cache-Control', 'no-store').json({ ok: true, all: !f, students });
+    } catch (err) {
+      console.error('[intro12/progress]', err.message);
+      res.status(500).json({ ok: false, message: '서버 오류' });
+    }
+  });
+};
