@@ -1661,10 +1661,10 @@
           const old = li.querySelector('.remed-result');
           if (old) old.remove();
           if (selected === p.answer) {
-            li.insertAdjacentHTML('beforeend', '<div class="remed-result" style="margin-top:3px; color:#157347; font-size:12px;">정답입니다 ✅ <span style="color:#555;">| ' + (p.explanation || '') + '</span></div>');
+            li.insertAdjacentHTML('beforeend', '<div class="remed-result" style="margin-top:3px; color:#157347; font-size:12px;">정답입니다 ✅ <span style="color:#555;">| ' + (p.explanation || p.explain || '') + '</span></div>');
           } else {
             const correctText = p.options[p.answer];
-            li.insertAdjacentHTML('beforeend', `<div class="remed-result" style="margin-top:3px; color:#b3261e; font-size:12px;">틀렸어요 ❌ 정답: ${correctText} <span style="color:#555;">| ${p.explanation || ''}</span></div>`);
+            li.insertAdjacentHTML('beforeend', `<div class="remed-result" style="margin-top:3px; color:#b3261e; font-size:12px;">틀렸어요 ❌ 정답: ${correctText} <span style="color:#555;">| ${p.explanation || p.explain || ''}</span></div>`);
           }
         });
       }
@@ -1680,6 +1680,19 @@
     window.openRemedial = openRemedial;
     window.gradeRemedial = gradeRemedial;
     window.resetRemedial = resetRemedial;
+
+    // 🔧 브레인딥: 단원 파일마다 다른 옛 보완학습 함수(맞힌 영역 숨김·해설 없음) 대신 이 공용 함수를 쓴다(2026-12-31)
+    if (/\/deep_[a-z]+\d*_\d\d\.html/.test(location.pathname)) {
+      // 단원 파일의 같은 이름 함수가 이 이름들을 덮어쓰므로, 지금 시점의 공용 함수를 따로 붙잡아 둔다
+      const commonRemedial = [openRemedial, gradeRemedial, resetRemedial];
+      const useCommonRemedial = function () {
+        window.openRemedial = commonRemedial[0];
+        window.gradeRemedial = commonRemedial[1];
+        window.resetRemedial = commonRemedial[2];
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', useCommonRemedial);
+      else useCommonRemedial();
+    }
 
     /* ===== 전역 리포트 상태 ===== */
     // window 객체로 선언하여 개별 페이지에서 덮어쓸 수 있도록 함
