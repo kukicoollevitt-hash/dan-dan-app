@@ -383,7 +383,7 @@ async function buildBack(no,box){
   const f=document.createElement('div');f.className='pg p-play';box.append(f);
   f.innerHTML=`<div class="band"><h2>내가 좋아한 이야기</h2><p>가장 재미있었던 이야기를 그림으로 그려 봐요.</p></div><div class="in"><div class="f-n">책 이름<span></span></div><div class="f-d"></div><p class="x-h">왜 이 이야기가 좋았나요?</p><div class="x-w" style="height:44px"></div><div class="x-w"></div></div><div class="foot"><span>입문 창작도서 ${no}권</span><span>${++pageNo}</span></div>`;
   const d=document.createElement('div');d.className='pg p-back';box.append(d);
-  d.innerHTML=`<p class="n">혼자 읽고 노는</p><h2>입문 창작도서 ${no}권</h2><p class="m">브레인문해력</p>`;
+  d.innerHTML=`<p class="n">교과기반독서</p><h2>입문 창작도서 ${no}권</h2><p class="m">브레인문해력</p>`;
   const cv=(w,h,c)=>{const e=document.createElement('canvas');e.width=w*2;e.height=h*2;e.style.width=w+'px';e.style.height=h+'px';e.className=c;d.append(e);const g=e.getContext('2d');g.scale(2,2);return g};
   const i=await load(WHALE);let g=cv(400,400,'whale');
   g.fillStyle='#fffefa';g.beginPath();g.arc(200,200,200,0,7);g.fill();
