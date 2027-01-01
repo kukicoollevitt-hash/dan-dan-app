@@ -226,6 +226,7 @@
   .q-opts li { display: flex; gap: 1.6mm; margin-bottom: 1.3mm; }
   .q-opts .mark { flex-shrink: 0; }
 
+  .p-box p .pn{display:inline-block;min-width:4mm;margin-right:1.2mm;text-align:center;text-indent:0;border:0.3mm solid #8a8a8a;border-radius:1mm;font-size:.82em;line-height:1.35;color:#333;}
   /* 교사용 정답·해설 */
   .q-answer {
     border: 1px dashed #059669;
@@ -431,19 +432,21 @@
     const levelKo = isKlc ? '경시대회' : (level === 'mid' ? '핏' : (level === 'elem34' ? '온' : '업')); // 브랜드 등급명 (온=초1~4, 업=초5~6, 핏=중등)
     // 🏆 경시대회 구분(초등/중등)·분기·월 (examParam과 데이터에서 동적 산출)
     const klcDiv   = (examParam.indexOf('mid') >= 0 || d.grade === 'mid') ? '중등' : '초등';
+    const klcPre   = isKlc && /_pre$/.test(examParam);             // 1월 예비 경시대회
     const klcQ     = d.quarter || 1;
-    const klcMonth = ({1:'3월', 2:'6월', 3:'9월', 4:'12월'})[klcQ] || '3월';
+    const klcMonth = klcPre ? '1월' : (({1:'3월', 2:'6월', 3:'9월', 4:'12월'})[klcQ] || '3월');
+    const klcQLbl  = klcPre ? '예비' : `${klcQ}분기`;
     const docKo = isExplain ? '해설지' : isTeacher ? '시험지(교사용)' : '시험지(학생용)';
-    document.title = isKlc ? `KLC경시대회_2027_${klcDiv}_${klcQ}분기_${docKo}` : `BRAIN월말_${levelKo}_${round}회차_${docKo}`;
+    document.title = isKlc ? `KLC경시대회_2027_${klcDiv}_${klcQLbl}_${docKo}` : `BRAIN월말_${levelKo}_${round}회차_${docKo}`;
     document.getElementById('tbTitle').textContent = `${d.title} · ${docKo}`;
     // 🏆 경시대회/월말 공통 라벨 (KLC는 회차 대신 초등/중등·분기(월) 표기)
     const SERIES_LABEL = isKlc ? '✦ 전국 교과문해력 경시대회' : '✦ BRAIN 월말 모의고사';
-    const HEAD_TITLE   = isKlc ? `2027 전국 교과문해력 경시대회 · ${klcDiv} ${klcQ}분기(${klcMonth})` : `${levelKo} 문해 모의고사 · ${round}회차`;
-    const ROUND_TAG    = isKlc ? `${klcQ}분기` : `제${round}회`;
+    const HEAD_TITLE   = isKlc ? `2027 전국 교과문해력 경시대회 · ${klcDiv} ${klcQLbl}(${klcMonth})` : `${levelKo} 문해 모의고사 · ${round}회차`;
+    const ROUND_TAG    = isKlc ? klcQLbl : `제${round}회`;
     const COVER_TITLE  = isKlc ? '브레인 <span class="cover-lv">전국 교과문해력</span> 경시대회' : `브레인 <span class="cover-lv">${levelKo}</span> 문해 모의고사`;
-    const COVER_ROUND  = isKlc ? `2027학년 ${klcDiv} ${klcMonth}` : `제 ${round} 회차`;
-    const FOOT_LABEL   = isKlc ? `전국 교과문해력 경시대회 · 2027 ${klcDiv} ${klcQ}분기` : `브레인 월말 문해 모의고사 ${round}회차`;
-    const OMR_SUB      = isKlc ? `전국 교과문해력 경시대회 · ${klcDiv} ${klcQ}분기 · ${d.totalQuestions}문항` : `브레인 ${levelKo} 문해 모의고사 · 제${round}회 · ${d.totalQuestions}문항`;
+    const COVER_ROUND  = isKlc ? `2027학년 ${klcDiv} ${klcPre ? '예비 ' : ''}${klcMonth}` : `제 ${round} 회차`;
+    const FOOT_LABEL   = isKlc ? `전국 교과문해력 경시대회 · 2027 ${klcDiv} ${klcQLbl}` : `브레인 월말 문해 모의고사 ${round}회차`;
+    const OMR_SUB      = isKlc ? `전국 교과문해력 경시대회 · ${klcDiv} ${klcQLbl} · ${d.totalQuestions}문항` : `브레인 ${levelKo} 문해 모의고사 · 제${round}회 · ${d.totalQuestions}문항`;
     const PAGE_FOOT    = isKlc ? '교과문해력경시대회' : `${levelKo}문해모의고사`;
 
     const sheet = document.getElementById('sheet');
@@ -553,7 +556,7 @@
       /* [n~m] 안내 + 지문 첫 문단은 한 묶음으로 배치 (안내문만 칼럼 끝에 남는 고아 방지) */
       const range = el('div', 'p-range', `[${first}~${last}] 다음 글을 읽고 물음에 답하시오.`);
       let box = el('div', 'p-box', `<div class="p-subject">${p.subject} · ${p.title}</div>`);
-      const paras = p.text.map(t => el('p', '', t));
+      const paras = p.text.map((t, i) => el('p', '', (isKlc && showAnswers ? `<b class="pn">${i + 1}</b>` : '') + t));   // 경시대회 해설지·교사용에는 문단 번호
 
       curCol().appendChild(range);
       curCol().appendChild(box);

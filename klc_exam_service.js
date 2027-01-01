@@ -8,6 +8,7 @@ const mongoose = require('mongoose');
 // 📅 응시 기간(한국 시간, 시작일 0시 ~ 마지막 날 24시). 비워 두면 '준비 중'으로 잠긴다.
 //    예) 1: { from: '2027-03-15', to: '2027-03-31' }
 const KLC_PERIODS = {
+  0: { from: '2027-01-25', to: '2027-01-31' },   // 1월 예비 경시대회
   1: { from: '', to: '' },   // 3월
   2: { from: '', to: '' },   // 6월
   3: { from: '', to: '' },   // 9월
@@ -20,11 +21,12 @@ const DIVISION_GRADES = {
 };
 const REVIEWERS = [{ grade: '초3', name: '김윤슬' }]; // 본사 시험 계정: 기간·학년·횟수 제한 없음, 순위에서 제외
 
-const KEY_RE = /^klc_(mid_)?2027_q([1-4])$/;
-const parseKey = (k) => { const m = KEY_RE.exec(String(k || '').trim()); return m ? { key: m[0], division: m[1] ? 'mid' : 'elem', quarter: +m[2] } : null; };
+const KEY_RE = /^klc_(mid_)?2027_(?:q([1-4])|pre)$/;
+const parseKey = (k) => { const m = KEY_RE.exec(String(k || '').trim()); return m ? { key: m[0], division: m[1] ? 'mid' : 'elem', quarter: m[2] ? +m[2] : 0 } : null; };
 const isReviewer = (u) => !!u && REVIEWERS.some(r => r.grade === u.grade && r.name === u.name);
 const gradeOk = (u, k) => !!u && DIVISION_GRADES[k.division].includes(u.grade);
 const isAdmin = (req) => !!(req.session && (req.session.admin || req.session.viewingBranch));
+const isSuper = (req) => !!(req.session && req.session.admin && req.session.admin.isSuper);   // 본사. 센터 관리자는 기간 전 시험지를 볼 수 없다
 const sessionUser = (req) => (req.session && req.session.user && req.session.user._id) ? req.session.user : null;
 
 function periodState(quarter, now = Date.now(), periods = KLC_PERIODS) {
@@ -73,7 +75,7 @@ const schema = new mongoose.Schema({
   grade:        { type: String, required: true },
   academyName:  { type: String, default: '', index: true },
   examKey:      { type: String, required: true, index: true }, // 예: 'klc_2027_q1'
-  quarter:      { type: Number, default: 1 },                  // 1~4 (3·6·9·12월)
+  quarter:      { type: Number, default: 1 },                  // 1~4 (3·6·9·12월), 0 = 예비(1월)
   round:        { type: Number, default: 1 },
   totalScore:   { type: Number, default: 0, index: true },
   correctCount: { type: Number, default: 0 },
@@ -107,12 +109,12 @@ function dataGate() {
       const exam = loadExam(k.key);
       const send = (d) => res.send('window.MONTHLY_EXAM_DATA = ' + JSON.stringify(d) + ';');
       const u = sessionUser(req);
-      if (isAdmin(req) && !u) return send(exam);
+      const st = periodState(k.quarter).state, started = st !== 'unset' && st !== 'before';
+      if (isAdmin(req) && !u && (started || isSuper(req))) return send(exam);
       const done = u ? await getModel().exists({ userId: u._id, examKey: k.key }) : null;
       if (done) return send(exam);
-      const st = periodState(k.quarter).state;
       if (st === 'open' || st === 'grace' || isReviewer(u)) return send(stripAnswers(exam));
-      if (isAdmin(req)) return send(exam);
+      if (isAdmin(req) && (started || isSuper(req))) return send(exam);
       return res.send('window.KLC_DENIED = ' + JSON.stringify(periodState(k.quarter)) + ';');
     } catch (err) {
       console.error('[klc dataGate]', err);
@@ -139,13 +141,13 @@ function registerRoutes(app, { User }) {
       const rows = ident ? await KlcResult.find({ userId: ident._id }).select('examKey totalScore').lean() : [];
       const done = Object.fromEntries(rows.map(r => [r.examKey, r.totalScore]));
       const reviewer = isReviewer(ident), exams = {};
-      for (const d of ['elem', 'mid']) for (const q of [1, 2, 3, 4]) {
-        const key = `klc_${d === 'mid' ? 'mid_' : ''}2027_q${q}`, p = periodState(q);
+      for (const d of ['elem', 'mid']) for (const q of [0, 1, 2, 3, 4]) {
+        const key = `klc_${d === 'mid' ? 'mid_' : ''}2027_${q ? 'q' + q : 'pre'}`, p = periodState(q);
         const eligible = reviewer || gradeOk(ident, { division: d });
         exams[key] = { ...p, done: key in done, eligible, canStart: eligible && (reviewer || (p.state === 'open' && !(key in done))) };
       }
       res.set('Cache-Control', 'no-store');
-      return res.json({ ok: true, reviewer, exams });
+      return res.json({ ok: true, reviewer, hq: isSuper(req), exams });
     } catch (err) { console.error('[GET /api/klc/status]', err); return res.status(500).json({ ok: false, error: 'server_error' }); }
   });
 

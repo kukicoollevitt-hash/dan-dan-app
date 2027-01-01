@@ -276,6 +276,16 @@
       margin-bottom: 14px; text-indent: 0.5em;
     }
     .passage-text b { color: var(--brand); font-weight: 700; }
+    /* 채점 뒤: 문단 번호와 해설의 근거 문단 강조 */
+    body.graded .passage-text p.pn-first::before {
+      content: attr(data-pn); display: inline-block; min-width: 20px; height: 20px; line-height: 20px;
+      margin-right: 7px; padding: 0 4px; box-sizing: border-box; border-radius: 6px; text-indent: 0; text-align: center;
+      background: #ece7df; color: #6b5f4f; font-size: 12px; font-weight: 800; vertical-align: 2px; user-select: none;
+    }
+    .passage-text p { transition: background .25s, box-shadow .25s; }
+    body.graded .passage-text p.ev { background: #fff3c9; box-shadow: 0 0 0 6px #fff3c9, -10px 0 0 0 #e0962a; border-radius: 2px; }
+    body.graded .passage-text p.ev.pn-first::before { background: #e0962a; color: #fff; }
+    .ev-ref { background: none; border: none; padding: 0; font: inherit; font-weight: 800; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .passage-text .hl-y { background: var(--hl-y); padding: 1px 2px; border-radius: 2px; }
     .passage-text .hl-p { background: var(--hl-p); padding: 1px 2px; border-radius: 2px; }
     .passage-text .hl-b { background: var(--hl-b); padding: 1px 2px; border-radius: 2px; }
@@ -1230,11 +1240,50 @@
       if (highlights[currentPassageIdx]) {
         host.innerHTML = highlights[currentPassageIdx];
       } else {
-        host.innerHTML = p.text.map(par => `<p>${par}</p>`).join('');
+        host.innerHTML = p.text.map((par, i) => `<p data-pn="${i + 1}">${par}</p>`).join('');
       }
+      numberParagraphs();
+      showEvidence([]);
       attachHighlightHandlers();
       // 좌측 pane 스크롤 리셋
       document.querySelector('.pane-left').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ========= 문단 번호 · 해설 근거 문단 강조 (채점 뒤) ========= */
+    // 형광펜이 문단을 걸치면 <p>가 쪼개지므로, 순서가 아니라 data-pn으로 같은 문단을 찾는다
+    function numberParagraphs() {
+      const seen = {};
+      document.querySelectorAll('#passageText p[data-pn]').forEach(el => {
+        const n = el.dataset.pn;
+        el.classList.toggle('pn-first', !seen[n] && el.textContent.trim() !== '');
+        if (el.textContent.trim() !== '') seen[n] = true;
+      });
+    }
+    const EV_RE = /(\d+(?:\s*[,·~]\s*\d+)*)문단/g;   // 2문단 · (2, 3문단) · 4·6문단 · 2~4문단
+    function evNumbers(ref) {
+      const out = [];
+      ref.split(/[,·]/).forEach(part => {
+        const [a, b] = part.split('~').map(Number);
+        for (let n = a; n <= (b || a); n++) out.push(n);
+      });
+      return out;
+    }
+    const evOf = (html) => [...new Set([...String(html || '').matchAll(EV_RE)].flatMap(m => evNumbers(m[1])))];
+    const evLinks = (html) => String(html || '').replace(EV_RE, (m, r) => `<button type="button" class="ev-ref" onclick="showEvidence([${evNumbers(r)}], true)">${m}</button>`);
+    let evOpenNo = null;   // 지금 근거를 보여 주고 있는 문항
+    function showEvidence(nums, jump) {
+      const host = document.getElementById('passageText');
+      host.querySelectorAll('p.ev').forEach(el => el.classList.remove('ev'));
+      if (!graded || !nums.length) return;
+      const hit = [...host.querySelectorAll('p[data-pn]')].filter(el => nums.includes(+el.dataset.pn));
+      hit.forEach(el => el.classList.add('ev'));
+      if (!hit[0]) return;
+      const pane = document.querySelector('.pane-left');
+      if (pane.scrollHeight > pane.clientHeight + 4 && getComputedStyle(pane).overflowY !== 'visible') {
+        pane.scrollTo({ top: pane.scrollTop + hit[0].getBoundingClientRect().top - pane.getBoundingClientRect().top - 60, behavior: 'smooth' });
+      }
+      const r = pane.getBoundingClientRect();
+      if (jump && (r.bottom < 120 || r.top > innerHeight - 120)) hit[0].scrollIntoView({ behavior: 'smooth', block: 'center' });   // 지문이 문제 위에 쌓이는 좁은 화면
     }
 
     /* ========= 문제 렌더 ========= */
@@ -1346,9 +1395,9 @@
         <button class="explain-toggle" onclick="toggleExplain(${q.no})">해설 보기 ▾</button>
         <div class="explain-box" id="explain-${q.no}">
           <h5>정답 근거</h5>
-          <p>${q.correct}</p>
+          <p>${evLinks(q.correct)}</p>
           <h5>오답 풀이</h5>
-          <p>${q.wrong}</p>
+          <p>${evLinks(q.wrong)}</p>
         </div>
       `;
 
@@ -1982,6 +2031,12 @@
       const btn = box.previousElementSibling;
       box.classList.toggle('open');
       btn.textContent = box.classList.contains('open') ? '해설 닫기 ▴' : '해설 보기 ▾';
+      if (box.classList.contains('open')) {
+        const q = EXAM.passages.flatMap(p => p.questions).find(x => x.no === no);
+        const ev = evOf(q.correct);
+        evOpenNo = no;
+        showEvidence(ev.length ? ev : evOf(q.wrong));
+      } else if (evOpenNo === no) { evOpenNo = null; showEvidence([]); }
     }
 
     function closeResult() {
