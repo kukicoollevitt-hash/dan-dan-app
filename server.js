@@ -51240,6 +51240,9 @@ app.get("/api/creative-quiz/result", async (req, res) => {
 // ===== 입문(초1~2) 창작도서 읽기 기록 API (intro12-progress.js) =====
 require('./intro12-progress')(app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter, blobStore, openai, cron });
 
+// ===== BRAIN수해력 진행 기록 API (suhae-progress.js) =====
+require('./suhae-progress')(app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter });
+
 // ===== 📷 워크북 OCR 공용 비전 호출 (Claude 우선, OpenAI 폴백) =====
 // GPT-4o는 한글 손글씨를 문맥으로 재구성(각색)하는 문제가 있어 Claude로 전환 (2026-08-30)
 async function workbookVisionOcr({ systemPrompt, userText, dataUrl, maxTokens }) {

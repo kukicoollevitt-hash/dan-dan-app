@@ -35,6 +35,7 @@
   .i12-table th:nth-child(16), .i12-table td:nth-child(16) { right: 108px; }
   .i12-table td:nth-child(n+16) { background: #fff; }
   .i12-table tbody tr:hover td:nth-child(n+16) { background: #f0fdfa; }
+  .suhae-table th:nth-child(16), .suhae-table td:nth-child(16) { position: static; }
   .empty { padding: 40px; text-align: center; color: #94a3b8; font-size: 14px; }
   .more-bar { text-align: center; padding: 14px 0 0; }
   .more-btn { padding: 9px 24px; background: #fff; border: 2px solid #0d9488; color: #0d9488; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; }
@@ -110,6 +111,7 @@
     <button class="tab-btn" data-tab="intro12">🐣 BRAIN창작도서입문 <span class="badge-count" id="tabIntro12Count">0</span></button>
     <button class="tab-btn" data-tab="mock">📊 BRAIN모고 <span class="badge-count" id="tabMockCount">0</span></button>
     <button class="tab-btn" data-tab="grammar">🧭 BRAIN문법 <span class="badge-count" id="tabGrammarCount">0</span></button>
+    <button class="tab-btn" data-tab="suhae" style="display:none;">🔍 BRAIN수해력 <span class="badge-count" id="tabSuhaeCount">0</span></button>
     <button class="tab-btn" data-tab="seosul">📚 BRAIN서술형 <span class="badge-count" id="tabSeosulCount">0</span></button>
   </div>
   <!-- 비평 섹션 -->
@@ -424,6 +426,60 @@
     </div>
     <div class="info-line" id="wr100Info"></div>
     <div class="more-bar"><button class="more-btn" id="wr100MoreBtn" style="display:none;">더보기 (+10)</button></div>
+  </div>
+
+  <!-- 수해력 섹션: 기록이 있는 센터와 본사에만 탭이 보인다 -->
+  <div class="section" id="sectionSuhae">
+    <h2 class="section-title">
+      🔍 BRAIN수해력 (수해력 명탐정) 의뢰서별 결과
+      <span class="count" id="suhaeCount">0건</span>
+    </h2>
+    <div class="filter-row">
+      <input type="text" id="suhaeSearchName" placeholder="👤 이름 검색" />
+      <input type="text" id="suhaeGrade" placeholder="🎓 학년 검색 (예: 초3)" />
+      <input type="text" id="suhaeAcademy" placeholder="🏫 센터 검색" />
+      <select id="suhaeSort">
+        <option value="date-desc">최근 순</option>
+        <option value="date-asc">오래된 순</option>
+        <option value="case-asc">레벨·의뢰서 순</option>
+        <option value="acc-asc">정답률 낮은 순</option>
+        <option value="acc-desc">정답률 높은 순</option>
+        <option value="score-asc">보고서 점수 낮은 순</option>
+        <option value="grade-asc">학년 오름차순</option>
+        <option value="name-asc">이름 가나다순</option>
+      </select>
+      <button class="reset-btn" onclick="resetSuhaeFilter()">초기화</button>
+    </div>
+    <div class="table-wrap" style="overflow-x:auto;">
+      <table class="i12-table suhae-table" style="min-width:1336px;table-layout:fixed;">
+        <thead>
+          <tr>
+            <th style="width:34px;">#</th>
+            <th data-sort-section="suhae" data-sort="grade" style="width:50px;">학년</th>
+            <th data-sort-section="suhae" data-sort="name" style="width:78px;">학생명</th>
+            <th data-sort-section="suhae" data-sort="academy" style="width:112px;">센터</th>
+            <th data-sort-section="suhae" data-sort="case" style="width:48px;text-align:center;">레벨</th>
+            <th style="width:54px;text-align:center;">의뢰서</th>
+            <th style="width:210px;">제목</th>
+            <th style="width:58px;text-align:center;">빈칸<br>정답률</th>
+            <th style="width:66px;text-align:center;">중심내용<br>정답률</th>
+            <th style="width:58px;text-align:center;">5문항<br>정답률</th>
+            <th data-sort-section="suhae" data-sort="score" style="width:58px;text-align:center;">보고서<br>점수</th>
+            <th data-sort-section="suhae" data-sort="acc" style="width:62px;text-align:center;">전체<br>정답률</th>
+            <th style="width:104px;text-align:center;">결과</th>
+            <th style="width:56px;text-align:center;">푼 횟수</th>
+            <th style="width:76px;text-align:center;">읽은 시간</th>
+            <th data-sort-section="suhae" data-sort="date" style="width:124px;">날짜</th>
+            <th style="width:88px;">리포트</th>
+          </tr>
+        </thead>
+        <tbody id="suhaeTbody">
+          <tr><td colspan="17" class="empty">불러오는 중…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="info-line" id="suhaeInfo"></div>
+    <div class="more-bar"><button class="more-btn" id="suhaeMoreBtn" style="display:none;">더보기 (+10)</button></div>
   </div>
 
   <!-- 창작도서입문 섹션 -->
@@ -1402,7 +1458,7 @@
   function switchTab(t) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    const _secMap = { crit: 'sectionCrit', kh: 'sectionKh', wh: 'sectionWh', wr100: 'sectionWr100', intro12: 'sectionIntro12', mock: 'sectionMock', grammar: 'sectionGrammar', seosul: 'sectionSeosul' };
+    const _secMap = { crit: 'sectionCrit', kh: 'sectionKh', wh: 'sectionWh', wr100: 'sectionWr100', intro12: 'sectionIntro12', mock: 'sectionMock', grammar: 'sectionGrammar', seosul: 'sectionSeosul', suhae: 'sectionSuhae' };
     const targetId = _secMap[t] || 'sectionCrit';
     const target = document.getElementById(targetId);
     if (target) target.classList.add('active');
@@ -1414,7 +1470,7 @@
   try {
     const params = new URLSearchParams(location.search);
     const initialTab = params.get('tab');
-    if (['kh', 'wh', 'crit', 'wr100', 'intro12', 'mock', 'grammar', 'seosul'].includes(initialTab)) switchTab(initialTab);
+    if (['kh', 'wh', 'crit', 'wr100', 'intro12', 'mock', 'grammar', 'seosul', 'suhae'].includes(initialTab)) switchTab(initialTab);
   } catch {}
 
   // 카운트 동기화 — 섹션 count → 탭 배지
@@ -1787,6 +1843,91 @@
     $('intro12Sort').value = 'date-desc';
     state.intro12.sort = 'date'; state.intro12.dir = 'desc';
     loadIntro12(true);
+  };
+
+  // ===== 🔍 BRAIN수해력 (수해력 명탐정) 로드 =====
+  state.suhae = { sort: 'date', dir: 'desc', offset: 0, total: 0, searchTimer: null };
+  async function loadSuhae(reset) {
+    const st = state.suhae, call = st.call = (st.call || 0) + 1; // 늦게 온 옛 검색 결과가 새 결과에 섞이지 않게
+    if (reset) { st.offset = 0; $('suhaeTbody').innerHTML = ''; }
+    document.querySelectorAll('th[data-sort-section="suhae"]').forEach(th => {
+      th.classList.remove('sorted-asc', 'sorted-desc');
+      if (th.dataset.sort === st.sort) th.classList.add(st.dir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+    });
+    const params = new URLSearchParams({
+      search: $('suhaeSearchName').value.trim(),
+      grade: $('suhaeGrade').value.trim(),
+      academy: $('suhaeAcademy').value.trim(),
+      sort: st.sort, dir: st.dir, limit: PAGE_SIZE, offset: st.offset
+    });
+    try {
+      const res = await fetch(`/api/admin/suhae/list?${params}`);
+      const data = await res.json();
+      if (call !== st.call) return;
+      if (!data.ok) {
+        $('suhaeTbody').innerHTML = `<tr><td colspan="17" class="empty" style="color:#c00;">${esc(data.message || '오류')}</td></tr>`;
+        return;
+      }
+      st.total = data.total;
+      $('suhaeCount').textContent = $('tabSuhaeCount').textContent = data.total;
+      $('suhaeCount').textContent += '건';
+      $('suhaeInfo').textContent = `총 ${data.total}건 중 ${st.offset + data.items.length}건 표시`;
+      if (data.hq || data.total) document.querySelector('.tab-btn[data-tab="suhae"]').style.display = '';
+      renderSuhaeRows(data.items);
+      st.offset += data.items.length;
+      $('suhaeMoreBtn').style.display = st.offset < st.total ? 'inline-block' : 'none';
+    } catch (err) {
+      console.error(err);
+      if (call === st.call) $('suhaeTbody').innerHTML = '<tr><td colspan="17" class="empty" style="color:#c00;">네트워크 오류</td></tr>';
+    }
+  }
+  function renderSuhaeRows(items) {
+    const tbody = $('suhaeTbody'), st = state.suhae;
+    if (st.offset === 0 && items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="17" class="empty">수해력 기록이 없습니다.</td></tr>';
+      return;
+    }
+    const cut = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', none = '<span style="color:#cbd5e1">-</span>';
+    const rate = (v, unit, good) => v == null ? none : `<span style="font-weight:700;color:${v >= good ? '#0d9488' : v >= good - 20 ? '#d97706' : '#c62828'};">${v}${unit}</span>`;
+    tbody.insertAdjacentHTML('beforeend', items.map((it, idx) => `<tr>
+        <td class="num">${st.offset + idx + 1}</td>
+        <td style="white-space:nowrap;">${esc(it.grade)}</td>
+        <td style="${cut}"><b>${esc(it.name)}</b></td>
+        <td style="${cut}">${esc(it.academyName || '-')}</td>
+        <td style="text-align:center;font-weight:800;color:#b45309;">${it.lv}</td>
+        <td style="text-align:center;">${it.no}강</td>
+        <td style="${cut}" title="${esc(it.title)}">${esc(it.title)}</td>
+        ${it.rates.map(v => `<td style="text-align:center;">${rate(v, '%', 90)}</td>`).join('')}
+        <td style="text-align:center;">${rate(it.score, '점', 71)}</td>
+        <td style="text-align:center;font-weight:900;">${rate(it.acc, '%', 90)}</td>
+        <td style="text-align:center;font-size:12px;font-weight:700;line-height:1.4;">${it.done ? `<span style="color:${it.pass ? '#0d9488' : '#c62828'};">${it.pass ? '해결' : '실패'}</span>` : ''}${it.done && !it.again ? '' : `${it.done ? '<br>' : ''}<span style="color:#b45309;">${it.again ? '다시: ' : ''}${esc(it.step)}</span>`}</td>
+        <td style="text-align:center;">${it.tries ? it.tries + '번' : none}</td>
+        <td style="text-align:center;font-size:12px;color:#6b7280;white-space:nowrap;">${it.ms ? (it.ms >= 60000 ? Math.floor(it.ms / 60000) + '분 ' : '') + Math.round(it.ms / 1000) % 60 + '초' : '-'}</td>
+        <td style="font-size:12px;color:#6b7280;white-space:nowrap;">${fmtDate(it.at)}</td>
+        <td><button class="report-btn" style="white-space:nowrap;" onclick="window.open('/suhaeryeok-detective.html?teacher=1&sid=${it.sid}&lv=${it.lv}&no=${it.no}', '_blank')">📋 리포트</button></td>
+      </tr>`).join(''));
+  }
+  function bindSuhaeControls() {
+    ['suhaeSearchName', 'suhaeGrade', 'suhaeAcademy'].forEach(id => { $(id).oninput = debounce('suhae', () => loadSuhae(true)); });
+    $('suhaeSort').onchange = () => {
+      [state.suhae.sort, state.suhae.dir] = $('suhaeSort').value.split('-');
+      loadSuhae(true);
+    };
+    $('suhaeMoreBtn').onclick = () => loadSuhae(false);
+    document.querySelectorAll('th[data-sort-section="suhae"]').forEach(th => {
+      th.onclick = () => {
+        const st = state.suhae, key = th.dataset.sort;
+        if (st.sort === key) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+        else { st.sort = key; st.dir = 'desc'; }
+        loadSuhae(true);
+      };
+    });
+  }
+  window.resetSuhaeFilter = function() {
+    ['suhaeSearchName', 'suhaeGrade', 'suhaeAcademy'].forEach(id => { $(id).value = ''; });
+    $('suhaeSort').value = 'date-desc';
+    state.suhae.sort = 'date'; state.suhae.dir = 'desc';
+    loadSuhae(true);
   };
 
   // ===== 🧭 BRAIN문법 (국어 개념 원정대) 소단원 완료 로드 =====
@@ -2645,6 +2786,7 @@
   bindWhExamControls();
   bindWr100Controls();
   bindIntro12Controls();
+  bindSuhaeControls();
   bindMockControls();
   bindGrammarControls();
   bindSeosulControls();
@@ -2656,6 +2798,7 @@
   loadWhExam(true);
   loadWr100(true);
   loadIntro12(true);
+  loadSuhae(true);
   loadMock(true);
   loadGrammar(true);
   loadSeosul(true);
