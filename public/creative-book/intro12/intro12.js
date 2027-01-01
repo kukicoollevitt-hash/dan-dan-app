@@ -9,6 +9,8 @@ function sayer(B,i){
   const w=B.who[i].split(' ');let n=0;
   return t=>{if(!isSay(t))return t;const c=w[n++];let k=0;return t.replace(t[0]=='‘'?/^‘[^]*’/:/“[^”]*”/g,q=>`<span class="say s${c[k]||c[0]}">${q}</span>${k++,''}`)};
 }
+// 줄을 의미단위(|)마다 <span class="u">로 묶는다. |가 없는 책은 그대로 둔다
+const units=(B,h)=>!B.cut?h:h.split(/(<[^>]+>)/).map(x=>x[0]=='<'?x:x.split('|').map(u=>u&&`<span class="u">${u}</span>`).join(' ')).join('');
 const PARTS=['처음','가운데','끝'];
 const sums=B=>B.sum.map((q,i)=>({part:PARTS[i],...q}));
 const smooth=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
@@ -75,7 +77,7 @@ function show(id){
   document.title=B.title+' (입문)';history.scrollRestoration='manual';
   document.body.innerHTML=`<header class="cover" style="background-image:url('${src(B,B.cover[0])}');background-position:50% ${(B.cover[1]||.5)*100}%"><p>입문 창작도서</p><h1>${B.title}</h1><button class="go" id="go">책 읽기</button><button class="re" id="re" hidden>처음부터 다시 읽기</button></header>
 <main id="story">${B.scenes.map((s,i)=>`<section class="scene ${s.tone}"><img ${i?'loading="lazy" ':''}src="${src(B,s.img)}" alt="${s.alt}"${s.y!=null?` style="object-position:50% ${s.y*100}%"`:''}>
-<div class="txt"><h2><b>${i+1}</b>${s.h}</h2>${s.text.map(sayer(B,i)).map(t=>`<p>${t.replace(/\[(.+?)\]/g,(_,w)=>`<button class="word" data-tip="${B.words[w]}">${w}</button>`)}</p>`).join('')}</div></section>`).join('')}</main>${PLAY}`;
+<div class="txt"><h2><b>${i+1}</b>${s.h}</h2>${(B.cut?B.cut[i]:s.text).map(sayer(B,i)).map(t=>`<p>${units(B,t).replace(/\[(.+?)\]/g,(_,w)=>`<button class="word" data-tip="${B.words[w]}">${w}</button>`)}</p>`).join('')}</div></section>`).join('')}</main>${PLAY}`;
   const restart=()=>{Rec.fresh();scrollTo(0,0);location.reload()};
   $('#go').onclick=()=>$('#story').scrollIntoView({behavior:smooth()});
   $('#again').onclick=$('#re').onclick=restart;
@@ -178,7 +180,7 @@ function show(id){
   });
 }
 
-// 꼼꼼히 읽기 (책 자료에 ask가 있을 때만): 한 줄씩 누르며 읽고, 장면마다 문제를 맞히면 별을 받고 다음 장면이 열린다
+// 꼼꼼히 읽기 (책 자료에 ask가 있을 때만): 한 줄씩(자료에 cut이 있으면 의미단위로) 누르며 읽고, 장면마다 문제를 맞히면 별을 받고 다음 장면이 열린다
 // ask = 장면마다 {q:물음, t:보기 세 개, a:맞는 보기 자리, line:답이 있는 줄}  (자리는 0부터)
 function careful(B){
   const S=[...document.querySelectorAll('.scene')],play=$('#play'),rec=Rec.cur;let stars=0,timer;
@@ -190,28 +192,39 @@ function careful(B){
   play.hidden=rec.p<6;S.forEach((s,i)=>{s.hidden=i>rec.p}); // 읽은 장면 다음까지만 연다
   const star=()=>{$('.stars').children[stars++].classList.add('on');$('.stars').setAttribute('aria-label',`별 ${stars}개`)};
   for(let k=0;k<rec.p;k++)star();
+  const U=!!B.cut; // 의미단위로 읽는 책은 기다리는 시간을 두지 않는다
+  let told=false;
   S.forEach((s,i)=>{
-    const L=[...s.querySelectorAll('.txt p')],Q=B.ask[i];let now=i<rec.p?L.length:0,since=0,begin=0,quiz,again=null;
-    s.classList.add('careful');
-    if(i==rec.p)s.querySelector('h2').insertAdjacentHTML('afterend','<div class="hint">한 줄을 다 읽으면 그 줄을 콕 눌러요.</div>');
+    const P=[...s.querySelectorAll('.txt p')],L=U?[...s.querySelectorAll('.txt .u')]:P,Q=B.ask[i];
+    const back=L.filter(e=>P[Q.line].contains(e)); // 틀리면 다시 읽을 곳 (답이 있는 줄)
+    let now=i<rec.p?L.length:0,since=0,begin=0,quiz,again=null,read=0;
+    s.classList.add('careful');if(U)s.classList.add('unit');
+    if(i==rec.p)s.querySelector('h2').insertAdjacentHTML('afterend',`<div class="hint">${U?'하얀 곳을 읽고 콕 눌러요.':'한 줄을 다 읽으면 그 줄을 콕 눌러요.'}</div>`);
     new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){since=begin=Date.now();o.disconnect()}},{threshold:.2}).observe(L[0]);
+    const fast=p=>!U&&Date.now()-since<need(p);
     const mark=()=>L.forEach((p,k)=>{p.classList.toggle('read',k<now);p.classList.toggle('now',k==now);p.tabIndex=k==now?0:-1});
+    const look=()=>{L.forEach(e=>e.classList.remove('look'));if(again!=null){back[again].classList.add('look');back[again].tabIndex=0}};
     const tap=k=>{
-      if(again!=null){ // 틀린 뒤: 반짝이는 줄을 다시 읽고 눌러야 보기가 열린다
-        if(k!=again)return;
-        if(Date.now()-since<need(L[k]))return toast('천천히 읽어요.');
-        L[k].classList.remove('look');again=null;quiz.querySelectorAll('.pick').forEach(b=>b.disabled=b.classList.contains('out'));
+      if(again!=null){ // 틀린 뒤: 반짝이는 곳을 다시 읽고 눌러야 보기가 열린다
+        if(L[k]!=back[again])return;
+        if(fast(L[k]))return toast('천천히 읽어요.');
+        read=Date.now();L[k].classList.remove('redo');
+        if(++again<back.length)return look();
+        again=null;look();quiz.querySelectorAll('.pick').forEach(b=>b.disabled=b.classList.contains('out'));
         quiz.querySelector('.say-line').textContent='이제 다시 골라 봐요.';return see(quiz,'nearest');
       }
       if(k<now)return;
-      if(k>now){L[now].classList.remove('no');void L[now].offsetWidth;L[now].classList.add('no');return toast('하얀 줄부터 읽어요.')}
-      if(Date.now()-since<need(L[k]))return toast('천천히 읽어요.');
-      now++;since=Date.now();mark();
+      if(k>now){L[now].classList.remove('no');void L[now].offsetWidth;L[now].classList.add('no');return toast(U?'하얀 곳부터 읽어요.':'하얀 줄부터 읽어요.')}
+      if(fast(L[k]))return toast('천천히 읽어요.');
+      now++;read=since=Date.now();mark();
+      if(U&&!told&&L[k].querySelector('.word')){told=true;toast('낱말을 또 누르면 뜻이 나와요.')}
       if(now<L.length){if(L[now].getBoundingClientRect().bottom>innerHeight-90)see(L[now],'center')}else ask();
     };
     L.forEach((p,k)=>{
+      // 의미단위 책: 아직 안 읽은 곳의 낱말은 뜻 대신 읽기로 넘어가고, 읽은 뒤에 누르면 뜻이 나온다
+      if(U)p.addEventListener('click',e=>{if(e.target.closest('.word')&&(k>=now||again!=null||Date.now()-read<400)){e.stopPropagation();if(k>=now||again!=null)tap(k)}},true);
       p.onclick=e=>{if(!e.target.closest('.word'))tap(k)};
-      p.onkeydown=e=>{if(e.target==p&&(e.key=='Enter'||e.key==' ')){e.preventDefault();tap(k);if(now<L.length)L[now].focus()}};
+      p.onkeydown=e=>{if(e.target==p&&(e.key=='Enter'||e.key==' ')){e.preventDefault();tap(k);const n=again!=null?back[again]:L[now];if(n)n.focus()}};
     });
     function ask(){
       quiz=document.createElement('div');quiz.className='quiz';
@@ -220,8 +233,8 @@ function careful(B){
       quiz.querySelectorAll('.pick').forEach((b,k)=>b.onclick=()=>{
         if(k!=Q.a){
           rec.w[i]++;Rec.save();b.classList.add('out');quiz.querySelectorAll('.pick').forEach(x=>x.disabled=true);
-          again=Q.line;since=Date.now();L[again].classList.add('look');L[again].tabIndex=0;
-          say.textContent='반짝이는 줄을 다시 읽고, 그 줄을 콕 눌러요.';toast('반짝이는 줄을 다시 읽어요.');return see(L[again],'center');
+          again=0;since=Date.now();if(U)back.forEach(e=>e.classList.add('redo'));look();
+          say.textContent=U?'반짝이는 곳을 다시 읽고, 차례로 콕 눌러요.':'반짝이는 줄을 다시 읽고, 그 줄을 콕 눌러요.';toast(U?'반짝이는 곳을 다시 읽어요.':'반짝이는 줄을 다시 읽어요.');return see(back[0],'center');
         }
         quiz.querySelectorAll('.pick').forEach(x=>x.disabled=true);b.classList.add('right');
         star();rec.p=i+1;rec.t[i]=Math.min(3600,Math.round((Date.now()-begin)/1000));Rec.save();
@@ -306,7 +319,7 @@ async function buildPaper(B,kind,box){
   for(const s of B.scenes){
     const ws=[];
     const lines=s.text.map(sayer(B,no)).map(t=>`<p>${t.replace(/\[(.+?)\]/g,(_,w)=>{ws.push(w);return w})}</p>`).join('');
-    const d=page('p-story',`<div class="b"><h2><b>${++no}</b>${s.h}</h2>${lines}</div>`+
+    const d=page('p-story',`<div class="b"><h2><b>${++no}</b>${s.h}</h2><p class="cut">의미단위로 끊어 읽기 표시(<b> / </b>)를 하며 읽어 보세요.</p>${lines}</div>`+
       (ws.length?`<div class="w">${ws.map(w=>`<div><b>${w}</b>  ${B.words[w]}</div>`).join('')}</div>`:''));
     d.prepend(await art(B,s.img,432,512,.5,s.y??.5));d.insertAdjacentHTML('afterbegin',`<div class="sky ${s.tone}"></div>`);
   }
@@ -316,8 +329,8 @@ async function buildPaper(B,kind,box){
   play('숨은 낱말 찾기','낱말을 찾아 동그라미 쳐요. 오른쪽이나 아래로 이어져요.',`<div class="x-g">${[...ROWS.join('')].map(c=>`<b>${c}</b>`).join('')}</div><p class="x-h">따라 쓰고, 한 번 더 써요. 마지막 칸은 내 마음대로 써요.</p><div class="x-t">${WORDS.map(w=>`<div>${[...w].map(c=>`<b>${c}</b>`).join('')}${[...w].map(()=>'<div class="v" style="margin:0 0 0 -2px"></div>').join('')}</div>`).join('')}${WORDS.length%2?`<div>${'<div class="v" style="margin:0 0 0 -2px"></div>'.repeat(4)}</div>`:''}</div>`);
   d=play('이야기 순서 맞추기','먼저 일어난 일부터 동그라미 안에 1, 2, 3, 4를 써요.',`<div class="x-o">${OS.map(()=>'<div><i></i></div>').join('')}</div>`);
   for(const [i,e] of [...d.querySelectorAll('.x-o div')].entries())e.prepend(await art(B,OS[i][0],300,410));
-  d=play('줄거리 정리하기','이야기에 맞는 말에 동그라미를 색칠해요.',SS.map(q=>`<div class="x-s"><div><span class="part">${q.part}</span><p>${q.text}</p>${q.t.map(c=>`<div class="c"><i></i>${c}</div>`).join('')}</div></div>`).join('')+'<p class="x-h">가장 재미있었던 일을 한 문장으로 써요.</p><div class="x-w" style="height:44px"></div><div class="x-w"></div>');
-  for(const [i,e] of [...d.querySelectorAll('.x-s')].entries()){const [n,x,y,z]=SS[i].pic;e.prepend(await art(B,n,160,176,x,y,z))}
+  d=play('줄거리 정리하기','이야기에 맞는 말에 동그라미를 색칠해요.',SS.map(q=>`<div class="x-s"><div><span class="part">${q.part}</span><p>${q.text}</p>${q.t.map(c=>`<div class="c"><i></i>${c}</div>`).join('')}</div></div>`).join('')+'<p class="x-h">가장 재미있었던 일을 한 문장으로 써요.</p><div class="x-w"></div><div class="x-w"></div>');d.classList.add('p-sum');
+  for(const [i,e] of [...d.querySelectorAll('.x-s')].entries()){const [n,x,y,z]=SS[i].pic;e.prepend(await art(B,n,154,168,x,y,z))}
   // 12쪽째: 한 편을 짝수 쪽으로 맞춰 다음 이야기 표지가 늘 오른쪽에 오게 한다
   const plain=t=>t.replace(/[\[\]]/g,'');
   d=play('문장 따라 쓰기','소리 내어 읽고 동그라미를 색칠해요. 그다음 또박또박 따라 써요.',B.write.map(t=>`<div class="x-r"><div class="h"><div><p>${t}</p><span>소리 내어 읽기<i></i><i></i><i></i></span></div></div>${[0,1,2].map(k=>`<div class="r">${Array.from({length:14},(_,i)=>`<b>${k?'':t[i]||''}</b>`).join('')}</div>`).join('')}</div>`).join(''));
@@ -412,7 +425,7 @@ async function save(b,list,kind,name,volNo){
     b.textContent='만들고 있어요';
     if(!window.html2canvas)await script('/vendor/html2canvas.min.js');
     if(!window.jspdf)await script('/vendor/jspdf.umd.min.js');
-    await Promise.all([document.fonts.load('400 20px "둥근미소"','가'),document.fonts.load('700 20px "둥근미소"','가')]);
+    await Promise.all([document.fonts.load('400 20px "둥근미소"','가'),document.fonts.load('700 20px "둥근미소"','가'),document.fonts.load('400 20px "받아쓰기"','가')]);
     const pdf=new jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),total=list.length*(kind=='key'?1:12)+(volNo?7:0);
     let done=0;
     // 한 편씩 만들고 바로 지워서 태블릿에서도 메모리가 넘치지 않게 한다
