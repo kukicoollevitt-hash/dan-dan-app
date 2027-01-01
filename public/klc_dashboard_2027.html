@@ -163,6 +163,8 @@
   .prize .pt{font-weight:800;font-size:13.5px;}
   .prize .pv{margin-left:auto;font-weight:900;color:var(--gold-deep);font-size:13.5px;white-space:nowrap;}
 
+  .q-card.sel{outline:2.5px solid var(--gold);outline-offset:2px;}
+  .q-period{font-size:11.5px;color:#ffe9b0;font-weight:700;margin-top:6px;}
   .start-btn{display:block;width:100%;margin-top:16px;padding:16px;border:none;border-radius:14px;
     font-size:17px;font-weight:800;color:#3a2d07;cursor:pointer;position:relative;overflow:hidden;
     background:linear-gradient(135deg,#f3dd8f,var(--gold-2),var(--gold));
@@ -231,13 +233,13 @@
     <div class="q-grid" id="qGrid"></div>
 
     <!-- 내 결과 -->
-    <div class="sec-title"><span class="em">📊</span> <span id="mySecTitle">내 1분기 성적</span></div>
+    <div class="sec-title"><span class="em">📊</span> <span id="mySecTitle">내 성적</span></div>
     <div class="panel" id="myPanel">
       <div class="empty">결과를 불러오는 중…</div>
     </div>
 
     <!-- 전국 순위 -->
-    <div class="sec-title"><span class="em">🏆</span> 전국 순위 <span id="rankCount" style="font-size:12px;color:var(--ink-mute);font-weight:700;"></span></div>
+    <div class="sec-title"><span class="em">🏆</span> <span id="rankSecTitle">전국 순위</span> <span id="rankCount" style="font-size:12px;color:var(--ink-mute);font-weight:700;"></span></div>
     <div class="panel">
       <div id="rankBox"><div class="empty">순위를 불러오는 중…</div></div>
     </div>
@@ -275,48 +277,67 @@
       { q:4, month:'12월', label:'4분기', active:true,  examKey:'klc_mid_2027_q4', examUrl:'/klc_exam_mid_2027_q4.html' },
     ]},
   };
-  let DIVISION = 'elem';
+  // 학생 학년에 맞는 시험으로 시작(초등은 초1~초6, 중등은 중1~중3)
+  const _params = new URLSearchParams(location.search);
+  let DIVISION = ['elem','mid'].includes(_params.get('div')) ? _params.get('div') : (/^중/.test(CS.grade||'') ? 'mid' : 'elem');
   let QUARTERS = DIVISIONS[DIVISION].quarters;
-  let EXAM_KEY = QUARTERS[0].examKey;
-  let EXAM_URL = QUARTERS[0].examUrl;
+  let QN = 1, EXAM_KEY = '', EXAM_URL = '';
+  let STATUS = null;    // 서버가 알려준 응시 기간·응시 여부
+  let _seq = 0;         // 분기를 빠르게 바꿔 눌렀을 때 늦게 온 응답이 덮어쓰지 않게 한다
 
-  function setDivision(d){
+  const stOf = (key) => (STATUS && STATUS.exams && STATUS.exams[key]) || {};
+  function pickQuarter(){
+    const has = (f) => { const x = QUARTERS.filter(x => f(stOf(x.examKey))); return x.length ? x[x.length-1].q : 0; };
+    return has(s => s.state === 'open') || has(s => s.done) || 1;
+  }
+  function setQuarter(q){
+    QN = q;
+    const x = QUARTERS.find(v => v.q === q) || QUARTERS[0];
+    EXAM_KEY = x.examKey; EXAM_URL = x.examUrl;
+    document.getElementById('mySecTitle').textContent = `${DIVISIONS[DIVISION].label} · 내 ${q}분기 성적`;
+    document.getElementById('rankSecTitle').textContent = `${DIVISIONS[DIVISION].label} ${q}분기 전국 순위`;
+    renderQuarters();
+    const seq = ++_seq;
+    loadMine(seq);
+    loadRanking(seq);
+  }
+  function setDivision(d, q){
     if (!DIVISIONS[d]) return;
     DIVISION = d;
     QUARTERS = DIVISIONS[d].quarters;
-    EXAM_KEY = QUARTERS[0].examKey;
-    EXAM_URL = QUARTERS[0].examUrl;
     document.querySelectorAll('.dv-btn').forEach(b => b.classList.toggle('active', b.dataset.div === d));
-    const t = document.getElementById('mySecTitle'); if (t) t.textContent = DIVISIONS[d].label + ' · 내 1분기 성적';
-    renderQuarters(false);
-    loadMine();
-    loadRanking();
+    setQuarter(q || pickQuarter());
   }
 
   function startExam(url){ location.href = url || EXAM_URL; }
 
-  function renderQuarters(myDone){
+  const md = (d) => { const p = String(d||'').split('-'); return p.length === 3 ? `${+p[1]}월 ${+p[2]}일` : ''; };
+  const periodText = (s) => s.from && s.to ? `${md(s.from)} ~ ${md(s.to)}` : '응시 기간은 곧 안내합니다';
+  function stateOf(s){
+    if (!STATUS) return ['off', '확인 중…'];
+    if (s.done) return ['done', '✅ 응시 완료'];
+    if (!s.eligible) return ['off', DIVISION === 'mid' ? '중1~중3 대상' : '초1~초6 대상'];
+    if (s.canStart) return ['on', '응시 가능'];
+    return ['off', s.state === 'before' ? '응시 전' : (s.state === 'closed' || s.state === 'grace') ? '기간 종료' : '준비 중'];
+  }
+  function renderQuarters(){
     const grid = document.getElementById('qGrid');
+    const teacher = (() => { try { return sessionStorage.getItem('brainAdminViewAs') === '1'; } catch(e){ return false; } })();
     grid.innerHTML = QUARTERS.map(x=>{
-      if(x.active){
-        const done = (x.examKey === EXAM_KEY) && myDone;
-        return `<div class="q-card active">
-          <div class="q-click" onclick="startExam('${x.examUrl}')">
+      const s = stOf(x.examKey), [cls, label] = stateOf(s);
+      const paper = s.done || s.canStart || teacher;
+      return `<div class="q-card active${x.q === QN ? ' sel' : ''}">
+          <div class="q-click" onclick="setQuarter(${x.q})">
             <div class="q-month">${x.month}</div>
             <div class="q-label">${x.label} 경시대회</div>
-            <div class="q-state ${done?'done':'on'}">${done?'✅ 응시 완료':'응시 가능'}</div>
+            <div class="q-state ${cls}">${label}</div>
+            <div class="q-period">${periodText(s)}</div>
           </div>
-          <div class="q-dl">
-            <a href="/monthly_exam_paper.html?exam=${x.examKey}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🖨 시험지 A4</a>
-            <a href="/monthly_exam_paper.html?exam=${x.examKey}&size=a3" target="_blank" rel="noopener" onclick="event.stopPropagation()">🖨 시험지 A3</a>
-          </div>
+          ${paper ? `<div class="q-dl">
+            <a href="/monthly_exam_paper.html?exam=${x.examKey}" target="_blank" rel="noopener">🖨 시험지 A4</a>
+            <a href="/monthly_exam_paper.html?exam=${x.examKey}&size=a3" target="_blank" rel="noopener">🖨 시험지 A3</a>
+          </div>` : ''}
         </div>`;
-      }
-      return `<div class="q-card locked">
-        <div class="q-month">${x.month}</div>
-        <div class="q-label">${x.label} 경시대회</div>
-        <div class="q-state off">준비 중</div>
-      </div>`;
     }).join('');
   }
 
@@ -569,31 +590,42 @@
     };
   }
 
-  async function loadMine(){
+  async function loadMine(seq){
     const panel = document.getElementById('myPanel');
+    const q = QN;
+    panel.innerHTML = '<div class="empty">결과를 불러오는 중…</div>';
     try{
       const res = await fetch(`/api/klc/my-result?examKey=${EXAM_KEY}&${idQS}`, {credentials:'same-origin'});
       const data = await res.json();
-      const r = data.result;
-      renderQuarters(!!r);
-      if(!r){
-        panel.innerHTML = `<div class="empty">아직 1분기 경시대회에 응시하지 않았어요.<br>위 <b>3월</b> 카드를 눌러 도전해 보세요! 🏆</div>
-          <button class="start-btn" onclick="startExam()">🏆 1분기 경시대회 응시하기</button>
+      if (seq !== _seq) return;
+      if (data.result) { renderMyResult(data.result); return; }
+      if (data.needLogin) { panel.innerHTML = '<div class="empty">다시 로그인하면 결과를 볼 수 있어요.</div>'; return; }
+      const s = stOf(EXAM_KEY);
+      if (s.canStart) {
+        panel.innerHTML = `<div class="empty">아직 ${q}분기 경시대회에 응시하지 않았어요.<br>응시는 <b>한 번만</b> 할 수 있어요. 준비가 되면 시작하세요! 🏆</div>
+          <button class="start-btn" onclick="startExam()">🏆 ${q}분기 경시대회 응시하기</button>
           <div class="note">45문항 · 80분 · 11과목(교과문해력 종합)</div>`;
         return;
       }
-      renderMyResult(r);
+      const msg = !s.eligible ? (DIVISION === 'mid' ? '중등경시는 중1~중3 학생이 응시할 수 있어요.' : '초등경시는 초1~초6 학생이 응시할 수 있어요.')
+        : s.state === 'before' ? `${q}분기 응시 기간은 <b>${periodText(s)}</b>입니다.`
+        : s.state === 'unset' ? `${q}분기 경시대회를 준비하고 있어요.<br>응시 기간은 곧 안내합니다.`
+        : `${q}분기 응시 기간이 끝났어요.`;
+      panel.innerHTML = `<div class="empty">${msg}</div>`;
     }catch(e){
-      renderQuarters(false);
+      if (seq !== _seq) return;
       panel.innerHTML = `<div class="empty">결과를 불러오지 못했습니다.</div>`;
     }
   }
 
-  async function loadRanking(){
+  async function loadRanking(seq){
     const box = document.getElementById('rankBox');
+    box.innerHTML = '<div class="empty">순위를 불러오는 중…</div>';
+    document.getElementById('rankCount').textContent = '';
     try{
       const res = await fetch(`/api/klc/ranking?examKey=${EXAM_KEY}&limit=100&${idQS}`, {credentials:'same-origin'});
       const data = await res.json();
+      if (seq !== _seq) return;
       document.getElementById('rankCount').textContent = data.total ? `· 총 ${data.total}명` : '';
       if(!data.ranking || !data.ranking.length){
         box.innerHTML = `<div class="empty">아직 응시자가 없어요.<br>첫 번째 도전자가 되어 보세요! 🥇</div>`;
@@ -620,27 +652,16 @@
     }
   }
 
-  const _params = new URLSearchParams(location.search);
-  // ?div=mid 로 열면 중등경시로 시작 (초3 김윤슬 메뉴에서 바로 중등 보기)
-  const _div = _params.get('div');
-  if (_div === 'mid' || _div === 'elem') {
-    DIVISION = _div;
-    QUARTERS = DIVISIONS[_div].quarters;
-    EXAM_KEY = QUARTERS[0].examKey;
-    EXAM_URL = QUARTERS[0].examUrl;
-    document.querySelectorAll('.dv-btn').forEach(b => b.classList.toggle('active', b.dataset.div === _div));
-    const t = document.getElementById('mySecTitle'); if (t) t.textContent = DIVISIONS[_div].label + ' · 내 1분기 성적';
-  }
-  const _klcPreview = _params.get('preview') === '1';
-  if (_klcPreview) {
-    // 🧪 레이아웃 미리보기: 실제 응시 없이 샘플 결과로 그래프/다운로드 확인
-    renderQuarters(true);
-    renderMyResult(sampleKlcResult());
-  } else {
-    renderQuarters(false);
-    loadMine();
-  }
-  loadRanking();
+  (async () => {
+    if (_params.get('preview') === '1') {
+      // 🧪 레이아웃 미리보기: 실제 응시 없이 샘플 결과로 그래프/다운로드 확인
+      EXAM_KEY = QUARTERS[0].examKey; renderQuarters(); renderMyResult(sampleKlcResult()); loadRanking(_seq); return;
+    }
+    renderQuarters();
+    try { const r = await (await fetch(`/api/klc/status?${idQS}`, {credentials:'same-origin'})).json(); if (r && r.ok) STATUS = r; } catch(e){}
+    if (!STATUS) { document.getElementById('myPanel').innerHTML = '<div class="empty">연결이 원활하지 않아요. 새로고침해 주세요.</div>'; return; }
+    setDivision(DIVISION, [1,2,3,4].includes(+_params.get('q')) ? +_params.get('q') : 0);
+  })();
 </script>
 </body>
 </html>

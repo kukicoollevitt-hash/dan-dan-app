@@ -979,7 +979,8 @@
         · 시험 시작과 함께 <b>80분 타이머</b>가 흘러갑니다.<br>
         · 11과목(교과 10 + 현대문법) <b>객관식</b>으로 구성됩니다.<br>
         · 지문에 <b>형광펜</b>으로 표시할 수 있습니다.<br>
-        · 채점 후 <b>정답·해설</b>을 바로 확인할 수 있습니다.
+        · 응시는 <b>한 번만</b> 할 수 있습니다. 제출하면 답을 바꿀 수 없어요.<br>
+        · 제출 후 <b>점수와 정답·해설</b>을 바로 확인할 수 있습니다.
       </div>
       <button class="btn btn-grade" onclick="startExam()">✦ 응시 시작</button>
     </div>
@@ -1042,7 +1043,7 @@
     <div class="pane pane-right">
       <div class="questions-header">
         <h3>이 지문의 문제</h3>
-        <div class="progress">전체 <b><span id="answeredCount">0</span></b> / 40 응답</div>
+        <div class="progress">전체 <b><span id="answeredCount">0</span></b> / 45 응답</div>
       </div>
       <div id="questionsHost"></div>
     </div>
@@ -1063,7 +1064,7 @@
         <span class="btn-omr-badge" id="btnOmrBadge">0</span>
         <span class="caret">▲</span>
       </button>
-      <a href="/klc_dashboard_2027.html" class="btn btn-outline">중단</a>
+      <a href="/klc_dashboard_2027.html?div=elem&q=4" class="btn btn-outline">중단</a>
     </div>
   </div>
 
@@ -1135,40 +1136,33 @@
       <div class="result-actions">
         <button class="btn btn-outline" onclick="closeResult()">해설 확인</button>
         <button class="btn btn-pdf" id="btnDownloadPdf" onclick="downloadPdf()">📄 PDF 다운로드</button>
-        <a class="btn btn-success" href="/klc_dashboard_2027.html">대시보드로</a>
+        <a class="btn btn-success" href="/klc_dashboard_2027.html?div=elem&q=4">대시보드로</a>
       </div>
     </div>
   </div>
 
-  <script src="/monthly_exam_data/klc_2027_q4.js?v=20261127"></script>
+  <script src="/monthly_exam_data/klc_2027_q4.js?v=20270101"></script>
   <script>
     /* ========================================
        BRAIN 월말 응시 렌더러 (2단 · OMR · 형광펜)
     ======================================== */
     const EXAM = window.MONTHLY_EXAM_DATA;
-    // 🔒 학생 전환 감지 → 이전 학생의 로컬 결과 제거 (기기 공유 시 성적 잔존·유출 방지)
-    //    대시보드 syncFromServer와 동일 로직. 응시 중(같은 학생)에는 절대 지우지 않음.
-    (function () {
-      try {
-        const _g = (EXAM && EXAM.examKey && EXAM.examKey.indexOf('mid') !== -1) ? 'mid' : 'elem';
-        let _cs = {};
-        try { _cs = JSON.parse(localStorage.getItem('currentStudent') || '{}'); } catch (e) {}
-        const _ownerKey = 'monthly_' + _g + '_owner';
-        const _cur = (_cs.grade || '') + '|' + (_cs.name || '');
-        let _prev = '';
-        try { _prev = localStorage.getItem(_ownerKey) || ''; } catch (e) {}
-        if (_prev !== _cur) {
-          for (let _r = 1; _r <= 12; _r++) {
-            try { localStorage.removeItem('monthly_' + _g + '_' + _r + '_result'); } catch (e) {}
-          }
-          try { localStorage.setItem(_ownerKey, _cur); } catch (e) {}
-        }
-      } catch (e) {}
-    })();
-    const STORAGE_KEY = 'klc_2027_q4_result';
+    // 응시 기간이 아니면 서버가 시험지를 보내지 않는다
+    if (!EXAM) {
+      const _d = window.KLC_DENIED || {};
+      alert(_d.state === 'closed' ? '응시 기간이 끝났습니다.' : window.KLC_DENIED ? '아직 응시 기간이 아닙니다.' : '시험지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      location.replace('/klc_dashboard_2027.html?div=elem&q=4');
+      throw new Error('klc: 시험지 없음');
+    }
+    // 🔒 결과는 서버에만 보관한다. 예전 방식으로 이 기기에 남은 경시대회 결과는 지운다(다음 학생 이름으로 저장되는 문제 방지)
+    try { Object.keys(localStorage).filter(k => /^klc_.*_result$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    const STUDENT = (() => { try { return JSON.parse(localStorage.getItem('currentStudent') || '{}'); } catch (e) { return {}; } })();
+    const OWNER = (STUDENT.grade || '') + '|' + (STUDENT.name || '');
+    const PENDING_KEY = EXAM.examKey + '_pending';   // 제출이 실패했을 때만 잠시 보관(학생 이름과 함께)
+    let _myResult = null;       // 서버가 채점한 결과
+    let submitting = false;
     let currentPassageIdx = 0;
     let userAnswers = new Array(EXAM.totalQuestions + 1).fill(null);
-    let _restoredPrev = null;   // 완료 회차 재열람 시 원본 기록 보존
     let highlights = {}; // passageIdx → HTML with hl spans
     let currentTool = 'cursor';
     let graded = false;
@@ -1709,63 +1703,103 @@
 
     /* ========= 채점 ========= */
     async function gradeExam(auto = false) {
-      if (graded) return;
+      if (graded || submitting || !startedAt) return;
       if (!auto) {
         const unanswered = userAnswers.slice(1).filter(a => a == null).length;
-        if (unanswered > 0) {
-          const ok = await showConfirm({
-            title: '아직 응답하지 않은 문항이 있어요',
-            message: `총 <b>${unanswered}문항</b>이 아직 응답되지 않았습니다.\n그래도 채점할까요?`,
-            icon: '!', iconType: 'warn',
-            okText: '그래도 채점', cancelText: '조금 더 풀기'
-          });
-          if (!ok) return;
-        }
+        const ok = await showConfirm({
+          title: unanswered > 0 ? '아직 응답하지 않은 문항이 있어요' : '답안을 제출할까요?',
+          message: (unanswered > 0 ? `총 <b>${unanswered}문항</b>이 아직 응답되지 않았습니다.<br>` : '') + '제출하면 <b>다시 응시할 수 없어요.</b>',
+          icon: '!', iconType: 'warn',
+          okText: '제출하기', cancelText: '조금 더 풀기'
+        });
+        if (!ok || graded || submitting) return;
       }
+      const limit = EXAM.totalMinutes * 60;
+      const measured = Math.min(limit, Math.floor((Date.now() - startedAt) / 1000));
+      // ⏱ 시험지(OMR)로 풀고 답안만 입력한 경우 — 직접 적은 실제 소요시간(분)으로 기록
+      const _m = parseInt((document.getElementById('omrManualMin') || {}).value, 10);
+      await submitExam({
+        owner: OWNER, answers: userAnswers.slice(1), measuredSec: measured,
+        durationSec: _m > 0 ? Math.min(_m, EXAM.totalMinutes) * 60 : measured, manualTime: _m > 0
+      });
+    }
+
+    /* ========= 제출 (서버가 채점) ========= */
+    const SUBMIT_ERROR = {
+      view_as: '선생님 모드에서는 제출할 수 없습니다. 학생 계정으로 로그인해 주세요.',
+      grade_not_allowed: '이 시험에 응시할 수 있는 학년이 아닙니다.',
+      not_open: '응시 기간이 아니어서 제출할 수 없습니다.',
+      login_required: '로그인이 끊겼어요. 새 창에서 다시 로그인한 뒤 다시 제출해 주세요.',
+      student_mismatch: '로그인한 학생과 화면의 학생이 달라요. 다시 로그인한 뒤 제출해 주세요.'
+    };
+    async function submitExam(pack) {
+      submitting = true;
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify(pack)); } catch (e) {}
+      for (;;) {
+        let data = null;
+        try {
+          let viewAs = false;
+          try { viewAs = sessionStorage.getItem('brainAdminViewAs') === '1'; } catch (e) {}
+          const res = await fetch('/api/klc/result', {
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ examKey: EXAM.examKey, answers: pack.answers, durationSec: pack.durationSec, measuredSec: pack.measuredSec,
+              manualTime: pack.manualTime, viewAs, studentName: STUDENT.name || '', studentGrade: STUDENT.grade || '' })
+          });
+          data = await res.json();
+        } catch (e) { console.warn('[klc] 제출 실패:', e); }
+        if (data && data.ok) {
+          try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+          submitting = false;
+          applyServerResult(data);
+          return;
+        }
+        const again = await showConfirm({
+          title: '아직 제출되지 않았어요',
+          message: ((data && SUBMIT_ERROR[data.error]) || '인터넷 연결을 확인하고 다시 눌러 주세요.') + '<br><span style="font-size:12px;color:#999;">답안은 이 기기에 보관되어 있어요.</span>',
+          icon: '!', iconType: 'danger', okText: '다시 제출', cancelText: '닫기'
+        });
+        if (!again) { submitting = false; return; }
+      }
+    }
+
+    /* 서버 결과를 화면에 반영: 정답·해설을 채우고 결과 팝업을 연다 */
+    function mergeSolution(data) {
+      _myResult = data.result;
+      EXAM.passages.forEach(p => p.questions.forEach(q => Object.assign(q, (data.solution || {})[q.no] || {})));
+      (data.result.answers || []).forEach((a, i) => { userAnswers[i + 1] = a; });
+    }
+    function applyServerResult(data) {
+      mergeSolution(data);
       graded = true;
       stopTimer();
+      document.getElementById('startOverlay').style.display = 'none';
       document.body.classList.add('graded');
+      renderQuestions();
+      updateProgress();
+      updateNav();
+      showGraded(data.result);
+      document.querySelector('.result-overlay').style.display = '';
+    }
 
-      let totalScore = 0, correctCount = 0;
-      const areaScore = {};
-      Object.keys(EXAM.areas).forEach(k => areaScore[k] = 0);
+    function showGraded(result) {
+      const { totalScore, correctCount, areaScore } = result;
       const detailByQ = {};
-
-      EXAM.passages.forEach(p => {
-        p.questions.forEach(q => {
-          const user = userAnswers[q.no];
-          const isCorrect = user === q.answer;
-          detailByQ[q.no] = { user, answer: q.answer, isCorrect };
-          if (isCorrect) {
-            totalScore += q.score;
-            correctCount++;
-            areaScore[q.type] += q.score;
-          }
-        });
-      });
-
-      // 결과 팝업
-      let dur = _restoredPrev
-        ? Math.min(_restoredPrev.durationSec || 0, EXAM.totalMinutes * 60)
-        : Math.floor((Date.now() - startedAt) / 1000);
-      // ⏱ 시험지(OMR) 응시 후 답안만 입력한 경우 — 수동 기입한 실제 소요시간(분)으로 기록 대체
-      //    (제한시간 초과 불가 보정과 동일하게 totalMinutes 상한, 재열람(_restoredPrev) 시에는 무시)
-      {
-        const _m = parseInt((document.getElementById('omrManualMin') || {}).value, 10);
-        if (!_restoredPrev && _m > 0) dur = Math.min(_m, EXAM.totalMinutes) * 60;
-      }
+      EXAM.passages.forEach(p => p.questions.forEach(q => {
+        detailByQ[q.no] = { user: userAnswers[q.no], answer: q.answer, isCorrect: userAnswers[q.no] === q.answer };
+      }));
+      const dur = result.durationSec || 0;
       const dMin = Math.floor(dur / 60), dSec = dur % 60;
       document.getElementById('rScore').innerHTML = `${formatScore(totalScore)}<small>/100</small>`;
-      document.getElementById('rSub').textContent = `2027 전국 교과문해력 경시대회 4분기(12월) · ${new Date().toLocaleString('ko-KR')}`;
+      document.getElementById('rSub').textContent = `2027 전국 교과문해력 경시대회 4분기(12월) · ${new Date(result.submittedAt).toLocaleString('ko-KR')}`;
       document.getElementById('rCorrect').innerHTML = `${correctCount}<span style="font-size:12px;color:#999;">/${EXAM.totalQuestions}</span>`;
       document.getElementById('rDur').textContent = `${dMin}분 ${dSec}초`;
       document.getElementById('rRate').innerHTML = `${Math.round(correctCount / EXAM.totalQuestions * 100)}<span style="font-size:12px;color:#999;">%</span>`;
 
-      const areaMax = Object.fromEntries(Object.entries(EXAM.areas).map(([k,v]) => [k, v.score * v.count]));
+      const areaMax = result.areaMax || {};
       const rAreas = document.getElementById('rAreas');
       rAreas.innerHTML = Object.entries(EXAM.areas).map(([k, v]) => {
-        const max = v.score * v.count;
-        const got = areaScore[k];
+        const max = areaMax[k] || 0;
+        const got = (areaScore || {})[k] || 0;
         const pct = max > 0 ? got / max * 100 : 0;
         return `
           <div class="result-area-row">
@@ -1795,24 +1829,6 @@
         abortLink.className = 'btn btn-success';
       }
 
-      // 과목별 정답 수/문항 수 (누적 통계용)
-      const subjectScores = EXAM.passages.map(p => ({
-        subject: p.subject,
-        correct: p.questions.filter(q => detailByQ[q.no] && detailByQ[q.no].isCorrect).length,
-        total: p.questions.length
-      }));
-
-      // 저장
-      saveResult({
-        examKey: EXAM.examKey, grade: EXAM.grade, round: EXAM.round,
-        totalScore, correctCount, totalQuestions: EXAM.totalQuestions,
-        areaScore, areaMax,
-        subjectScores,
-        answers: userAnswers.slice(1),
-        answerKey: EXAM.passages.flatMap(p => p.questions.map(q => q.answer)),
-        submittedAt: _restoredPrev ? _restoredPrev.submittedAt : new Date().toISOString(),
-        durationSec: dur
-      });
     }
 
     /* ========= 결과 - 5지수 레이더 ========= */
@@ -2034,7 +2050,7 @@
         const cs = JSON.parse(localStorage.getItem('currentStudent') || '{}');
         stuName = cs.name || '';
       } catch(e) {}
-      document.title = gradeLbl + '월말_' + EXAM.round + '회' + (stuName ? '_' + stuName : '') + '_' + new Date().toISOString().slice(0,10);
+      document.title = gradeLbl + '경시대회_4분기' + (stuName ? '_' + stuName : '') + '_' + new Date().toISOString().slice(0,10);
 
       const styleTag = document.createElement('style');
       styleTag.textContent = [
@@ -2165,7 +2181,7 @@
             <td style="vertical-align:middle; padding:0 0 0 20px;">
               <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
               ${Object.entries(EXAM.areas).map(([k, v]) => {
-                const max = v.score * v.count;
+                const max = areaMax[k] || 0;
                 const got = areaScore[k] || 0;
                 const pct = max > 0 ? got / max * 100 : 0;
                 return `
@@ -2231,8 +2247,8 @@
         <div style="padding: 0 20px; margin-bottom: 20px; page-break-inside: avoid;">
           <div style="text-align:center; background:linear-gradient(135deg,#fff7ef,#fdeede); border:1.5px solid #f0d9c0; border-radius:14px; padding:18px 16px;">
             <div style="font-size:13.5px; font-weight:800; color:#7a3d00; line-height:2;">
-              🐳 이번 달도 끝까지 도전한 너를 진심으로 칭찬해!<br>
-              다음 달에는 오늘보다 한 뼘 더 성장한 나를 만나보자.<br>
+              🐳 이번 대회도 끝까지 도전한 너를 진심으로 칭찬해!<br>
+              다음 대회에는 오늘보다 한 뼘 더 성장한 나를 만나보자.<br>
               브레인문해력이 너의 멋진 성장을 항상 응원할게! 💙
             </div>
             <div style="margin-top:10px; font-size:10px; font-weight:800; letter-spacing:3px; color:#c9a36a;">BRAIN LITERACY CENTER</div>
@@ -2347,37 +2363,7 @@
       </svg>`;
     }
 
-    /* ========= 저장 (로컬 + 서버 동기화) ========= */
-    function saveResult(payload) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); }
-      catch(e) { console.error('저장 실패', e); }
-      // 서버 저장 — 경시대회 전용 컬렉션(전국 순위용). 실패해도 로컬은 유지
-      try {
-        // 학생 신원(localStorage currentStudent)을 함께 전송 — 서버 세션이 없어도 저장되도록
-        let _cs = {};
-        try { _cs = JSON.parse(localStorage.getItem('currentStudent') || '{}'); } catch(e) {}
-        fetch('/api/klc/result', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(Object.assign({}, payload, {
-            examKey: EXAM.examKey, quarter: EXAM.quarter || 1, round: EXAM.round || 1,
-            studentName: _cs.name || '', studentGrade: _cs.grade || ''
-          }))
-        }).catch(err => console.warn('[klc] 서버 저장 실패:', err));
-      } catch(e) { /* 무시 */ }
-    }
-    function loadPreviousResult() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const r = raw ? JSON.parse(raw) : null;
-        // 과거 재열람 버그로 부풀려진 소요시간 보정 (제한시간 초과 불가)
-        if (r && typeof r.durationSec === 'number' && r.durationSec > EXAM.totalMinutes * 60) {
-          r.durationSec = EXAM.totalMinutes * 60;
-        }
-        return r;
-      } catch(e) { return null; }
-    }
+    function loadPreviousResult() { return _myResult; }
 
     /* ========= 시작 ========= */
     function startExam() {
@@ -2407,7 +2393,7 @@
       exitGuardActive = false;
     }
     async function handlePopstate() {
-      if (graded) { uninstallExitGuard(); location.href = '/klc_dashboard_2027.html'; return; }
+      if (graded) { uninstallExitGuard(); location.href = '/klc_dashboard_2027.html?div=elem&q=4'; return; }
       if (confirmingExit) return;
       confirmingExit = true;
       const ok = await showConfirm({
@@ -2418,9 +2404,8 @@
       });
       confirmingExit = false;
       if (ok) {
-        try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
         uninstallExitGuard();
-        location.href = '/klc_dashboard_2027.html';
+        location.href = '/klc_dashboard_2027.html?div=elem&q=4';
       } else {
         history.pushState({ examGuard: true }, '', location.href);
       }
@@ -2428,7 +2413,7 @@
 
     /* 상단 '대시보드' 버튼 — 뒤로가기와 동일한 확인 절차 후 이동 */
     async function goDashboard() {
-      if (graded) { uninstallExitGuard(); location.href = '/klc_dashboard_2027.html'; return; }
+      if (graded) { uninstallExitGuard(); location.href = '/klc_dashboard_2027.html?div=elem&q=4'; return; }
       if (confirmingExit) return;
       confirmingExit = true;
       const ok = await showConfirm({
@@ -2439,9 +2424,8 @@
       });
       confirmingExit = false;
       if (ok) {
-        try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
         uninstallExitGuard();
-        location.href = '/klc_dashboard_2027.html';
+        location.href = '/klc_dashboard_2027.html?div=elem&q=4';
       }
     }
     document.getElementById('btnDashTop')?.addEventListener('click', goDashboard);
@@ -2466,9 +2450,42 @@
       }
     };
 
+    /* ========= 서버 기록 확인 (한 번만 응시) ========= */
+    async function initFromServer() {
+      const startBtn = document.querySelector('#startOverlay .btn-grade');
+      const startLabel = startBtn.innerHTML;
+      startBtn.disabled = true; startBtn.textContent = '확인 중…';
+      const isPdf = new URLSearchParams(location.search).get('pdf') === '1';
+      let data = null;
+      try {
+        const res = await fetch(`/api/klc/my-result?examKey=${EXAM.examKey}&studentName=${encodeURIComponent(STUDENT.name || '')}&studentGrade=${encodeURIComponent(STUDENT.grade || '')}`, { credentials: 'same-origin' });
+        data = await res.json();
+      } catch (e) {}
+      if (!data || !data.ok) { startBtn.textContent = '연결 실패 · 눌러서 다시 시도'; startBtn.disabled = false; startBtn.onclick = () => location.reload(); return; }
+      if (data.needLogin) { startBtn.textContent = '이미 응시했어요 · 다시 로그인하면 결과를 볼 수 있어요'; return; }
+      if (data.result) {
+        if (isPdf) { mergeSolution(data); runInlinePdf(_myResult); return; }
+        if (data.reviewer) {   // 본사 시험 계정만 다시 응시할 수 있다
+          const again = await showConfirm({ title: '응시 기록이 있어요', message: '시험 계정이라 다시 응시할 수 있습니다.', icon: '↺', iconType: 'info', okText: '결과 보기', cancelText: '다시 응시', okSuccess: true });
+          if (!again) { startBtn.innerHTML = startLabel; startBtn.disabled = false; return; }
+        }
+        try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+        applyServerResult(data);
+        return;
+      }
+      // 지난번에 제출이 실패한 답안이 있으면 이어서 제출한다(같은 학생일 때만)
+      let pend = null;
+      try { pend = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) {}
+      if (pend && pend.owner === OWNER && Array.isArray(pend.answers)) {
+        const ok = await showConfirm({ title: '제출하지 못한 답안이 있어요', message: '지난번에 푼 답안을 지금 제출할까요?', icon: '!', iconType: 'warn', okText: '제출하기', cancelText: '새로 풀기' });
+        if (ok) { pend.answers.forEach((a, i) => { userAnswers[i + 1] = a; }); await submitExam(pend); if (graded) return; }
+        else { try { localStorage.removeItem(PENDING_KEY); } catch (e) {} }
+      }
+      startBtn.innerHTML = startLabel; startBtn.disabled = false;
+    }
+
     /* ========= 초기화 ========= */
     document.addEventListener('DOMContentLoaded', () => {
-      if (!EXAM) { alert('시험 데이터 로드 실패'); return; }
       renderNav();
       renderPassage();
       renderQuestions();
@@ -2487,39 +2504,8 @@
         if (e.key === 'Escape' && document.body.classList.contains('omr-open')) closeOmrDrawer();
       });
 
-      // 이전 결과 복원
-      const prev = loadPreviousResult();
-
-      // 🔥 대시보드에서 ?pdf=1 로 열면 현재 탭에서 직접 PDF 생성 (팝업 없이)
-      try {
-        const __up = new URLSearchParams(location.search);
-        if (__up.get('pdf') === '1' && prev && Array.isArray(prev.answers)) {
-          runInlinePdf(prev);
-          return;
-        }
-      } catch(e) { /* URLSearchParams 미지원 등 무시 */ }
-
-      if (prev && Array.isArray(prev.answers)) {
-        showConfirm({
-          title: '이전 응시 기록이 있어요',
-          message: `이전 회차 결과를 이어서 볼까요?<br><span style="font-size:12px;color:#999;">취소하면 기록을 지우고 새로 응시합니다.</span>`,
-          icon: '↺', iconType: 'info',
-          okText: '결과 이어서 보기', cancelText: '새로 응시',
-          okSuccess: true
-        }).then(ok => {
-          if (ok) {
-            _restoredPrev = prev;
-            prev.answers.forEach((a, idx) => userAnswers[idx+1] = a);
-            document.getElementById('startOverlay').style.display = 'none';
-            startedAt = new Date(prev.submittedAt).getTime() - (prev.durationSec * 1000);
-            updateProgress();
-            renderQuestions();
-            gradeExam(true);
-          } else {
-            localStorage.removeItem(STORAGE_KEY);
-          }
-        });
-      }
+      // 이미 제출한 학생은 결과만 본다
+      initFromServer();
     });
   </script>
   <!-- 📷 OMR 답안지 사진 자동 입력 (실제 소요시간 우측 버튼) -->
