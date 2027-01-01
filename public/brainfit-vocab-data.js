@@ -5612,38 +5612,38 @@ const BRAINFIT_VOCAB_DATA = {
   {
     "word": "연성",
     "question": "<span class=\"word-highlight\">연성</span>의 뜻은?",
-    "hint": "두드리면 얇게 펴지는 성질",
-    "correctAnswer": 1,
-    "meaning": "두드리면 얇게 펴지는 성질",
-    "subject": "chem",
-    "fieldLabel": "화학",
-    "koreanLevel": 5,
-    "explanation": "\"연성\"은(는) 두드리면 얇게 펴지는 성질을(를) 의미합니다.",
-    "example": "금속은 연성이 있어 얇게 펴질 수 있다."
-  },
-  {
-    "word": "전성",
-    "question": "<span class=\"word-highlight\">전성</span>의 뜻은?",
     "hint": "잡아당기면 늘어나는 성질",
     "correctAnswer": 1,
     "meaning": "잡아당기면 늘어나는 성질",
     "subject": "chem",
     "fieldLabel": "화학",
     "koreanLevel": 5,
-    "explanation": "\"전성\"은(는) 잡아당기면 늘어나는 성질을(를) 의미합니다.",
-    "example": "철사를 늘리면 전성이 나타난다."
+    "explanation": "\"연성\"은(는) 잡아당기면 늘어나는 성질을(를) 의미합니다.",
+    "example": "금속은 연성이 있어 가늘게 늘어날 수 있다."
+  },
+  {
+    "word": "전성",
+    "question": "<span class=\"word-highlight\">전성</span>의 뜻은?",
+    "hint": "두드리면 얇게 펴지는 성질",
+    "correctAnswer": 1,
+    "meaning": "두드리면 얇게 펴지는 성질",
+    "subject": "chem",
+    "fieldLabel": "화학",
+    "koreanLevel": 5,
+    "explanation": "\"전성\"은(는) 두드리면 얇게 펴지는 성질을(를) 의미합니다.",
+    "example": "금을 두드리면 전성 때문에 얇게 펴진다."
   },
   {
     "word": "합금",
     "question": "<span class=\"word-highlight\">합금</span>의 뜻은?",
-    "hint": "두 가지 이상의 금속을 섞은...",
+    "hint": "금속에 다른 금속이나 비금속...",
     "correctAnswer": 1,
-    "meaning": "두 가지 이상의 금속을 섞은 물질",
+    "meaning": "금속에 다른 금속이나 비금속을 섞은 물질",
     "subject": "chem",
     "fieldLabel": "화학",
     "koreanLevel": 5,
-    "explanation": "\"합금\"은(는) 두 가지 이상의 금속을 섞은 물질을(를) 의미합니다.",
-    "example": "합금은 두 가지 이상의 금속이 섞인 것이다."
+    "explanation": "\"합금\"은(는) 금속에 다른 금속이나 비금속을 섞은 물질을(를) 의미합니다.",
+    "example": "강철은 철에 탄소를 섞어 만든 합금이다."
   },
   {
     "word": "스테인리스강",
@@ -9680,13 +9680,13 @@ const BRAINFIT_VOCAB_DATA = {
   {
     "word": "침식",
     "question": "<span class=\"word-highlight\">침식</span>의 뜻은?",
-    "hint": "풍화된 물질이 물이나 바람에...",
+    "hint": "바위와 흙이 흐르는 물이나 ...",
     "correctAnswer": 1,
-    "meaning": "풍화된 물질이 물이나 바람에 의해 다른 곳으로 옮겨지는 현상",
+    "meaning": "바위와 흙이 흐르는 물이나 바람에 깎여 나가는 현상",
     "subject": "earth",
     "fieldLabel": "지구과학",
     "koreanLevel": 5,
-    "explanation": "\"침식\"은(는) 풍화된 물질이 물이나 바람에 의해 다른 곳으로 옮겨지는 현상을(를) 의미합니다.",
+    "explanation": "\"침식\"은(는) 바위와 흙이 흐르는 물이나 바람에 깎여 나가는 현상을(를) 의미합니다.",
     "example": "침식으로 인해 강가가 점점 좁아지고 있다."
   },
   {
@@ -10832,13 +10832,13 @@ const BRAINFIT_VOCAB_DATA = {
   {
     "word": "혜성",
     "question": "<span class=\"word-highlight\">혜성</span>의 뜻은?",
-    "hint": "긴 꼬리를 가진 얼음과 먼지...",
+    "hint": "태양에 가까워지면 꼬리가 ...",
     "correctAnswer": 1,
-    "meaning": "긴 꼬리를 가진 얼음과 먼지 덩어리",
+    "meaning": "태양에 가까워지면 꼬리가 생기는 얼음과 먼지 덩어리",
     "subject": "earth",
     "fieldLabel": "지구과학",
     "koreanLevel": 5,
-    "explanation": "\"혜성\"은(는) 긴 꼬리를 가진 얼음과 먼지 덩어리을(를) 의미합니다.",
+    "explanation": "\"혜성\"은(는) 태양에 가까워지면 꼬리가 생기는 얼음과 먼지 덩어리을(를) 의미합니다.",
     "example": "혜성이 지나가면 길고 아름다운 꼬리가 생긴다."
   },
   {
@@ -16116,14 +16116,14 @@ const BRAINFIT_VOCAB_DATA = {
   {
     "word": "검사",
     "question": "<span class=\"word-highlight\">검사</span>의 뜻은?",
-    "hint": "범죄를 수사하고 기소하는 사...",
+    "hint": "범죄 혐의가 있는 사람을 재...",
     "correctAnswer": 1,
-    "meaning": "범죄를 수사하고 기소하는 사람",
+    "meaning": "범죄 혐의가 있는 사람을 재판에 넘기고 처벌을 요구하는 사람",
     "subject": "law",
     "fieldLabel": "법",
     "koreanLevel": 5,
-    "explanation": "\"검사\"은(는) 범죄를 수사하고 기소하는 사람을(를) 의미합니다.",
-    "example": "검사는 범죄를 조사하고 법정에 세운다."
+    "explanation": "\"검사\"은(는) 범죄 혐의가 있는 사람을 재판에 넘기고 처벌을 요구하는 사람을(를) 의미합니다.",
+    "example": "검사는 법정에서 피고인의 처벌을 요구한다."
   },
   {
     "word": "민사재판",
@@ -46128,14 +46128,14 @@ const BRAINFIT_VOCAB_DATA = {
   {
     "word": "서얼",
     "question": "<span class=\"word-highlight\">서얼</span>의 뜻은?",
-    "hint": "양반과 천민 사이에서 태어난...",
+    "hint": "양반과 정식 부인이 아닌 여...",
     "correctAnswer": 1,
-    "meaning": "양반과 천민 사이에서 태어난 자녀",
+    "meaning": "양반과 정식 부인이 아닌 여성 사이에서 태어난 자녀",
     "subject": "people1",
     "fieldLabel": "한국인물",
     "koreanLevel": 5,
-    "explanation": "\"서얼\"은(는) 양반과 천민 사이에서 태어난 자녀을(를) 의미합니다.",
-    "example": "서얼은 양반과 천민 사이의 자녀를 뜻한다."
+    "explanation": "\"서얼\"은(는) 양반과 정식 부인이 아닌 여성 사이에서 태어난 자녀을(를) 의미합니다.",
+    "example": "허준은 서얼이라는 까닭으로 차별을 받았다."
   },
   {
     "word": "차별",

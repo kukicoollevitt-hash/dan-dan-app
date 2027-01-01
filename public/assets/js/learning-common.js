@@ -1681,11 +1681,14 @@
     window.gradeRemedial = gradeRemedial;
     window.resetRemedial = resetRemedial;
 
-    // 🔧 브레인딥: 단원 파일마다 다른 옛 보완학습 함수(맞힌 영역 숨김·해설 없음) 대신 이 공용 함수를 쓴다(2026-12-31)
-    if (/\/deep_[a-z]+\d*_\d\d\.html/.test(location.pathname)) {
+    // 🔧 단원 파일마다 다른 옛 보완학습 함수(다 맞히면 안 열림·해설 안 나옴) 대신 이 공용 함수를 쓴다
+    //    브레인딥 2026-12-31, 온·업·핏 2027-01-01. 되돌리려면 아래 조건에서 해당 이름을 빼면 된다
+    if (/\/(deep_|on_|fit_)?(bio|chem|earth|physics|geo|law|pol|soc|classic|modern|people1|people2|world1|world2)_\d\d(\.html)?$/.test(location.pathname)) {
       // 단원 파일의 같은 이름 함수가 이 이름들을 덮어쓰므로, 지금 시점의 공용 함수를 따로 붙잡아 둔다
       const commonRemedial = [openRemedial, gradeRemedial, resetRemedial];
       const useCommonRemedial = function () {
+        // 단원 파일이 const REMEDIAL_BANK로 선언하면 window에는 안 붙으므로 맞춰 준다
+        try { if (typeof REMEDIAL_BANK !== 'undefined') window.REMEDIAL_BANK = REMEDIAL_BANK; } catch (e) {}
         window.openRemedial = commonRemedial[0];
         window.gradeRemedial = commonRemedial[1];
         window.resetRemedial = commonRemedial[2];
