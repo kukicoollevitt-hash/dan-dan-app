@@ -665,7 +665,7 @@ const STUDENT_KEYED_COLLECTIONS = [
   'gateattempts', 'gatepasses', 'gukeoexpeditionstates',
   'monggeulstates', 'monggeulscores', 'monggeuldexes', 'monggeulraffles',   // 2026년 기록(보관)
   'monggeulstates_2027', 'monggeulscores_2027', 'monggeuldexes_2027', 'monggeulraffles_2027',
-  'santamonggeulscores', 'santasnackapplies', 'snackorders',
+  'santamonggeulscores', 'santasnackapplies', 'santamonggeulscores_2027', 'santasnackapplies_2027', 'snackorders',
   'wordbattlerecords', 'wordbattlealltimes', 'wordbattlestudentstates', 'wordbattlecapstates', 'wordbattledailies',
   'literacykingrecords', 'literacykingalltimes', 'literacykingstudentstates', 'literacykingdailies',
   'speedreadingkings', 'speedvocabkings',
@@ -35911,7 +35911,7 @@ app.get('/api/seosul/leaderboard', async (req, res) => {
 });
 
 // 🎄 크리스마스 문학블록팡팡 — 결과 제출(학생별 최고기록 1개: 완료단계↑, 동률이면 총시간↓)
-app.post('/api/santa-monggeul/submit', async (req, res) => {
+app.post('/api/santa-monggeul/submit', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, academyName } = req.body || {};
     if (!grade || !name) return res.status(400).json({ ok: false, message: '학년·이름이 필요합니다.' });
@@ -35947,7 +35947,7 @@ const SANTA_SNACKS = [
 ];
 
 // 🎁 산타몽글 — 10단계마다 과자 응모(과자 종류 선택). 기존 CU 응모 풀(SnackOrder, 0뱃지) 합류.
-app.post('/api/santa-snack-apply', async (req, res) => {
+app.post('/api/santa-snack-apply', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, academyName, itemName } = req.body || {};
     const milestone = parseInt(req.body.milestone, 10);
@@ -36060,8 +36060,10 @@ app.get('/api/santa-monggeul/leaderboard', async (req, res) => {
 app.get('/api/super/santa-monggeul-scores', requireSuperAdmin, async (req, res) => {
   try {
     const limit = Math.min(2000, parseInt(req.query.limit, 10) || 1000);
-    const rows = await SantaMonggeulScore.find({ stage: { $gt: 0 } }).sort({ stage: -1, score: -1, timeMs: 1 }).limit(limit).lean();
-    const totalStudents = await SantaMonggeulScore.countDocuments({ stage: { $gt: 0 } });
+    // ?year=2026 → 보관 중인 2026년 순위 (읽기 전용)
+    const col = mongoose.connection.db.collection(req.query.year === '2026' ? 'santamonggeulscores' : SantaMonggeulScore.collection.name);
+    const rows = await col.find({ stage: { $gt: 0 } }).sort({ stage: -1, score: -1, timeMs: 1 }).limit(limit).toArray();
+    const totalStudents = await col.countDocuments({ stage: { $gt: 0 } });
     res.json({ ok: true, totalStudents, rows: rows.map((d, i) => ({ rank: i + 1, grade: d.grade, name: d.name, academyName: d.academyName || '', stage: d.stage, score: d.score || 0, words: d.words, timeMs: d.timeMs, plays: d.plays || 0, at: d.at })) });
   } catch (e) {
     console.error('⚠️ [산타몽글] 슈퍼 조회 실패:', e.message);

@@ -19,6 +19,7 @@ const SantaMonggeulScoreSchema = new mongoose.Schema({
 SantaMonggeulScoreSchema.index({ grade: 1, name: 1 }, { unique: true });
 SantaMonggeulScoreSchema.index({ stage: -1, score: -1, timeMs: 1 }); // 리더보드 정렬(단계→총점→시간)
 
+// 📅 해마다 새로 시작 — 2026년 기록은 'santamonggeulscores' 컬렉션에 그대로 보관, 2027년은 'santamonggeulscores_2027'에 저장 (server.js MG_YEAR 와 함께 변경)
 module.exports =
   mongoose.models.SantaMonggeulScore ||
-  mongoose.model("SantaMonggeulScore", SantaMonggeulScoreSchema);
+  mongoose.model("SantaMonggeulScore", SantaMonggeulScoreSchema, "santamonggeulscores_2027");

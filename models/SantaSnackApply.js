@@ -13,6 +13,7 @@ const SantaSnackApplySchema = new mongoose.Schema({
 
 SantaSnackApplySchema.index({ grade: 1, name: 1, milestone: 1 }, { unique: true });
 
+// 📅 해마다 새로 시작 — 2026년 기록은 'santasnackapplies' 컬렉션에 그대로 보관, 2027년은 'santasnackapplies_2027'에 저장 (server.js MG_YEAR 와 함께 변경)
 module.exports =
   mongoose.models.SantaSnackApply ||
-  mongoose.model("SantaSnackApply", SantaSnackApplySchema);
+  mongoose.model("SantaSnackApply", SantaSnackApplySchema, "santasnackapplies_2027");
