@@ -51240,6 +51240,9 @@ app.get("/api/creative-quiz/result", async (req, res) => {
 // ===== 입문(초1~2) 창작도서 읽기 기록 API (intro12-progress.js) =====
 require('./intro12-progress')(app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter, blobStore, openai, cron });
 
+// ===== ⏳ 타임캡슐 2027 (time-capsule.js) =====
+require('./time-capsule')(app, { mongoose, User, requireSuperAdmin, workbookVisionOcr });
+
 // ===== BRAIN수해력 진행 기록 API (suhae-progress.js) =====
 require('./suhae-progress')(app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter });
 

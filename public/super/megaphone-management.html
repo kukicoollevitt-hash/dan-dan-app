@@ -999,6 +999,43 @@
       </div>
     </div>
 
+    <!-- ⏳ 타임캡슐 2027 -->
+    <div class="section">
+      <div class="section-title">
+        <span>⏳ 브레인문해력 타임캡슐 2027</span>
+        <span class="count-badge" id="tcCount">총 0명</span>
+      </div>
+      <p style="color: #7f8c8d; font-size: 14px; margin-bottom: 15px;">
+        학생 메인 타임캡슐 아이콘에서 저장한 목표 3가지·실천 계획 3가지·1년 후의 나에게 한마디 (학생당 한 장, 다시 저장하면 고친 내용으로 바뀜)
+      </p>
+      <div class="filter-section" style="margin-bottom: 15px;">
+        <select id="tcCenterFilter" onchange="loadTimeCapsules()" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; min-width: 220px;">
+          <option value="">전체 센터</option>
+        </select>
+        <button class="search-btn" onclick="loadTimeCapsules()">🔄 새로고침</button>
+        <button class="search-btn" style="background: #1565c0;" onclick="downloadTimeCapsuleExcel()">📥 엑셀 다운로드</button>
+      </div>
+      <div class="snack-order-container" style="max-height: 500px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 10px;">
+        <table>
+          <thead style="position: sticky; top: 0; z-index: 10;">
+            <tr>
+              <th style="width: 50px;">번호</th>
+              <th style="width: 130px;">센터</th>
+              <th style="width: 55px;">학년</th>
+              <th style="width: 80px;">이름</th>
+              <th style="width: 27%;">3가지 목표</th>
+              <th style="width: 27%;">3가지 실천 계획</th>
+              <th>1년 후의 나에게</th>
+              <th style="width: 100px;">저장일시</th>
+            </tr>
+          </thead>
+          <tbody id="tcTableBody">
+            <tr><td colspan="8" class="loading">데이터를 불러오는 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="section">
       <div class="section-title">
         <span>💡 브레인 아이디어 LAB 접수</span>
@@ -2688,6 +2725,35 @@
       }
     }
     loadSantaMonggeulScores();
+
+    // ⏳ 타임캡슐 2027
+    async function loadTimeCapsules() {
+      const tbody = document.getElementById('tcTableBody'), sel = document.getElementById('tcCenterFilter'), center = sel.value;
+      const msg = (text, color) => { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:${color}; padding:30px;">${_smEsc(text)}</td></tr>`; };
+      try {
+        const d = await (await fetch('/api/super/time-capsule?center=' + encodeURIComponent(center))).json();
+        if (!d.ok) throw new Error(d.message || '조회 실패');
+        sel.innerHTML = '<option value="">전체 센터</option>' + d.centers.map(c => `<option value="${_smEsc(c)}"${c === center ? ' selected' : ''}>${_smEsc(c)}</option>`).join('');
+        document.getElementById('tcCount').textContent = `총 ${d.rows.length}명`;
+        if (!d.rows.length) return msg('아직 저장된 타임캡슐이 없습니다.', '#999');
+        const list = a => a.map((v, i) => `${i + 1}. ${_smEsc(v)}`).join('<br>'), cell = 'font-size:13px; line-height:1.6; vertical-align:top; word-break:keep-all; overflow-wrap:anywhere;';
+        tbody.innerHTML = d.rows.map((r, i) => `
+          <tr>
+            <td style="text-align:center;">${d.rows.length - i}</td>
+            <td style="word-break:keep-all;">${_smEsc(r.center) || '-'}</td>
+            <td style="text-align:center;">${_smEsc(r.grade)}</td>
+            <td style="text-align:center; font-weight:700;">${_smEsc(r.name)}</td>
+            <td style="${cell}">${list(r.goals)}</td>
+            <td style="${cell}">${list(r.plans)}</td>
+            <td style="${cell} white-space:pre-wrap;">${_smEsc(r.message)}</td>
+            <td style="text-align:center; font-size:12px; color:#777;">${new Date(r.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+          </tr>`).join('');
+      } catch (err) { msg(err.message, '#c00'); }
+    }
+    function downloadTimeCapsuleExcel() {
+      location.href = '/api/super/time-capsule-excel?center=' + encodeURIComponent(document.getElementById('tcCenterFilter').value);
+    }
+    loadTimeCapsules();
 
     // 💡 아이디어 LAB 접수 기록
     async function loadIdeaEntries() {

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브레인문해력 타임캡슐 2027</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: rgba(13,18,58,.82); color: #1b2354; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid #ffb800; outline-offset: 1px; }
+  /* 한 장의 카드: 이름·닫기 / 계획서(안에서 스크롤) / 단추 */
+  body { height: 100vh; height: 100dvh; padding: 20px 12px; display: flex; align-items: center; justify-content: center; }
+  .wrap { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+  .who { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #1e2a78; color: #fff; font-weight: 700; padding: 6px 8px 6px 18px; }
+  .close { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 20px; font-weight: 800; flex: none; }
+  .view { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet { position: relative; width: 100%; aspect-ratio: 1055 / 1491; overflow: hidden; }
+  .sheet img { display: block; width: 100%; height: 100%; }
+  /* 입력 칸: 그림(1055×1491)의 흰 칸 자리. 위치는 JS가 그림 좌표로 넣는다 */
+  .sheet textarea { position: absolute; resize: none; border: 0; background: transparent; font-family: inherit; font-weight: 700; line-height: 1.28; color: #1b2354; overflow: hidden; border-radius: 12px; word-break: keep-all; overflow-wrap: anywhere; }
+  .sheet textarea::placeholder { color: #8d93ae; font-weight: 500; }
+  .sheet textarea:focus { background: rgba(255,246,205,.75); }
+  .sheet textarea.miss { background: rgba(255,214,214,.75); }
+  .bar { flex: none; display: flex; gap: 8px; background: #fff; border-top: 1px solid #d9dcef; padding: 10px 12px; }
+  .bar button { flex: 1; min-height: 48px; border-radius: 12px; border: 2px solid #1e2a78; background: #fff; color: #1e2a78; font-weight: 800; font-size: 15px; word-break: keep-all; line-height: 1.2; }
+  .bar .save { flex: 1.6; background: #1e2a78; color: #fff; }
+  .bar button:disabled { opacity: .55; cursor: default; }
+  .note { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); background: #1b2354; color: #fff; border: 2px solid #ffd34d; border-radius: 12px; padding: 12px 18px; font-weight: 700; text-align: center; word-break: keep-all; z-index: 5; }
+  .pop { position: fixed; inset: 0; background: rgba(13,18,58,.72); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .pop > div { width: min(430px, 100%); max-height: 100%; overflow: auto; background: #fff; border-radius: 18px; padding: 24px; text-align: center; }
+  .pop h2 { font-size: 21px; margin-bottom: 8px; word-break: keep-all; }
+  .pop p { line-height: 1.6; margin-bottom: 16px; word-break: keep-all; }
+  .pop img { max-width: 100%; max-height: 44vh; border-radius: 8px; margin-bottom: 14px; }
+  .pop textarea { width: 100%; height: 150px; font-family: inherit; font-size: 18px; line-height: 1.5; font-weight: 700; padding: 12px; border: 2px solid #1e2a78; border-radius: 12px; margin-bottom: 12px; color: #1b2354; }
+  .pop .row { display: flex; gap: 8px; }
+  .pop .row button { flex: 1; min-height: 50px; border-radius: 12px; border: 2px solid #1e2a78; background: #fff; color: #1e2a78; font-weight: 800; font-size: 16px; }
+  .pop .row .main { background: #1e2a78; color: #fff; }
+  .pop .row button:disabled { opacity: .55; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { .bar button { font-size: 14px; } }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .who, .bar, .note, .pop, .sheet textarea { display: none !important; }
+    body, .wrap, .view { display: block; height: auto; max-height: none; padding: 0; overflow: visible; border-radius: 0; box-shadow: none; }
+    .wrap { width: 210mm; }
+    .sheet { width: 210mm; height: 296.5mm; aspect-ratio: auto; border-radius: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="who"><span id="who"></span><button class="close" id="close" aria-label="닫기">✕</button></div>
+  <div class="view"><div class="sheet" id="sheet"><img src="/images/lite/time_capsule_sheet.jpg" alt="2027년 나에게 보내는 브레인문해력 타임캡슐 계획서"></div></div>
+  <div class="bar">
+  <button id="print">🖨️ 빈 계획서 인쇄</button>
+  <button id="photo">📷 손글씨 사진 올리기</button>
+  <button class="save" id="save">⏳ 타임캡슐에 저장</button>
+  </div>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+<div class="note" id="note" role="status" hidden></div>
+<div class="pop" id="pop" role="dialog" aria-modal="true" hidden><div id="popIn"></div></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), sheet = $('sheet');
+  // [이름, 왼쪽, 위, 너비, 높이, 가장 큰 글씨, 글자 수, 안내]
+  const BOX = [
+    ['목표 1', 172, 405, 823, 71, 32, 80, '2027년에 꼭 이루고 싶은 목표를 써요'], ['목표 2', 172, 497, 823, 67, 32, 80, ''], ['목표 3', 172, 585, 823, 70, 32, 80, ''],
+    ['실천 계획 1', 167, 769, 829, 58, 30, 80, '목표를 이루려면 무엇을 할까요?'], ['실천 계획 2', 167, 846, 829, 58, 30, 80, ''], ['실천 계획 3', 167, 923, 829, 58, 30, 80, ''],
+    ['1년 후의 나에게 한마디', 48, 1080, 850, 132, 31, 200, '1년 후의 나에게 하고 싶은 말을 써요']
+  ];
+  const q = new URLSearchParams(location.search);
+  let me = { grade: q.get('grade') || '', name: q.get('name') || '' };
+  if (!me.name) try { const s = JSON.parse(localStorage.getItem('currentStudent') || '{}'); me = { grade: s.grade || '', name: s.name || '' }; } catch (e) {}
+  const KEY = `timeCapsule2027_${me.grade}_${me.name}`;
+  const showName = me.name.replace(/\(\d+\)$/, '');
+  $('who').textContent = me.name ? `${me.grade} ${showName}의 타임캡슐` : '타임캡슐';
+
+  const T = BOX.map(([label, , , , , , max, hint]) => {
+    const t = document.createElement('textarea');
+    t.maxLength = max; t.placeholder = hint; t.setAttribute('aria-label', label); t.spellcheck = false;
+    sheet.append(t);
+    return t;
+  });
+  let saved = '', base = 1;
+  const values = () => T.map(t => t.value.trim());
+  const dirty = () => JSON.stringify(values()) !== saved;
+  const empty = JSON.stringify(Array(7).fill(''));
+
+  // 글이 칸보다 길면 글씨를 줄이고, 짧으면 칸 가운데에 놓는다
+  function fit(i) {
+    const t = T[i], [, x, y, w, h, big] = BOX[i], u = base;
+    Object.assign(t.style, { left: x * u + 'px', top: y * u + 'px', width: w * u + 'px', height: h * u + 'px' });
+    const side = 12 * u;
+    let f = big, tall = 0;
+    for (; f >= 15; f--) {
+      t.style.fontSize = f * u + 'px'; t.style.padding = `0 ${side}px`; t.style.height = '0px';
+      tall = t.scrollHeight;
+      if (tall <= h * u) break;
+    }
+    t.style.height = h * u + 'px';
+    t.style.overflowY = tall > h * u + 1 ? 'auto' : 'hidden';
+    t.style.paddingTop = (i < 6 ? Math.max(0, (h * u - (t.value ? tall : Math.min(tall, big * 1.28 * u))) / 2) : 4 * u) + 'px';
+  }
+  const layout = () => { base = sheet.clientWidth / 1055; T.forEach((_, i) => fit(i)); };
+  addEventListener('resize', layout);
+
+  let timer;
+  function note(text, ms = 3000) { clearTimeout(timer); $('note').textContent = text; $('note').hidden = false; if (ms) timer = setTimeout(() => { $('note').hidden = true; }, ms); }
+  const keep = () => { try { dirty() ? localStorage.setItem(KEY, JSON.stringify(values())) : localStorage.removeItem(KEY); } catch (e) {} };
+  function fill(list) { T.forEach((t, i) => { t.value = list[i] || ''; t.classList.remove('miss'); fit(i); }); }
+
+  T.forEach((t, i) => {
+    t.addEventListener('input', () => {
+      if (i < 6 && t.value.includes('\n')) t.value = t.value.replace(/\n/g, ' ');
+      t.classList.remove('miss'); fit(i); keep();
+    });
+    t.addEventListener('keydown', e => { if (e.key === 'Enter' && i < 6 && !e.isComposing) { e.preventDefault(); T[i + 1].focus(); } });
+    // 휴대폰에서는 칸이 작으므로 큰 창을 띄워 쓴다
+    t.addEventListener('focus', () => { if (sheet.clientWidth < 520) { t.blur(); big(i); } });
+  });
+
+  function pop(title, text, buttons, extra) {
+    const box = $('popIn'); box.textContent = '';
+    const h = document.createElement('h2'); h.textContent = title; box.append(h);
+    if (text) { const p = document.createElement('p'); p.textContent = text; box.append(p); }
+    if (extra) box.append(extra);
+    const row = document.createElement('div'); row.className = 'row';
+    const made = buttons.map(([label, fn, main]) => { const b = document.createElement('button'); b.textContent = label; if (main) b.className = 'main'; b.onclick = () => fn(b); row.append(b); return b; });
+    box.append(row); $('pop').hidden = false; made[made.length - 1].focus();
+  }
+  const shut = () => { $('pop').hidden = true; };
+
+  function big(i) {
+    const a = document.createElement('textarea'); a.maxLength = BOX[i][6]; a.value = T[i].value; a.setAttribute('aria-label', BOX[i][0]);
+    const put = () => { T[i].value = a.value; T[i].dispatchEvent(new Event('input')); };
+    a.oninput = put;
+    pop(BOX[i][0], '', [i < 6 ? ['다음 칸', () => { shut(); big(i + 1); }] : null, ['다 썼어요', shut, true]].filter(Boolean), a);
+    a.focus();
+  }
+
+  const back = () => { if (parent !== window) parent.postMessage({ action: 'timeCapsuleClose' }, location.origin); else history.length > 1 ? history.back() : location.assign('/menu'); };
+  // 팝업 바깥(배경)을 누르면 ✕와 똑같이 닫는다. 글을 끌어 고르다 바깥에서 손을 뗀 것은 뺀다
+  const outside = e => e.target === document.body || e.target === document.documentElement;
+  let began = false;
+  addEventListener('pointerdown', e => { began = outside(e); });
+  addEventListener('click', e => { if (began && outside(e)) $('close').click(); });
+  $('close').onclick = () => {
+    if (!dirty() || JSON.stringify(values()) === empty) return back();
+    pop('아직 저장하지 않았어요', '쓴 글은 이 기기에 남아 있어서 다음에 이어 쓸 수 있어요.', [['나가기', back], ['계속 쓰기', shut, true]]);
+  };
+
+  $('save').onclick = async () => {
+    const v = values(), miss = v.findIndex(s => !s);
+    if (miss >= 0) {
+      T.forEach((t, i) => t.classList.toggle('miss', !v[i]));
+      T[miss].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return note(`'${BOX[miss][0]}' 칸이 비어 있어요. 빨간 칸을 모두 채워 주세요.`);
+    }
+    const b = $('save'); b.disabled = true; b.textContent = '저장하고 있어요…';
+    try {
+      const r = await fetch('/api/time-capsule/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, goals: v.slice(0, 3), plans: v.slice(3, 6), message: v[6] }) });
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) throw new Error(d.message);
+      saved = JSON.stringify(v); keep();
+      pop('⏳ 타임캡슐에 저장했어요!', '고치고 싶으면 다시 열어서 고친 뒤 저장하면 돼요.', [['더 고치기', shut], ['닫기', back, true]]);
+    } catch (e) { note(e.message && !/fetch|Load failed/i.test(e.message) ? e.message : '저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.', 5000); }
+    b.disabled = false; b.textContent = saveText();
+  };
+  const saveText = () => (saved && saved !== empty ? '⏳ 고친 내용 저장' : '⏳ 타임캡슐에 저장');
+
+  $('print').onclick = () => print();
+
+  // 📷 손글씨 사진
+  $('photo').onclick = () => { $('file').value = ''; $('file').click(); };
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    try { img.src = url; await img.decode(); } catch (e) { URL.revokeObjectURL(url); return note('사진을 열지 못했어요. 다른 사진으로 해 주세요.'); }
+    const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const data = c.toDataURL('image/jpeg', .88), see = new Image(); see.src = data; see.alt = '올린 사진';
+    pop('이 사진의 글씨를 읽을까요?', JSON.stringify(values()) !== empty ? '지금 쓴 글은 사진에서 읽은 글로 바뀌어요.' : '계획서가 똑바로, 전체가 다 보여야 잘 읽어요.', [['취소', shut], ['글씨 읽기', b => read(data, b), true]], see);
+  };
+  async function read(data, b) {
+    b.parentNode.querySelectorAll('button').forEach(x => { x.disabled = true; }); b.textContent = '읽고 있어요…';
+    try {
+      const r = await fetch('/api/time-capsule/ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageBase64: data }) });
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) throw new Error(d.message);
+      const got = [...d.goals, ...d.plans, d.message];
+      shut();
+      if (!got.some(Boolean)) return note('사진에서 글씨를 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요.', 5000);
+      // 사진에서 비어 있던 칸은 쓰던 글을 그대로 둔다
+      fill(got.map((g, i) => g || T[i].value)); keep();
+      note('다 읽었어요! 틀린 글자가 없는지 보고 저장을 눌러 주세요.', 6000);
+    } catch (e) { shut(); note(e.message && !/fetch|Load failed/i.test(e.message) ? e.message : '글씨를 읽지 못했어요. 다시 해 주세요.', 5000); }
+  }
+
+  (async () => {
+    saved = empty; layout();
+    let draft = null; try { draft = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    try {
+      const d = await (await fetch('/api/time-capsule/mine?' + new URLSearchParams(me), { cache: 'no-store' })).json();
+      if (!d.ok) note(d.message, 6000);
+      else if (d.capsule && !dirty()) { const c = d.capsule, v = [...c.goals, ...c.plans, c.message]; saved = JSON.stringify(v); fill(v); }
+    } catch (e) { note('저장한 글을 불러오지 못했어요. 인터넷을 확인해 주세요.', 6000); }
+    if (Array.isArray(draft) && draft.length === 7 && JSON.stringify(draft) !== saved && !T.some((t, i) => t.value.trim() !== JSON.parse(saved)[i])) { fill(draft); note('지난번에 쓰던 글을 이어서 써요.'); }
+    $('save').textContent = saveText();
+  })();
+})();
+</script>
+</body>
+</html>
