@@ -495,6 +495,7 @@
     <!-- 📑 상단 메뉴 탭 -->
     <div class="mgmt-tabs">
       <button class="mgmt-tab active" data-mtab="textbook" onclick="switchMgmtTab('textbook')">📚 교재 신청 내역</button>
+      <button class="mgmt-tab" data-mtab="textbook2027" onclick="switchMgmtTab('textbook2027')">📚 교재신청 내역(2027)</button>
       <button class="mgmt-tab" data-mtab="promotion" onclick="switchMgmtTab('promotion')">🛍️ 홍보물 신청 내역</button>
     </div>
 
@@ -615,13 +616,18 @@
       })[c]);
     }
 
-    // 🚚 배송비 — 주문당 3,000원 (신청 페이지 textbook_order.html의 청구 금액과 동일 기준)
-    const SHIPPING_FEE = 3000;
-    // 주문의 실제 입금 총액 = 공급가액 + VAT 10% + 배송비 (신청 시 안내 금액과 일치)
+    // 💰 주문의 실제 입금 총액 (신청 시 안내 금액과 일치)
+    //   기존: 공급가액 + VAT 10% + 배송비 3,000원 / 2027: VAT 포함 금액 + 배송비 5,000원
+    const is2027 = o => o.priceYear === 2027;
+    const shippingOf = o => is2027(o) ? 5000 : 3000;
+    const vatOf = o => is2027(o) ? 0 : Math.round((o.totalAmount || 0) * 0.1);
     function orderGrandTotal(o) {
-      const supply = o.totalAmount || 0;
-      return supply + Math.round(supply * 0.1) + SHIPPING_FEE;
+      return (o.totalAmount || 0) + vatOf(o) + shippingOf(o);
     }
+
+    // 지금 보는 탭(기존 / 2027)의 주문만
+    let show2027 = false;
+    const tabOrders = () => allOrders.filter(o => is2027(o) === show2027);
 
     function isFullyDone(o) {
       return !!(o.paymentConfirmed && o.orderConfirmed && o.deliveryCompleted);
@@ -643,11 +649,12 @@
     }
 
     function renderStats() {
-      const total = allOrders.length;
-      const pay  = allOrders.filter(o => o.paymentConfirmed).length;
-      const ord  = allOrders.filter(o => o.orderConfirmed).length;
-      const ship = allOrders.filter(o => o.deliveryCompleted).length;
-      const amt  = allOrders.reduce((s, o) => s + orderGrandTotal(o), 0);
+      const orders = tabOrders();
+      const total = orders.length;
+      const pay  = orders.filter(o => o.paymentConfirmed).length;
+      const ord  = orders.filter(o => o.orderConfirmed).length;
+      const ship = orders.filter(o => o.deliveryCompleted).length;
+      const amt  = orders.reduce((s, o) => s + orderGrandTotal(o), 0);
       document.getElementById('stats').innerHTML =
         `총 <b>${total}</b>건 · 결제확인 <b>${pay}</b> · 주문확인 <b>${ord}</b> · 배송완료 <b>${ship}</b> · 금액합계 <b>${fmtMoney(amt)}</b> <span style="color:#94a3b8;">(VAT·배송비 포함)</span>`;
       updateCombinedSummary();
@@ -668,7 +675,7 @@
     }
 
     function renderList() {
-      const list = applySearch(applyFilter(allOrders));
+      const list = applySearch(applyFilter(tabOrders()));
       const el = document.getElementById('orderList');
       if (!list.length) {
         el.innerHTML = '<div class="empty">조건에 맞는 주문이 없습니다.</div>';
@@ -696,7 +703,6 @@
         </tr>
         `;
       }).join('');
-      const vat = Math.round((o.totalAmount || 0) * 0.1);
       const grand = orderGrandTotal(o);
       const badges = [
         `<span class="badge ${o.paymentConfirmed ? 'on' : ''}">결제</span>`,
@@ -733,9 +739,10 @@
               </thead>
               <tbody>${itemsRows}</tbody>
               <tfoot>
-                <tr><td colspan="5">공급가액</td><td>${fmtMoney(o.totalAmount)}</td></tr>
-                <tr><td colspan="5">부가세(10%)</td><td>${fmtMoney(vat)}</td></tr>
-                <tr><td colspan="5">배송비</td><td>${fmtMoney(SHIPPING_FEE)}</td></tr>
+                ${is2027(o) ? `<tr><td colspan="5">교재 금액 (VAT 포함)</td><td>${fmtMoney(o.totalAmount)}</td></tr>`
+                  : `<tr><td colspan="5">공급가액</td><td>${fmtMoney(o.totalAmount)}</td></tr>
+                <tr><td colspan="5">부가세(10%)</td><td>${fmtMoney(vatOf(o))}</td></tr>`}
+                <tr><td colspan="5">배송비</td><td>${fmtMoney(shippingOf(o))}</td></tr>
                 <tr><td colspan="5">총액 (VAT·배송비 포함, ${o.totalQuantity || 0}권)</td><td>${fmtMoney(grand)}</td></tr>
               </tfoot>
             </table>
@@ -1286,7 +1293,9 @@
 
     function switchMgmtTab(tab) {
       document.querySelectorAll('.mgmt-tab').forEach(b => b.classList.toggle('active', b.dataset.mtab === tab));
-      document.getElementById('tab-textbook').style.display = (tab === 'textbook') ? '' : 'none';
+      const isBook = tab === 'textbook' || tab === 'textbook2027';
+      document.getElementById('tab-textbook').style.display = isBook ? '' : 'none';
+      if (isBook) { show2027 = tab === 'textbook2027'; renderStats(); renderList(); updateSelectedCount(); }
       document.getElementById('tab-promotion').style.display = (tab === 'promotion') ? '' : 'none';
       if (tab === 'promotion' && !promoLoaded) { promoLoaded = true; loadPromoOrders(); }
     }

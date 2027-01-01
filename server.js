@@ -2517,9 +2517,28 @@ const adminSchema = new mongoose.Schema({
   //    재계약 시 비용 낸 센터만 ON 유지, 미결제 센터는 슈퍼관리자가 OFF → 그 센터 학부모 문자 전면 중단.
   //    (본사 관리자 모니터링 문자는 이 플래그와 무관하게 항상 발송)
   parentSmsEnabled: { type: Boolean, default: true },
+
+  // 🔹 2027 교재 신청(새 금액) on/off (센터 단위) — 기본 OFF, 본사가 센터별로 켠다.
+  textbook2027Enabled: { type: Boolean, default: false },
 });
 
 const Admin = mongoose.model("Admin", adminSchema);
+
+// 🔹 교재 신청 창 권한: 켠 센터는 2027 창만, 안 켠 센터는 기존 창만, 본사는 둘 다.
+//    센터명 기준이라 선생님 계정이 여럿이거나 재계약으로 계정 문서가 새로 생겨도 그대로 이어진다.
+async function isTextbook2027Center(academyName) {
+  if (!academyName) return false;
+  return !!(await Admin.exists({ academyName, userType: "academy", deleted: { $ne: true }, textbook2027Enabled: true }));
+}
+async function textbookAccess(req) {
+  const ses = req.session || {};
+  if (ses.viewingBranch || (ses.admin && ses.admin.isSuper)) return { old: true, y2027: true };
+  if (!ses.admin) return { old: true, y2027: false };
+  const id = ses.admin.id || ses.admin.adminId;
+  const fresh = mongoose.isValidObjectId(id) ? await Admin.findById(id).select("academyName").lean() : null;
+  const on = await isTextbook2027Center((fresh || ses.admin).academyName);
+  return { old: !on, y2027: on };
+}
 
 // 🔹 학부모 문자 OFF 센터 집합 캐시 (academyName + 별칭) — 발송 지점에서 동기 조회용
 //    페이지와 동일하게 phone별 최신 계약 문서 기준으로 판정 (재계약 신규문서는 기본 ON).
@@ -5882,10 +5901,21 @@ app.get("/api/textbook-orders/all", async (req, res) => {
 // 📱 교재 신청 알림 문자 수신 번호(본사 담당자) — 여기만 고치면 수신자 변경됨
 const TEXTBOOK_ORDER_SMS_RECIPIENTS = ['01038879967', '01020173439', '01094917118'];
 
+// 💰 2027 교재 금액 — 단가는 VAT 포함 최종 금액. 신청 창(textbook_order.html)의 금액과 같아야 한다.
+const TEXTBOOK_2027 = { unit: 14000, special: { '현대문법교재': 20000, '서술형내신문학교재': 20000 }, shipping: 5000 };
+
 // ✅ 교재 신청 등록
 app.post("/api/textbook-orders", async (req, res) => {
   try {
-    const { applicantName, branchName, phone, postcode, address, addressDetail, items, memo } = req.body;
+    const { applicantName, branchName, phone, postcode, address, addressDetail, memo } = req.body;
+    let { items } = req.body;
+    const is2027 = Number(req.body.priceYear) === 2027;
+    const access = await textbookAccess(req);
+    if (is2027 ? !access.y2027 : !access.old) {
+      return res.status(403).json({ ok: false, message: is2027
+        ? "교재신청(2027)이 열려 있지 않은 센터이거나 로그인이 풀렸습니다. 다시 로그인한 뒤 신청해주세요."
+        : "이 센터는 교재신청(2027)에서 신청해주세요." });
+    }
 
     if (!applicantName || !branchName || !phone) {
       return res.status(400).json({ ok: false, message: "필수 정보를 입력해주세요." });
@@ -5895,7 +5925,12 @@ app.post("/api/textbook-orders", async (req, res) => {
       return res.status(400).json({ ok: false, message: "교재를 선택해주세요." });
     }
 
+    // 2027 단가는 화면이 보낸 값을 쓰지 않고 서버가 정한다
+    if (is2027) items = items.map(it => ({ ...it, unitPrice: TEXTBOOK_2027.special[it.bookType] || TEXTBOOK_2027.unit }));
+    const vatRate = is2027 ? 1 : 1.1;   // 2027 단가는 이미 VAT 포함
+
     const order = new TextbookOrder({
+      priceYear: is2027 ? 2027 : 0,
       applicantName,
       branchName,
       phone,
@@ -5915,21 +5950,21 @@ app.post("/api/textbook-orders", async (req, res) => {
         <td style="padding: 8px; border: 1px solid #ddd;">${item.series}</td>
         <td style="padding: 8px; border: 1px solid #ddd;">${(item.bookType === '과목별교재' || item.bookType === '특강교재' || item.bookType === '현대문법교재' || item.bookType === '서술형내신문학교재' || item.bookType === '세계사교재' || item.bookType === '창작독서입문') && item.subjectName ? item.subjectName : (item.bookType === '과목별교재' ? '-' : `${item.issueNumber}호`)}</td>
         <td style="padding: 8px; border: 1px solid #ddd;">${item.quantity}권</td>
-        <td style="padding: 8px; border: 1px solid #ddd;">${Math.round(item.quantity * item.unitPrice * 1.1).toLocaleString()}원</td>
+        <td style="padding: 8px; border: 1px solid #ddd;">${Math.round(item.quantity * item.unitPrice * vatRate).toLocaleString()}원</td>
       </tr>
     `).join('');
 
     const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-    const subtotalWithVat = Math.round(items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0) * 1.1); // VAT 포함 교재 금액
-    const shippingFee = 3000;
+    const subtotalWithVat = Math.round(items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0) * vatRate); // VAT 포함 교재 금액
+    const shippingFee = is2027 ? TEXTBOOK_2027.shipping : 3000;
     const totalAmount = subtotalWithVat + shippingFee;
 
     const mailOptions = {
       from: process.env.NAVER_EMAIL,
       to: process.env.NAVER_EMAIL,
-      subject: `[교재신청] ${branchName} - ${applicantName}님`,
+      subject: `[교재신청${is2027 ? ' 2027' : ''}] ${branchName} - ${applicantName}님`,
       html: `
-        <h2>📚 교재 신청</h2>
+        <h2>📚 교재 신청${is2027 ? ' (2027)' : ''}</h2>
         <table style="border-collapse: collapse; width: 100%; max-width: 500px; margin-bottom: 20px;">
           <tr>
             <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5; font-weight: bold; width: 100px;">지점명</td>
@@ -5986,7 +6021,7 @@ app.post("/api/textbook-orders", async (req, res) => {
     //    발송 실패해도 주문 처리에는 영향 없음(fire-and-forget)
     try {
       const _shortBranch = String(branchName || '').replace(/^브레인문해력_/, '').slice(0, 20);
-      const _orderSmsText = `[교재신청] ${_shortBranch} 총 ${totalQuantity}권`;
+      const _orderSmsText = `[교재신청${is2027 ? '2027' : ''}] ${_shortBranch} 총 ${totalQuantity}권`;
       for (const _num of TEXTBOOK_ORDER_SMS_RECIPIENTS) {
         sendSMS(_num, _orderSmsText)
           .catch(e => console.error('📱 교재신청 SMS 실패:', _num, e && e.message));
@@ -7813,6 +7848,9 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
       return bDate - aDate;  // 최신순
     });
 
+    // 🔹 교재신청(2027)을 켠 센터명
+    const textbook2027Centers = new Set(await Admin.distinct("academyName", { userType: "academy", deleted: { $ne: true }, textbook2027Enabled: true }));
+
     // 🔹 각 센터별 현재 학생 수 조회 — 승인/대기 분리 집계
     //    (표시 시 관리자의 별칭(academyAliases)까지 합산 — 지점 학생 목록과 동일 매칭)
     const studentCountByAcademy = await User.aggregate([
@@ -8370,8 +8408,8 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             contractSortAsc = null;
 
             rows.sort((a, b) => {
-              const aDate = a.cells[8]?.textContent.trim() || '';
-              const bDate = b.cells[8]?.textContent.trim() || '';
+              const aDate = a.cells[11]?.textContent.trim() || '';
+              const bDate = b.cells[11]?.textContent.trim() || '';
               const aTime = parseKoreanDate(aDate);
               const bTime = parseKoreanDate(bDate);
               return createdSortAsc ? aTime - bTime : bTime - aTime;
@@ -8459,6 +8497,32 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             }
           }
 
+          // 🔹 센터별 교재신청(2027) on/off — 같은 센터의 다른 선생님 계정도 함께 바뀐다
+          async function toggleTextbook2027(adminId, checkbox) {
+            const enabled = checkbox.checked;
+            checkbox.disabled = true;
+            try {
+              const res = await fetch('/super/api/toggle-textbook-2027', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ adminId, enabled })
+              });
+              const data = await res.json();
+              if (!data.success) throw new Error(data.message || '알 수 없는 오류');
+              document.querySelectorAll('input.tb2027').forEach(c => {
+                if (!data.adminIds.includes(c.dataset.adminId)) return;
+                c.checked = enabled;
+                c.parentElement.classList.toggle('checked', enabled);
+                c.nextSibling.textContent = enabled ? ' ON' : ' OFF';
+              });
+            } catch (err) {
+              alert('바꾸지 못했습니다: ' + err.message);
+              checkbox.checked = !enabled;
+            } finally {
+              checkbox.disabled = false;
+            }
+          }
+
           // 🔹 센터별 학부모 학습알림 문자 발송 on/off
           async function toggleParentSms(adminId, checkbox) {
             const enabled = checkbox.checked;
@@ -8529,6 +8593,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
                 <th>상태</th>
                 <th>시리즈</th>
                 <th title="학부모 학습알림 문자 발송 on/off (재계약 유료화용)">학부모문자</th>
+                <th title="켜면 이 센터 대시보드에 교재신청(2027)만 보이고 기존 교재신청은 숨겨집니다" style="white-space:nowrap;">교재신청<br>(2027)</th>
                 <th>누적/현재/초과 수</th>
                 <th style="cursor: pointer;" onclick="sortByCreatedAt()" title="클릭하여 가입일 기준 정렬">가입일 <span id="createdSortIcon">▼</span></th>
                 <th>마지막 로그인</th>
@@ -8640,6 +8705,12 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             <label class="series-checkbox-label ${a.parentSmsEnabled !== false ? 'checked' : ''}" style="cursor:pointer;" title="학부모 학습알림 문자 발송 on/off">
               <input type="checkbox" ${a.parentSmsEnabled !== false ? 'checked' : ''} onchange="toggleParentSms('${a._id}', this)" />
               ${a.parentSmsEnabled !== false ? 'ON' : 'OFF'}
+            </label>
+          </td>
+          <td style="text-align:center; white-space:nowrap;">
+            <label class="series-checkbox-label ${textbook2027Centers.has(a.academyName) ? 'checked' : ''}" style="cursor:pointer;" title="켜면 교재신청(2027)만, 끄면 기존 교재신청만 보입니다">
+              <input type="checkbox" class="tb2027" data-admin-id="${a._id}" ${textbook2027Centers.has(a.academyName) ? 'checked' : ''} onchange="toggleTextbook2027('${a._id}', this)" />
+              ${textbook2027Centers.has(a.academyName) ? 'ON' : 'OFF'}
             </label>
           </td>
           <td style="white-space: nowrap;">
@@ -8887,6 +8958,23 @@ app.post("/super/api/toggle-parent-sms", requireSuperAdmin, async (req, res) => 
     res.json({ success: true, enabled: !!enabled });
   } catch (err) {
     console.error("❌ /super/api/toggle-parent-sms 에러:", err);
+    res.json({ success: false, message: "서버 오류가 발생했습니다." });
+  }
+});
+
+// 🔹 센터별 교재신청(2027) on/off 토글 (슈퍼관리자) — 같은 센터명 계정 전체에 적용
+app.post("/super/api/toggle-textbook-2027", requireSuperAdmin, async (req, res) => {
+  try {
+    const { adminId, enabled } = req.body;
+    const admin = mongoose.isValidObjectId(adminId) ? await Admin.findById(adminId).select("academyName").lean() : null;
+    if (!admin || !admin.academyName) return res.status(400).json({ success: false, message: "센터를 찾을 수 없습니다." });
+    const who = { academyName: admin.academyName, userType: "academy" };
+    await Admin.updateMany(who, { $set: { textbook2027Enabled: !!enabled } });
+    const adminIds = (await Admin.find(who).select("_id").lean()).map(d => String(d._id));
+    console.log("✅ 교재신청(2027) 토글:", admin.academyName, "→", enabled ? "ON" : "OFF");
+    res.json({ success: true, enabled: !!enabled, adminIds });
+  } catch (err) {
+    console.error("❌ /super/api/toggle-textbook-2027 에러:", err);
     res.json({ success: false, message: "서버 오류가 발생했습니다." });
   }
 });
@@ -38255,7 +38343,9 @@ app.get("/api/admin/info", async (req, res) => {
         classNum: "",
         userType: "academy",
         viewMode: "super",
-        approvedSeries: viewing.approvedSeries || []
+        approvedSeries: viewing.approvedSeries || [],
+        textbook: await textbookAccess(req),  // 교재 신청 창 권한 (기존/2027)
+        textbook2027On: await isTextbook2027Center(source.academyName)   // 대시보드 버튼: 본사가 봐도 센터가 보는 그대로
       });
     }
 
@@ -38278,7 +38368,9 @@ app.get("/api/admin/info", async (req, res) => {
       adminId: adminId || "",
       grade: req.session.admin.grade || "",
       classNum: req.session.admin.classNum || "",
-      userType: req.session.admin.userType || "school"  // 🔥 학교용/센터용 구분
+      userType: req.session.admin.userType || "school",  // 🔥 학교용/센터용 구분
+      textbook: await textbookAccess(req),  // 교재 신청 창 권한 (기존/2027)
+      textbook2027On: await isTextbook2027Center(source.academyName)
     });
   } catch (error) {
     console.error("관리자 정보 조회 오류:", error);
