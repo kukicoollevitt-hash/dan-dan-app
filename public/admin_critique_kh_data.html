@@ -30,6 +30,11 @@
   tbody td { padding: 9px 8px; border-bottom: 1px solid #f1f5f9; }
   tbody tr:hover { background: #f0fdfa; }
   tbody .num { color: #94a3b8; font-weight: 600; }
+  /* 입문 표: 화면이 좁아도 맨 오른쪽 리포트·녹음 칸은 늘 보이게 */
+  .i12-table th:nth-child(n+16), .i12-table td:nth-child(n+16) { position: sticky; right: 0; }
+  .i12-table th:nth-child(16), .i12-table td:nth-child(16) { right: 108px; }
+  .i12-table td:nth-child(n+16) { background: #fff; }
+  .i12-table tbody tr:hover td:nth-child(n+16) { background: #f0fdfa; }
   .empty { padding: 40px; text-align: center; color: #94a3b8; font-size: 14px; }
   .more-bar { text-align: center; padding: 14px 0 0; }
   .more-btn { padding: 9px 24px; background: #fff; border: 2px solid #0d9488; color: #0d9488; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; }
@@ -444,29 +449,30 @@
       <button class="reset-btn" onclick="resetIntro12Filter()">초기화</button>
     </div>
     <div class="table-wrap" style="overflow-x:auto;">
-      <table style="min-width:1340px;table-layout:fixed;">
+      <table class="i12-table" style="min-width:1284px;table-layout:fixed;">
         <thead>
           <tr>
-            <th style="width:44px;">#</th>
-            <th data-sort-section="intro12" data-sort="grade" style="width:56px;">학년</th>
-            <th data-sort-section="intro12" data-sort="name" style="width:84px;">학생명</th>
-            <th data-sort-section="intro12" data-sort="academy" style="width:120px;">센터</th>
-            <th data-sort-section="intro12" data-sort="vol" style="width:48px;text-align:center;">권</th>
-            <th style="width:48px;text-align:center;">화</th>
-            <th style="width:176px;">제목</th>
-            <th style="width:66px;text-align:center;">본문<br>오답률</th>
-            <th style="width:74px;text-align:center;">빈칸 글자<br>오답률</th>
-            <th style="width:74px;text-align:center;">숨은 낱말<br>오답률</th>
-            <th style="width:84px;text-align:center;">이야기 순서<br>오답률</th>
-            <th style="width:64px;text-align:center;">줄거리<br>오답률</th>
-            <th data-sort-section="intro12" data-sort="total" style="width:68px;text-align:center;">전체<br>오답률</th>
-            <th style="width:76px;text-align:center;">읽은 시간</th>
-            <th data-sort-section="intro12" data-sort="date" style="width:150px;">완료일</th>
-            <th style="width:104px;">리포트</th>
+            <th style="width:34px;">#</th>
+            <th data-sort-section="intro12" data-sort="grade" style="width:48px;">학년</th>
+            <th data-sort-section="intro12" data-sort="name" style="width:74px;">학생명</th>
+            <th data-sort-section="intro12" data-sort="academy" style="width:108px;">센터</th>
+            <th data-sort-section="intro12" data-sort="vol" style="width:40px;text-align:center;">권</th>
+            <th style="width:40px;text-align:center;">화</th>
+            <th style="width:150px;">제목</th>
+            <th style="width:60px;text-align:center;">본문<br>오답률</th>
+            <th style="width:68px;text-align:center;">빈칸 글자<br>오답률</th>
+            <th style="width:68px;text-align:center;">숨은 낱말<br>오답률</th>
+            <th style="width:80px;text-align:center;">이야기 순서<br>오답률</th>
+            <th style="width:58px;text-align:center;">줄거리<br>오답률</th>
+            <th data-sort-section="intro12" data-sort="total" style="width:62px;text-align:center;">전체<br>오답률</th>
+            <th style="width:70px;text-align:center;">읽은 시간</th>
+            <th data-sort-section="intro12" data-sort="date" style="width:128px;">완료일</th>
+            <th style="width:88px;">리포트</th>
+            <th style="width:108px;">🎙️ 녹음</th>
           </tr>
         </thead>
         <tbody id="intro12Tbody">
-          <tr><td colspan="16" class="empty">불러오는 중…</td></tr>
+          <tr><td colspan="17" class="empty">불러오는 중…</td></tr>
         </tbody>
       </table>
     </div>
@@ -1551,7 +1557,29 @@
       body.innerHTML = '<div style="padding:20px;text-align:center;color:#c00;">불러오기 실패</div>';
     }
   };
+  // 창작도서입문: 이야기 한 편의 화별 녹음 (듣기·내려받기)
+  window.openIntro12Rec = async function(sid, book) {
+    const body = document.getElementById('recListBody'), note = (t, c) => { body.innerHTML = `<div style="padding:20px;text-align:center;color:${c};">${t}</div>`; };
+    document.getElementById('recListOverlay').style.display = 'flex';
+    note('불러오는 중…', '#94a3b8');
+    try {
+      const data = await (await fetch(`/api/admin/intro12/recordings?sid=${sid}&book=${book}`)).json();
+      if (!data.ok || !data.items.length) return note(esc(data.message || '녹음 기록 없음'), '#94a3b8');
+      body.innerHTML = `<div style="font-weight:800;color:#0d9488;margin-bottom:8px;">${esc(data.title)}</div>` + data.items.map(r => {
+        const url = `/api/admin/intro12/recording?sid=${sid}&book=${book}&scene=${r.scene}`;
+        return `<div style="padding:10px 12px;margin-bottom:8px;background:#f0fdfa;border-radius:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div style="font-size:13px;"><b>${r.scene + 1}화 ${esc(r.h)}</b><br><span style="color:#94a3b8;font-size:11px;">${Math.round(r.size / 1024)}KB · ${new Date(r.at).toLocaleString('ko-KR')}</span></div>
+            <button class="report-btn" style="flex:none;padding:4px 10px;font-size:11px;background:linear-gradient(135deg,#14b8a6,#0d9488);" onclick="downloadIntro12Rec(this,'${url}')">⬇️ 다운로드</button>
+          </div>
+          <audio controls preload="none" src="${url}&play=1" style="width:100%;height:34px;margin-top:8px;"></audio>
+        </div>`;
+      }).join('');
+    } catch (err) { note('불러오기 실패', '#c00'); }
+  };
+  window.downloadIntro12Rec = (btn, url) => fetchAndSave(url, '녹음.mp4', btn);
   window.closeRecList = function() {
+    document.querySelectorAll('#recListBody audio').forEach(a => a.pause());
     document.getElementById('recListOverlay').style.display = 'none';
   };
   document.getElementById('recListOverlay').addEventListener('click', (e) => {
@@ -1695,7 +1723,7 @@
       const data = await res.json();
       if (call !== st.call) return;
       if (!data.ok) {
-        $('intro12Tbody').innerHTML = `<tr><td colspan="16" class="empty" style="color:#c00;">${esc(data.message || '오류')}</td></tr>`;
+        $('intro12Tbody').innerHTML = `<tr><td colspan="17" class="empty" style="color:#c00;">${esc(data.message || '오류')}</td></tr>`;
         return;
       }
       st.total = data.total;
@@ -1707,7 +1735,7 @@
       $('intro12MoreBtn').style.display = st.offset < st.total ? 'inline-block' : 'none';
     } catch (err) {
       console.error(err);
-      if (call === st.call) $('intro12Tbody').innerHTML = '<tr><td colspan="16" class="empty" style="color:#c00;">네트워크 오류</td></tr>';
+      if (call === st.call) $('intro12Tbody').innerHTML = '<tr><td colspan="17" class="empty" style="color:#c00;">네트워크 오류</td></tr>';
     }
   }
   function fmtWrong(v, n) { // 오답률: 높을수록 붉게
@@ -1718,7 +1746,7 @@
   function renderIntro12Rows(items) {
     const tbody = $('intro12Tbody'), st = state.intro12;
     if (st.offset === 0 && items.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="16" class="empty">창작도서입문 읽기 기록이 없습니다.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="17" class="empty">창작도서입문 읽기 기록이 없습니다.</td></tr>';
       return;
     }
     const cut = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
@@ -1735,6 +1763,7 @@
         <td style="text-align:center;font-size:12px;color:#6b7280;white-space:nowrap;">${it.time ? (it.time >= 60 ? Math.floor(it.time / 60) + '분 ' : '') + it.time % 60 + '초' : '-'}</td>
         <td style="font-size:12px;color:#6b7280;white-space:nowrap;">${it.done ? fmtDate(it.at) : `<span style="color:#b45309;font-weight:700;">${it.p < 6 ? '읽는 중 ' + it.p + '/6' : '놀이 ' + it.g + '/4'}</span>`}</td>
         <td><button class="report-btn" style="white-space:nowrap;" onclick="openReport('intro12','${esc(it.grade)}','${esc(it.name)}')">📋 리포트</button></td>
+        <td>${it.rec ? `<button class="report-btn" style="background:linear-gradient(135deg,#f59e0b,#d97706);padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="openIntro12Rec('${it.sid}','${it.book}')">🎙️ ${it.rec}/6 · 개별</button>` : '<span style="color:#cbd5e1;font-size:12px;">없음</span>'}</td>
       </tr>`).join(''));
   }
   function bindIntro12Controls() {

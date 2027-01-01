@@ -34,7 +34,7 @@ const PLAY=`<section class="play" id="play">
 // cur = {p:맞힌 장면 수, w:[장면마다 틀린 횟수], t:[장면마다 걸린 초], g:[끝낸 놀이], c:다 읽음, n:끝까지 읽은 횟수}
 const Rec=(()=>{
   let stu=null,book='',chain=Promise.resolve();
-  const R={cur:null,off:false};
+  const R={cur:null,off:false,voice:[]}; // voice = 이 책에서 녹음을 저장한 화
   const blank=()=>({p:0,w:[0,0,0,0,0,0],t:[0,0,0,0,0,0],g:[],e:[0,0,0,0],m:[[],[],[],[]],c:false,n:0});
   const who=()=>{for(const [s,k] of [[localStorage,'currentStudent'],[sessionStorage,'user']])try{const u=JSON.parse(s.getItem(k)||'{}');if(u&&u.grade&&u.name)return{grade:u.grade,name:u.name}}catch(e){}return null};
   const key=()=>`intro12:${stu.grade}|${stu.name}`;
@@ -52,8 +52,8 @@ const Rec=(()=>{
     book=id;stu=who();R.cur=blank();if(!stu)return R.cur;
     R.off=await teacher();
     const l=local()[id];let got=null;
-    if(l&&l.dirty&&!R.off)got=await send(id,l)||l;
-    else try{got=(await call('/api/intro12/my?'+new URLSearchParams(stu))).books[id];if(!R.off&&got)keep(id,got)}catch(e){got=l}
+    if(l&&l.dirty&&!R.off){got=await send(id,l)||l;try{R.voice=((await call('/api/intro12/my?'+new URLSearchParams(stu))).rec||{})[id]||[]}catch(e){}}
+    else try{const a=await call('/api/intro12/my?'+new URLSearchParams(stu));got=a.books[id];R.voice=(a.rec||{})[id]||[];if(!R.off&&got)keep(id,got)}catch(e){got=l}
     R.cur={...blank(),...got};if(got&&(got.g||[]).length){if(!got.e)R.cur.e=null;if(!got.m)R.cur.m=null} // 놀이 기록을 남기기 전에 읽은 책
     return R.cur;
   };
@@ -67,6 +67,13 @@ const Rec=(()=>{
     if(!stu||R.off)return;const v=local()[book];
     if(v&&v.dirty)fetch('/api/intro12/save',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({...stu,book,p:v.p,w:v.w,t:v.t,g:v.g,e:v.e,m:v.m,fresh:!!v.fresh})}).catch(()=>{});
   });
+  // 녹음 저장: 서버에만 둔다 (기기에는 파일을 남기지 않는다)
+  R.why=()=>!stu?'학생으로 로그인하면 저장할 수 있어요.':R.off?'선생님 화면이라 저장되지 않아요.':'';
+  R.sendVoice=(scene,blob)=>{
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),90000);
+    return fetch('/api/intro12/rec?'+new URLSearchParams({...stu,book,scene}),{method:'POST',headers:{'Content-Type':(blob.type||'audio/webm').split(';')[0]},body:blob,signal:c.signal})
+      .then(r=>{if(!r.ok)throw new Error(r.status);if(!R.voice.includes(scene))R.voice.push(scene)}).finally(()=>clearTimeout(t));
+  };
   R.fresh=()=>{R.cur={...blank(),n:R.cur.n,first:R.cur.first,fresh:true};R.save()};
   return R;
 })();
@@ -240,12 +247,75 @@ function careful(B){
         star();rec.p=i+1;rec.t[i]=Math.min(3600,Math.round((Date.now()-begin)/1000));Rec.save();
         say.textContent='맞았어요! 별 하나를 받았어요.';
         const next=S[i+1]||play,go=document.createElement('button');go.className='go';go.textContent=S[i+1]?'다음 장면 읽기':'이야기 놀이 하기';
-        next.hidden=false;go.onclick=()=>see(next,'start');quiz.append(go);see(quiz,'nearest');
+        next.hidden=false;go.onclick=()=>see(next,'start');s.append(voice(B,i),go);see(go,'nearest');
       });
       see(quiz,'nearest');
     }
-    mark();
+    mark();if(i<rec.p)s.append(voice(B,i));
   });
+}
+
+// 소리 내어 읽기: 문제를 맞힌 화 아래에 낭독 듣기(왼쪽)와 녹음하기(오른쪽). 녹음은 하고 싶을 때만 한다
+const REC_MAX=180; // 초
+function voice(B,i){
+  const d=document.createElement('div');d.className='voice';
+  d.innerHTML='<h3>소리 내어 읽어요</h3><div class="two"><button class="v-l">🔊 낭독 듣기</button><button class="v-r"></button></div><p aria-live="polite"></p>';
+  const put=()=>{const on=Rec.voice.includes(i);d.classList.toggle('done',on);d.querySelector('.v-r').textContent=on?'🎙️ 다시 녹음하기':'🎙️ 녹음하기';d.querySelector('p').textContent=on?'✔ 녹음을 저장했어요!':''};
+  d.querySelector('.v-l').onclick=e=>aloud(B,i,true,put,e.currentTarget);d.querySelector('.v-r').onclick=e=>aloud(B,i,false,put,e.currentTarget);
+  put();return d;
+}
+function aloud(B,i,listen,saved,from){
+  if($('.aloud'))return;
+  const d=document.createElement('div');d.className='aloud';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-labelledby="a-h"><button class="x" aria-label="닫기">✕</button><h3 id="a-h">${i+1}. ${B.scenes[i].h}</h3>
+<div class="read">${(B.cut?B.cut[i]:B.scenes[i].text).map(sayer(B,i)).map(t=>`<p>${units(B,t).replace(/[\[\]]/g,'')}</p>`).join('')}</div>
+<p class="msg" aria-live="polite"></p><audio controls hidden></audio><div class="two"><button class="v-l">🔊 낭독 듣기</button><button class="v-r">🎙️ 녹음 시작</button></div></div>`;
+  const q=s=>d.querySelector(s),U=[...d.querySelectorAll(B.cut?'.read .u':'.read p')],L=q('.v-l'),V=q('.v-r'),msg=t=>q('.msg').textContent=t,mine=q('audio');
+  let tts=null,mr=null,clock=0,blob=null,url='',gone=false,busy=false;
+  // 낭독: 읽는 의미단위를 따라 칠한다 (글자 수로 자리를 어림하고, 문장 끝의 쉼은 한 글자로 친다. 실제 낭독 6개를 재어 맞춘 값)
+  const cost=U.map((e,k)=>e.textContent.replace(/[\s“”‘’.,!?…]/g,'').length+(k<U.length-1&&/[.!?…]/.test(e.textContent)?1:0)),all=cost.reduce((a,b)=>a+b,0);
+  const on=k=>U.forEach((e,n)=>e.classList.toggle('on',n==k));
+  const hush=()=>{if(tts){tts.pause();tts.removeAttribute('src');tts=null}on(-1);L.textContent='🔊 낭독 듣기';L.classList.remove('talking')};
+  const talk=()=>{
+    if(tts)return hush();mine.pause();
+    const a=tts=new Audio('/api/intro12/tts?'+new URLSearchParams({book:Object.keys(books).find(k=>books[k]==B),scene:i}));let was=-1;
+    L.textContent='⏳ 준비하고 있어요';L.classList.add('talking');msg('');
+    a.onplaying=()=>{if(a==tts)L.textContent='⏹️ 그만 듣기'};
+    a.ontimeupdate=()=>{if(a!=tts||!a.duration||a.duration==Infinity)return;let s=0,k=0;const at=a.currentTime/a.duration*all;while(k<U.length-1&&(s+=cost[k])<=at)k++;
+      if(k!=was){was=k;on(k);const R=q('.read'),p=U[k].getBoundingClientRect(),r=R.getBoundingClientRect();if(p.top<r.top+6||p.bottom>r.bottom-6)R.scrollTop+=p.top-r.top-r.height/3}};
+    a.onended=()=>{if(a==tts){hush();msg('이제 소리 내어 읽고 녹음해 봐요.')}};
+    a.onerror=()=>{if(a==tts){hush();msg('지금은 낭독을 들을 수 없어요. 조금 뒤에 다시 눌러요.')}};
+    a.play().catch(e=>{if(a==tts&&e.name=='NotAllowedError'){hush();msg('낭독 듣기를 한 번 더 눌러요.')}});
+  };
+  const time=s=>(s/60|0)+':'+String(s%60).padStart(2,'0');
+  const ready=()=>{blob=null;URL.revokeObjectURL(url);url='';mine.pause();mine.hidden=true;mine.removeAttribute('src');d.classList.remove('rec','got');L.disabled=V.disabled=false;L.textContent='🔊 낭독 듣기';L.onclick=talk;V.textContent='🎙️ 녹음 시작';V.onclick=rec;msg(Rec.why()||(Rec.voice.includes(i)?'다시 녹음하면 새 녹음으로 바뀌어요.':''))};
+  async function rec(){
+    hush();
+    if(!window.MediaRecorder||!navigator.mediaDevices)return msg('이 기기에서는 녹음할 수 없어요.');
+    V.disabled=L.disabled=true;let st;msg('마이크를 켜는 중이에요. 허용을 물으면 ‘허용’을 눌러요.');
+    try{st=await navigator.mediaDevices.getUserMedia({audio:true})}
+    catch(e){V.disabled=L.disabled=false;return msg(e.name=='NotAllowedError'?'마이크를 쓸 수 있게 허용해 주세요. 선생님께 보여 주세요.':'마이크를 찾을 수 없어요. 선생님께 보여 주세요.')}
+    const end=()=>st.getTracks().forEach(t=>t.stop());if(gone)return end();
+    const type=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t)),bits=[],t0=Date.now();
+    try{mr=new MediaRecorder(st,type?{mimeType:type}:{});mr.ondataavailable=e=>e.data.size&&bits.push(e.data);mr.start()}catch(e){end();V.disabled=L.disabled=false;return msg('이 기기에서는 녹음할 수 없어요.')}
+    mr.onstop=()=>{
+      clearInterval(clock);end();d.classList.remove('rec');if(gone)return;
+      if(Date.now()-t0<1500||!bits.length){ready();return msg('너무 짧아요. 다시 녹음해 봐요.')}
+      blob=new Blob(bits,{type:mr.mimeType||type||'audio/webm'});url=URL.createObjectURL(blob);mine.src=url;mine.hidden=false;
+      d.classList.add('got');L.disabled=false;L.textContent='🔄 다시 녹음';L.onclick=()=>{ready();rec()};V.disabled=!!Rec.why();V.textContent='💾 저장';V.onclick=keep;msg(Rec.why()||'잘 읽었는지 들어 보고 저장해요.');
+    };
+    d.classList.add('rec');q('.read').scrollTop=0;V.disabled=false;V.textContent='⏹️ 다 읽었어요';V.onclick=()=>{if(mr.state=='recording')mr.stop()};
+    const tick=()=>{const s=(Date.now()-t0)/1000|0;msg('🔴 녹음하고 있어요 '+time(s));if(s>=REC_MAX&&mr.state=='recording')mr.stop()};tick();clock=setInterval(tick,250);
+  }
+  async function keep(){
+    if(busy)return;busy=true;L.disabled=V.disabled=true;V.textContent='⏳ 저장하는 중';msg('');
+    try{await Rec.sendVoice(i,blob);saved();busy=false;if(gone)return;ready();msg('참 잘 읽었어요! 녹음을 저장했어요.');V.textContent='🎙️ 다시 녹음'}
+    catch(e){busy=false;L.disabled=V.disabled=false;V.textContent='💾 저장';msg('저장하지 못했어요. 저장을 한 번 더 눌러요.')}
+  }
+  const close=()=>{if(busy||(blob&&!Rec.why()&&!confirm('녹음을 저장하지 않고 닫을까요?')))return;gone=true;hush();clearInterval(clock);if(mr&&mr.state=='recording')mr.stop();mine.pause();URL.revokeObjectURL(url);removeEventListener('keydown',key);d.remove();from.focus({preventScroll:true})};
+  const key=e=>{if(e.key=='Escape')close();if(e.key=='Tab'){const F=[...d.querySelectorAll('button:not(:disabled),audio:not([hidden])')],k=F.indexOf(document.activeElement);if(k<0||(e.shiftKey?k==0:k==F.length-1)){e.preventDefault();F[e.shiftKey?F.length-1:0].focus()}}};
+  q('.x').onclick=close;addEventListener('keydown',key);
+  document.body.append(d);ready();(listen?L:V).focus({preventScroll:true});if(listen)talk();
 }
 
 // 이야기 놀이에서 틀리면 나오는 고래 팝업: 응원 한마디 + 놀이마다 다른 도움말 (한 바퀴 다 나올 때까지 같은 말은 안 나온다)

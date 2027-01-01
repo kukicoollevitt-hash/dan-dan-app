@@ -3,13 +3,20 @@
 // books[책] = { p:맞힌 장면 수(0~6), w:[장면마다 틀린 횟수], t:[장면마다 걸린 초], g:[끝낸 놀이 1~4],
 //              e:[놀이마다 틀린 횟수], m:[놀이마다 틀린 것의 번호들](intro12.js의 miss 참고),
 //              c:이번 읽기를 끝냈는지, n:끝까지 읽은 횟수, first:{at,w,t,e,m} 처음 끝냈을 때 기록, at:마지막 저장 }
+// rec[책][화 0~5] = { key:저장소 파일, size, at } 소리 내어 읽은 녹음. 화마다 마지막 것 하나, 6개월 뒤 자동 삭제
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const vm = require('vm');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const express = require('express');
 
-module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter }) => {
+module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter, blobStore, openai, cron }) => {
   const Progress = mongoose.model('Intro12Progress', new mongoose.Schema({
     _id: mongoose.Schema.Types.ObjectId,
     books: { type: mongoose.Schema.Types.Mixed, default: {} },
+    rec: { type: mongoose.Schema.Types.Mixed },
     at: Date
   }, { versionKey: false, minimize: false, autoCreate: false, autoIndex: false }));
 
@@ -32,7 +39,7 @@ module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilte
       const id = await studentId(req, req.query);
       if (!id) return res.status(404).json({ ok: false, message: '학생을 찾을 수 없습니다.' });
       const d = await Progress.findById(id).lean();
-      res.set('Cache-Control', 'no-store').json({ ok: true, books: (d && d.books) || {} });
+      res.set('Cache-Control', 'no-store').json({ ok: true, books: (d && d.books) || {}, rec: Object.fromEntries(Object.entries((d && d.rec) || {}).map(([b, r]) => [b, Object.keys(r).map(Number)])) });
     } catch (err) {
       console.error('[intro12/my]', err.message);
       res.status(500).json({ ok: false, message: '서버 오류' });
@@ -149,10 +156,11 @@ module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilte
             const on = v.e && (done || (r.g || []).includes(k));
             right.push(on ? SIZE[k] : null); miss.push(on ? v.e[k - 1] || 0 : null);
           }
-          if (!done && !right[0] && !miss[0]) continue; // 열어 보기만 한 책
+          const rec = Object.keys((d.rec && d.rec[id]) || {}).length;
+          if (!done && !right[0] && !miss[0] && !rec) continue; // 열어 보기만 한 책
           const sum = a => a.reduce((x, y) => x + (y || 0), 0);
           rows.push({
-            grade: u.grade, name: u.name, academyName: u.academyName || '', book: id, ...cat[id],
+            sid: String(u._id), rec, grade: u.grade, name: u.name, academyName: u.academyName || '', book: id, ...cat[id],
             rates: right.map((n, i) => (n == null ? null : rate(n, miss[i]))), miss, total: rate(sum(right), sum(miss)), wrong: sum(miss),
             time: sum(v.t || []), done, p: r.p || 0, g: (r.g || []).length, at: v.at || r.at
           });
@@ -172,4 +180,145 @@ module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilte
       res.status(500).json({ ok: false, message: '서버 오류' });
     }
   });
+
+  // ── 소리 내어 읽기: 낭독 듣기, 녹음 저장, 선생님 내려받기 ──
+  const spot = q => { // 책과 화를 확인한다
+    const book = String(q.book || ''), scene = Number(q.scene);
+    return Object.prototype.hasOwnProperty.call(books(), book) && Number.isInteger(scene) && scene >= 0 && scene <= 5 ? { book, scene } : null;
+  };
+  const shelf = {};
+  function story(id) { // 책 자료 파일을 그대로 읽는다
+    if (!shelf[id]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'public', 'creative-book', 'intro12', id + '.js'), 'utf8'), { INTRO12: { add: (k, b) => { shelf[k] = b; } } });
+    return shelf[id];
+  }
+  const readAll = async key => {
+    const st = await blobStore.stream(key);
+    if (!st) return null;
+    const parts = [];
+    for await (const c of st) parts.push(c);
+    return Buffer.concat(parts);
+  };
+  // 아이패드는 소리를 나누어 달라고(Range) 하므로 그에 맞춰 보낸다
+  function sendSound(req, res, buf, type) {
+    res.set({ 'Content-Type': type, 'Accept-Ranges': 'bytes' });
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (!m || (!m[1] && !m[2])) return res.end(buf);
+    const from = m[1] ? +m[1] : Math.max(0, buf.length - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], buf.length - 1) : buf.length - 1;
+    if (from > to) return res.status(416).set('Content-Range', `bytes */${buf.length}`).end();
+    res.status(206).set('Content-Range', `bytes ${from}-${to}/${buf.length}`).end(buf.subarray(from, to + 1));
+  }
+
+  // 낭독: 의미단위마다 쉬어 읽는 AI 음성(브레인입문과 같은 목소리). 처음 한 번만 만들고 저장소에 두고 쓴다
+  const making = new Map();
+  async function makeVoice(key, input) {
+    const r = await openai.audio.speech.create({ model: 'gpt-4o-mini-tts', voice: 'nova', input, speed: 0.88 });
+    const buf = Buffer.from(await r.arrayBuffer());
+    await blobStore.put(key, buf, 'audio/mpeg').catch(e => console.warn('[intro12/tts] 보관 실패', e.message));
+    return buf;
+  }
+  app.get('/api/intro12/tts', async (req, res) => {
+    try {
+      const at = spot(req.query);
+      if (!at) return res.status(400).json({ ok: false, message: '책 정보가 올바르지 않습니다.' });
+      const B = story(at.book), lines = B.cut ? B.cut[at.scene] : B.scenes[at.scene].text;
+      const input = lines.map(t => t.replace(/[\[\]“”‘’]/g, '').split('|').map(u => u.trim().replace(/,$/, '')).join(', , ')).join('\n');
+      const key = `intro12-tts/${at.book}_${at.scene + 1}_${crypto.createHash('md5').update(input).digest('hex').slice(0, 8)}.mp3`;
+      let buf = await readAll(key);
+      if (!buf) {
+        if (!making.has(key)) making.set(key, makeVoice(key, input).finally(() => making.delete(key)));
+        buf = await making.get(key);
+      }
+      res.set('Cache-Control', 'public, max-age=86400');
+      sendSound(req, res, buf, 'audio/mpeg');
+    } catch (err) {
+      console.error('[intro12/tts]', err.message);
+      res.status(500).json({ ok: false, message: '낭독을 만들지 못했습니다.' });
+    }
+  });
+
+  // 어느 기기에서 녹음해도(webm, mp4) 모두 mp4로 바꾸어 저장한다
+  const toMp4 = async raw => {
+    const f = path.join(os.tmpdir(), 'intro12rec_' + crypto.randomUUID()), out = f + '.mp4';
+    try {
+      await fs.promises.writeFile(f, raw);
+      await new Promise((ok, no) => {
+        const p = spawn('ffmpeg', ['-y', '-i', f, '-t', '190', '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', out]);
+        let log = '';
+        p.stderr.on('data', d => { log = (log + d).slice(-300); });
+        p.on('error', no);
+        p.on('close', c => (c === 0 ? ok() : no(new Error('ffmpeg ' + c + ' ' + log))));
+      });
+      return await fs.promises.readFile(out);
+    } finally {
+      fs.promises.unlink(f).catch(() => {}); fs.promises.unlink(out).catch(() => {});
+    }
+  };
+  app.post('/api/intro12/rec', express.raw({ type: ['audio/*', 'video/*'], limit: '20mb' }), async (req, res) => {
+    try {
+      const at = spot(req.query);
+      if (!at || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ ok: false, message: '녹음이 올바르지 않습니다.' });
+      const id = await studentId(req, req.query);
+      if (!id) return res.status(404).json({ ok: false, message: '학생을 찾을 수 없습니다.' });
+      const buf = await toMp4(req.body), field = `rec.${at.book}.${at.scene}`, now = new Date();
+      const key = `intro12-rec/${id}/${at.book}_${at.scene + 1}_${now.getTime()}.mp4`;
+      await blobStore.put(key, buf, 'audio/mp4');
+      const old = await Progress.findOneAndUpdate({ _id: id }, { $set: { [field]: { key, size: buf.length, at: now } } }, { upsert: true }).lean();
+      const was = old && old.rec && old.rec[at.book] && old.rec[at.book][at.scene];
+      if (was) blobStore.del(was.key).catch(() => {});
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('[intro12/rec]', err.message);
+      res.status(500).json({ ok: false, message: '녹음을 저장하지 못했습니다.' });
+    }
+  });
+
+  // 선생님: 한 이야기의 녹음 (우리 센터 학생만)
+  async function recsFor(req, res) {
+    const f = await getAdminAcademyFilter(req), sid = String(req.query.sid || ''), book = String(req.query.book || '');
+    if (f === undefined) { res.status(403).json({ ok: false, message: '권한 없음' }); return null; }
+    if (!mongoose.isValidObjectId(sid) || !Object.prototype.hasOwnProperty.call(books(), book)) { res.status(400).json({ ok: false, message: '정보가 올바르지 않습니다.' }); return null; }
+    const u = await User.findOne({ _id: sid, deleted: { $ne: true }, ...(f || {}) }).select('grade name academyName').lean();
+    if (!u) { res.status(403).json({ ok: false, message: '권한 없음' }); return null; }
+    const d = await Progress.findById(sid).select('rec').lean();
+    return { u, book, rec: (d && d.rec && d.rec[book]) || {} };
+  }
+  app.get('/api/admin/intro12/recordings', requireAdminLogin, async (req, res) => {
+    try {
+      const r = await recsFor(req, res);
+      if (!r) return;
+      const B = story(r.book);
+      res.set('Cache-Control', 'no-store').json({ ok: true, title: B.title, items: Object.keys(r.rec).sort().map(k => ({ scene: +k, h: B.scenes[k].h, size: r.rec[k].size, at: r.rec[k].at })) });
+    } catch (err) {
+      console.error('[intro12/recordings]', err.message);
+      res.status(500).json({ ok: false, message: '서버 오류' });
+    }
+  });
+  app.get('/api/admin/intro12/recording', requireAdminLogin, async (req, res) => {
+    try {
+      const r = await recsFor(req, res);
+      if (!r) return;
+      const one = Object.prototype.hasOwnProperty.call(r.rec, String(req.query.scene)) && r.rec[req.query.scene], buf = one && await readAll(one.key);
+      if (!buf) return res.status(404).json({ ok: false, message: '녹음 파일이 없습니다.' });
+      const name = `${r.u.grade}_${r.u.name}_${story(r.book).title}_${+req.query.scene + 1}화.mp4`.replace(/[\\/:*?"<>|]/g, '');
+      res.set('Cache-Control', 'no-store');
+      if (!req.query.play) res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);
+      sendSound(req, res, buf, 'audio/mp4');
+    } catch (err) {
+      console.error('[intro12/recording]', err.message);
+      res.status(500).json({ ok: false, message: '서버 오류' });
+    }
+  });
+
+  // 녹음은 브레인입문과 같이 6개월 뒤 지운다 (매일 03:25)
+  async function clean(now = Date.now()) {
+    const cut = new Date(now - 180 * 86400000);
+    for await (const d of Progress.find({ rec: { $exists: true } }).select('rec').lean().cursor())
+      for (const [book, r] of Object.entries(d.rec || {})) for (const [k, v] of Object.entries(r)) {
+        if (new Date(v.at) >= cut) continue;
+        await Progress.updateOne({ _id: d._id, [`rec.${book}.${k}.key`]: v.key }, { $unset: { [`rec.${book}.${k}`]: 1 } });
+        await blobStore.del(v.key);
+      }
+  }
+  if (cron) cron.schedule('25 3 * * *', () => clean().catch(e => console.error('[intro12 녹음 정리]', e.message)), { timezone: 'Asia/Seoul' });
+  return { clean };
 };
