@@ -51525,67 +51525,8 @@ app.post("/api/suhae-report-ocr", async (req, res) => {
   }
 });
 
-// 🔍 수해력 심층보고서 자동 채점 — 학생 답안을 모범답안과 비교해 문항별 0~100점 + 피드백
-app.post("/api/suhae-report-grade", async (req, res) => {
-  try {
-    const { items } = req.body || {};
-    if (!Array.isArray(items) || !items.length) {
-      return res.status(400).json({ ok: false, message: "채점할 답안이 없습니다." });
-    }
-    // 🤖 AI 채점 (Claude 텍스트)
-    if (process.env.ANTHROPIC_API_KEY) {
-      try {
-        const Anthropic = require('@anthropic-ai/sdk');
-        const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-        const list = items.map((it, i) =>
-          `[문항 ${i + 1}]\n질문: ${it.q}\n모범답안: ${it.model}\n학생답안: ${it.answer}`
-        ).join('\n\n');
-        const system = `당신은 초등 저학년(1~2학년) 서술형 답안을 채점하는 친절한 선생님입니다.
-각 문항마다 학생답안을 모범답안의 "핵심 내용"과 비교해 0~100점으로 채점하세요.
-채점 기준(너그럽게):
-- 핵심 개념을 맞게 담았으면 85~100점
-- 핵심 중 일부만 담았으면 60~84점
-- 관련은 있으나 핵심이 약하면 30~59점
-- 거의 관련 없거나 성의 없으면 0~29점
-맞춤법·띄어쓰기·문장이 어색해도 "내용"이 맞으면 감점하지 마세요. 초1~2 눈높이로 관대하게.
-피드백은 한 문장으로, 따뜻한 격려 + 한 가지 보완점을, 반말로 써 주세요.
-반드시 아래 JSON 한 객체로만 답하세요(다른 설명 없이):
-{ "results": [ { "score": 정수0~100, "feedback": "..." }, ... ] }`;
-        const response = await anthropic.messages.create({
-          model: 'claude-sonnet-5',
-          max_tokens: 1200,
-          system,
-          messages: [{ role: 'user', content: list + '\n\n위 각 문항을 채점해 results 배열(문항 수와 같은 개수)로 JSON 응답하세요.' }]
-        });
-        let text = (response.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
-        let parsed; try { parsed = JSON.parse(text); } catch (e) { const m = text.match(/\{[\s\S]*\}/); parsed = m ? JSON.parse(m[0]) : null; }
-        if (parsed && Array.isArray(parsed.results)) {
-          const results = parsed.results.map(r => ({
-            score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))),
-            feedback: String(r.feedback || '').slice(0, 200)
-          }));
-          while (results.length < items.length) results.push({ score: 0, feedback: '답을 조금 더 자세히 써 볼까?' });
-          const total = Math.round(results.reduce((a, b) => a + b.score, 0) / results.length);
-          console.log(`📝 [report-grade] engine=claude total=${total}`);
-          return res.json({ ok: true, results: results.slice(0, items.length), total, engine: 'claude' });
-        }
-      } catch (e) {
-        console.error('[report-grade] AI 채점 실패, 폴백:', e && e.message);
-      }
-    }
-    // 폴백: 길이 기반 간이 채점
-    const results = items.map(it => {
-      const len = String(it.answer || '').trim().length;
-      const sc = len >= 60 ? 90 : (len >= 45 ? 78 : (len >= 30 ? 62 : (len >= 15 ? 40 : 10)));
-      return { score: sc, feedback: '잘 썼어! 핵심 내용을 조금만 더 담아 보자.' };
-    });
-    const total = Math.round(results.reduce((a, b) => a + b.score, 0) / results.length);
-    res.json({ ok: true, results, total, engine: 'fallback' });
-  } catch (err) {
-    console.error("❌ [suhae-report-grade] 오류:", err);
-    res.status(500).json({ ok: false, message: err.message });
-  }
-});
+// 🔍 수해력 심층보고서 자동 채점 — 레벨(학년)에 맞는 기준 (suhae-grade.js)
+require('./suhae-grade')(app);
 
 // 🎤 겨울학기 작사왕 OCR — 손글씨 도전지에 쓴 "노래 가사"를 그대로 전사해 단일 텍스트로 반환
 // 창의활동 OCR과 동일 패턴(이미지 미저장, workbookVisionOcr 재사용). 가사는 줄바꿈이 핵심이라 \n 보존.

@@ -519,6 +519,11 @@
   .rp2-stage{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding-bottom:16px}
   .rp2-head{text-align:center;border-bottom:2px solid rgba(244,183,64,.4);padding-bottom:12px}
   .rp2-title{font-size:clamp(18px,2.4vw,24px);font-weight:900;color:var(--gold-bright)}
+  .lh-review{display:inline-flex;gap:6px;flex:none}
+  .lh-review button{border:1px solid rgba(143,216,255,.55);background:rgba(20,50,80,.75);color:#bfe6ff;border-radius:999px;padding:8px 13px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer;white-space:nowrap}
+  .wt-need{padding:26px 18px;border:2px dashed #8fb7d8;border-radius:14px;text-align:center;color:#d5e9fb;font-size:15.5px;font-weight:800;line-height:1.7}
+  .rp2-lock{margin-top:9px;font-size:13.5px;font-weight:700;color:#9fb0cf}
+  .rp2-guide{font-size:15.5px;font-weight:800;color:#ffe9b0;line-height:1.5;text-align:center;margin:4px 0 12px}
   .rp2-subt{font-size:clamp(13px,1.6vw,16px);font-weight:800;color:#fff;margin-top:5px}
   .rp2-q{background:rgba(16,22,36,.55);border:1px solid rgba(244,183,64,.22);border-radius:14px;padding:14px 16px}
   .rp2-qh{font-size:clamp(14px,1.7vw,17px);font-weight:900;color:#fff;margin-bottom:9px}
@@ -1236,6 +1241,7 @@
       </div>
       <div class="topbtns">
         <button class="reset-btn" id="suhaeResetBtn" style="display:none" onclick="resetAllSuhae()">🧪 전체 초기화</button>
+        <button class="reset-btn" id="suhaeReviewBtn" style="display:none" onclick="toggleReview()"></button>
         <button class="brief-btn" onclick="openBrief()">📖 명탐정 안내</button>
       </div>
     </div>
@@ -1305,6 +1311,7 @@
       <button class="lh-back" onclick="closeLesson()">← 사무실로</button>
       <button class="lh-reset" id="lsStageBtn" onclick="resetLesson()">🔄 처음부터</button>
       <button class="lh-fwd" id="lsStageFwd" style="display:none"></button>
+      <span class="lh-review" id="lsReview" style="display:none"><button onclick="reviewMove(-1)">‹ 이전 강</button><button onclick="reviewMove(1)">다음 강 ›</button></span>
       <div class="lh-title">
         <span class="lh-case" id="lsCase">🔍 의뢰서 01</span>
         <span class="lh-stage" id="lsStage">📒 사건 조사</span>
@@ -8574,14 +8581,14 @@
     report: {
       title: '복잡한 나눗셈 없이 배수 알아내기',
       questions: [
-        { step:'① 개념 이해', q:'라마누잔 일화에서 배수 판별법 이야기는 어떻게 시작되나요?',
+        { step:'① 개념 이해', q:'라마누잔은 택시 번호 1729를 듣고 무엇을 알아챘나요?',
           model:'라마누잔은 택시 번호 1729가 두 가지 방법으로 두 세제곱수의 합이 되는 특별한 수임을 바로 알아챈 천재였어요. 우리는 그 정도는 아니어도, 어떤 수의 배수인지는 배수 판별법으로 빠르게 알 수 있어요.' },
         { step:'② 개념 분석', q:'2·5·10의 배수는 어떻게 판별하나요?',
           model:'일의 자리 숫자로 판별해요. 2의 배수는 일의 자리가 2·4·6·8·0(짝수), 5의 배수는 0 또는 5, 10의 배수는 0이에요.' },
         { step:'③ 개념 확장', q:'3·9의 배수는 어떻게 판별하나요?',
           model:'각 자리 숫자의 합으로 판별해요. 각 자리 숫자의 합이 3의 배수이면 3의 배수, 9의 배수이면 9의 배수예요.' },
         { step:'④ 종합적 사고', q:'12의 배수는 어떻게 알아보나요?',
-          model:'12는 3과 4의 곱이므로, 3의 배수이면서 동시에 4의 배수이면 12의 배수예요. 예를 들어 561228은 각 자리 합 24(3의 배수)이고 끝 두 자리 28(4의 배수)이라 12의 배수예요.' }
+          model:'3과 4의 최소공배수는 12이므로, 3의 배수이면서 동시에 4의 배수이면 12의 배수예요. 예를 들어 561228은 각 자리 합 24(3의 배수)이고 끝 두 자리 28(4의 배수)이라 12의 배수예요.' }
       ]
     }
   };
@@ -11258,6 +11265,34 @@
     return { title:'문단 제목 준비 중', clues:clues, hasLesson:false };
   }
 
+  /* ===== 👀 모두 보기 (초3 김윤슬 전용, 지문 점검·웹툰 작업용) =====
+     100강을 다 푼 상태로 열어 준다. 메모리에서만 돌아가므로 실제 기록은 읽지도 바꾸지도 않는다. */
+  var REVIEW = (function(){ try{ return myGrade==='초3' && myName==='김윤슬' && new URLSearchParams(location.search).get('teacher')!=='1' && localStorage.getItem('suhaeReview')!=='off'; }catch(e){ return false; } })();
+  function toggleReview(){ try{ localStorage.setItem('suhaeReview', REVIEW ? 'off' : 'on'); }catch(e){} location.reload(); }
+  function startReview(){
+    STORE.memoryOnly();
+    var all=function(n){ var a=[]; while(a.length<n) a.push(true); return JSON.stringify(a); };
+    for (var l=1;l<=5;l++) for (var n=1;n<=20;n++){
+      var d=getCaseData(l,n);
+      STORE.set(stateKey(l,n),all(4)); STORE.set(fillKey(l,n),all((d.fills||[]).length)); STORE.set(mainKey(l,n),all((d.paras||[]).length)); STORE.set(probKey(l,n),all((d.problems||[]).length));
+    }
+    document.getElementById('lsReview').style.display='';
+  }
+  function reviewMove(d){                                         // 같은 단계를 보면서 앞뒤 강으로 (레벨도 이어서 넘어간다)
+    var at=(activeLevel-1)*20+caseIdx-1+d;
+    if (at<0 || at>99){ showToast(d<0 ? '첫 번째 강이에요' : '마지막 강이에요'); return; }
+    var stage=['lessonRecord','lessonReport'].filter(function(id){ return document.getElementById(id).style.display==='flex'; })[0];
+    activeLevel=Math.floor(at/20)+1; caseIdx=at%20+1; _recIdx=0;
+    openLesson();
+    if (stage==='lessonRecord') goBackToRecord(); else if (stage==='lessonReport') goReport();
+    document.querySelectorAll('#lsPassage,#lsProblems,#lessonRecord,#lessonReport').forEach(function(e){ e.scrollTop=0; });
+  }
+  function webtoonMissing(img){                                   // 웹툰이 없으면 학생에게는 숨기고, 모두 보기에서는 만들 파일 이름을 알려 준다
+    var w=img.parentNode; if (!w) return;
+    if (!REVIEW){ w.style.display='none'; return; }
+    w.innerHTML='<div class="wt-need">🎨 아직 웹툰이 없어요<br>파일 이름: 레벨'+activeLevel+'_'+pad(caseIdx)+'강_'+pad(_recIdx+1)+'.jpg</div>';
+  }
+
   /* ===== 기록 보관 =====
      기기에 바로 적고, 잠시 뒤 서버에도 저장한다. 인터넷이 끊기면 기기에 두었다가 다시 이어지면 보낸다.
      선생님이 학생 화면을 보는 중이거나 리포트 화면이면 기기에도 서버에도 적지 않고 메모리에만 둔다. */
@@ -11315,7 +11350,7 @@
     function eachCase(fn){ for (var l=1;l<=5;l++) for (var n=1;n<=20;n++) fn(l,n); }
     function pushAll(){ var q=Promise.resolve(); eachCase(function(l,n){ if (has(l,n) && STORE.get(okKey(l,n))!=='1') q=q.then(function(){ return push(l,n); }); }); return q; }
     function start(){                                            // 처음 열 때: 서버 기록과 이 기기의 기록을 맞춘다
-      if (!myName){ off=true; return Promise.resolve(); }
+      if (!myName || REVIEW){ off=true; return Promise.resolve(); }
       return fetch('/api/suhae/my?grade='+encodeURIComponent(myGrade)+'&name='+encodeURIComponent(myName), { cache:'no-store' })
         .then(function(x){ if (x.status===404){ off=true; return null; } if (!x.ok) throw new Error(x.status); return x.json(); })
         .then(function(j){
@@ -11629,6 +11664,7 @@
       if (s==='report'){ btn.innerHTML = '← 사건 분석'; btn.onclick = goBackToAnalyze; }
       else if (s==='analyze'){ btn.innerHTML = '← 사건 조사'; btn.onclick = goBackToRecord; }
       else { btn.innerHTML = '🔄 처음부터'; btn.onclick = resetLesson; }
+      btn.style.display = (REVIEW && s==='record') ? 'none' : '';
     }
     // 전진 버튼 — 다음 단계가 열려 있으면 표시(전 단계 갔다가 되돌아오기)
     var fwd = document.getElementById('lsStageFwd');
@@ -11659,6 +11695,8 @@
   function setReportObj(lv,no,o){ try{ o.k=(getReportObj(lv,no).k||0)+1; STORE.set(reportKey(lv,no), JSON.stringify(o)); SYNC.touch(lv,no); }catch(e){} }
   function clearReport(lv,no){ try{ STORE.del(reportKey(lv,no)); SYNC.touch(lv,no); }catch(e){} }
 
+  // 레벨마다 보고서를 어떻게 쓰면 되는지 (채점 기준 suhae-grade.js와 맞춘다)
+  var REPORT_GUIDE={1:'가장 중요한 것을 쉬운 말로 써 보세요.',2:'묻는 것을 빠뜨리지 말고 내 말로 써 보세요.',3:'뜻과 까닭을 분명하게 써 보세요.',4:'꼭 필요한 조건이나 까닭까지 정확하게 써 보세요.',5:'까닭과 과정이 드러나게 차근차근 설명해 보세요.'};
   function renderReport(){
     var data=getCaseData(activeLevel,caseIdx);
     var rep=data.report; if(!rep){ showStage('analyze'); renderLesson(); return; }
@@ -11679,8 +11717,8 @@
         html+='<div class="rp2-q graded'+(low?' low':'')+'"><div class="rp2-qh">'+qq.step+' — '+fracHTML(qq.q)
           + (sc.score!=null?' <span class="rp2-sc-n '+scoreCls(sc.score)+'">'+sc.score+'점</span>':'') + '</div>'
           +'<div class="rp2-myans"><b>내 답</b> '+(ans[i]||'(미작성)').replace(/</g,'&lt;')+'</div>'
-          + (sc.feedback?'<div class="rp2-fb">🐋 '+sc.feedback+'</div>':'')
-          +'<div class="rp2-model" style="display:block">🐋 모범답안: '+fracHTML(qq.model)+'</div>'
+          + (sc.feedback?'<div class="rp2-fb">🐋 '+esc(sc.feedback)+'</div>':'')
+          + (sc.score>70 || passed ? '<div class="rp2-model" style="display:block">🐋 모범답안: '+fracHTML(qq.model)+'</div>' : '<div class="rp2-lock">🔒 모범답안은 통과하면 볼 수 있어요</div>')   // 베껴 쓰지 않게 통과한 문항만 보여 준다
           +'</div>';
       });
       if(passed){
@@ -11691,11 +11729,13 @@
           +'<div class="rp2-actions"><button class="rp2-submit" onclick="redoReport()">다시 쓰기</button></div>';
       }
     } else {
+      html+='<div class="rp2-guide">✏️ '+REPORT_GUIDE[activeLevel]+'</div>';
       rep.questions.forEach(function(qq,i){
-        html+='<div class="rp2-q"><div class="rp2-qh">'+qq.step+' — '+fracHTML(qq.q)+'</div>'
+        var kept=keptScore(o,i,ans[i]);
+        html+='<div class="rp2-q"><div class="rp2-qh">'+qq.step+' — '+fracHTML(qq.q)+(kept?' <span class="rp2-sc-n '+scoreCls(kept.score)+'">✅ '+kept.score+'점</span>':'')+'</div>'
           +'<textarea class="rp2-ta" id="rpta'+i+'" rows="3" placeholder="20자 이상 자유롭게 써 보세요" oninput="rpCount('+i+')">'+(ans[i]||'').replace(/</g,'&lt;')+'</textarea>'
           +'<div class="rp2-meta"><span class="rp2-cnt" id="rpcnt'+i+'">0자</span></div>'
-          +'<div class="rp2-model" id="rpmodel'+i+'" style="display:none">🐋 모범답안: '+fracHTML(qq.model)+'</div>'
+          +(REVIEW ? '<div class="rp2-model" style="display:block">🐋 모범답안: '+fracHTML(qq.model)+'</div>' : '')
           +'</div>';
       });
       html+='<div class="rp2-actions">'
@@ -11709,7 +11749,7 @@
   }
   function redoReport(){
     var o=getReportObj(activeLevel,caseIdx);
-    setReportObj(activeLevel,caseIdx,{ans:o.ans||[], done:false});   // 기존 답 유지, 채점 상태 해제
+    setReportObj(activeLevel,caseIdx,{ans:o.ans||[], scores:o.scores||[], done:false});   // 기존 답과 통과한 문항의 점수는 유지, 채점 상태 해제
     renderReport();
     showToast('70점 이하 문항을 고쳐서 다시 제출해 봐!');
   }
@@ -11720,12 +11760,6 @@
     var el=document.getElementById('rpcnt'+i);
     if(el){ el.textContent=n+'자'+(n>=20?' ✅':' / 20자 이상'); el.className='rp2-cnt'+(n>=20?' ok':''); }
   }
-  function showModelAnswers(){
-    var data=getCaseData(activeLevel,caseIdx);
-    (data.report.questions||[]).forEach(function(q,i){ var m=document.getElementById('rpmodel'+i); if(m) m.style.display='block'; });
-    showToast('🐋 모범답안을 참고해서 네 생각을 써 봐!');
-  }
-
   /* 📷 교재 OCR → 보고서 4칸 자동 입력 (창의활동 OCR 인프라 재사용) */
   function showLoading(msg){
     var o=document.getElementById('ocrLoading'); if(o) o.remove();
@@ -11770,28 +11804,34 @@
       if(ta){ ta.classList.add('rp2-bad'); ta.focus(); setTimeout(function(){ ta.classList.remove('rp2-bad'); }, 900); }
       return;
     }
-    // AI 자동 채점
+    // AI 자동 채점 (레벨에 맞는 기준은 서버 suhae-grade.js). 이미 통과했고 고치지 않은 답은 그 점수를 그대로 둔다
+    var lv=activeLevel, no=caseIdx, old=getReportObj(lv,no), kept=qs.map(function(q,i){ return keptScore(old,i,ans[i]); });
+    var ask=[]; ans.forEach(function(v,i){ if(!kept[i]) ask.push({ no:i+1, text:v }); });
+    var finish=function(results){
+      var scores=kept.map(function(k,i){ if(k) return k; var r=results.filter(function(x){ return x.no===i+1; })[0]; return { score:r.score, feedback:r.feedback }; });
+      var total=Math.round(scores.reduce(function(a,s){ return a+s.score; },0)/scores.length);
+      var pass=scores.every(function(s){ return s.score>70; });   // 모든 문항 70점 초과여야 통과
+      setReportObj(lv,no,{ans:ans,scores:scores,total:total,graded:true,done:pass});
+      renderReport();
+      if(pass){ launchFireworks(); showCelebrate('📝 채점 완료! 심층보고서 '+total+'점'); }
+      else { showNotice('70점 이하 문항이 있어요. 다시 써서 제출해요!'); }
+    };
+    if(!ask.length){ finish([]); return; }
     showLoading('🐋 고래탐정이 답안을 채점하는 중이에요...');
-    var items = qs.map(function(q,i){ return { q:q.q, model:q.model, answer:ans[i] }; });
-    fetch('/api/suhae-report-grade', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ items:items }) })
+    fetch('/api/suhae-report-grade', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ key:'L'+lv+'C'+no, answers:ask }) })
       .then(function(r){ return r.json(); })
-      .then(function(j){
+      .then(function(j){ if(!j || !j.ok || !ask.every(function(a){ return j.results.some(function(x){ return x.no===a.no; }); })) throw new Error('grade'); return j.results; })
+      .then(function(results){ hideLoading(); finish(results); }, function(){
+        // 채점하지 못하면 점수도 통과도 주지 않는다. 쓴 답만 보관하고 다시 제출하게 한다
         hideLoading();
-        var scores = (j && j.ok && j.results) ? j.results : qs.map(function(){ return {score:0,feedback:''}; });
-        var total = (j && j.ok && typeof j.total==='number') ? j.total : 0;
-        var pass = scores.every(function(s){ return (s.score||0) > 70; });   // 모든 문항 70점 초과여야 통과
-        setReportObj(activeLevel,caseIdx,{ans:ans,scores:scores,total:total,graded:true,done:pass});
+        setReportObj(lv,no,{ans:ans,scores:kept.map(function(k){ return k||{score:0,feedback:''}; }),done:false});
         renderReport();
-        if(pass){ launchFireworks(); showCelebrate('📝 채점 완료! 심층보고서 '+total+'점'); }
-        else { showNotice('70점 이하 문항이 있어요. 다시 써서 제출해요!'); }
-      })
-      .catch(function(e){
-        hideLoading();
-        setReportObj(activeLevel,caseIdx,{ans:ans,done:true});
-        showNotice('채점 서버 오류 — 제출은 저장했어요');
-        renderReport();
+        document.querySelector('.rp2-actions').insertAdjacentHTML('beforebegin','<div class="rp2-redo-msg">🐋 지금은 채점을 할 수 없어요.<br>쓴 답은 보관했으니 잠시 뒤 다시 제출해 주세요.</div>');
+        document.querySelector('.rp2-redo-msg').scrollIntoView({block:'center'});
       });
   }
+  // 지난번에 통과한 문항이고 답을 그대로 두었으면 그때 점수
+  function keptScore(o,i,text){ var s=(o.scores||[])[i]; return s && s.score>70 && (o.ans||[])[i]===text ? s : null; }
 
   function notifyParent(type){ try{ if (window.parent && window.parent !== window) window.parent.postMessage({ suhae:type }, '*'); }catch(e){} }
 
@@ -11820,7 +11860,9 @@
     var fd = getFillDone(activeLevel, caseIdx, fills.length);
     var ms = getMainSolved(activeLevel, caseIdx, (data.paras||[]).length);
     var ps = getProbSolved(activeLevel, caseIdx);
-    if (fills.length && fd.indexOf(false) >= 0){
+    if (REVIEW){
+      showStage('analyze'); renderLesson();
+    } else if (fills.length && fd.indexOf(false) >= 0){
       _recIdx = fd.indexOf(false);
       showStage('record'); renderRecord();
     } else if (ms.indexOf(false) >= 0 || ps.indexOf(false) >= 0){
@@ -12008,7 +12050,7 @@
     if (data.report){
       var ro=getReportObj(lv,no);
       var ra=getReportAnswers(lv,no,data.report.questions.length);
-      var rsc=ro.scores||[];
+      var rsc=(ro.graded||ro.done) ? (ro.scores||[]) : [];
       var rr2='';
       data.report.questions.forEach(function(q,i){
         var sc=rsc[i]||{};
@@ -12094,7 +12136,7 @@
       + right + '</div>';
     var html = '<div class="rec-stage">'
       + '<div class="rec-prog">웹툰을 보고, 숫자·단어 배지를 드래그해 빈칸을 채워요 ('+fd.filter(Boolean).length+'/'+fills.length+' 문단)</div>'
-      + '<div class="rec-webtoon"><img src="'+img+'" alt="'+(i+1)+'문단 웹툰" draggable="false" onerror="var w=this.parentNode; if(w) w.style.display=\'none\';"></div>'
+      + '<div class="rec-webtoon"><img src="'+img+'" alt="'+(i+1)+'문단 웹툰" draggable="false" onerror="webtoonMissing(this)"></div>'
       + '<div class="rec-text" id="recText">'+fracHTML(txt)+'</div>'
       + (done ? '' : '<div class="rec-tray" id="recTray">'+tray+'</div>')
       + nav + '</div>';
@@ -14142,7 +14184,7 @@
       showBubble(DETECTIVE_LINES[Math.floor(Math.random()*DETECTIVE_LINES.length)], 2800, false);
     }, 7000);
     // 입장 인사
-    setTimeout(function(){ showBubble('의뢰서를 골라 사건을 해결해봐!', 3200, false); }, 900);
+    if (!REVIEW) setTimeout(function(){ showBubble('의뢰서를 골라 사건을 해결해봐!', 3200, false); }, 900);
   }
 
   function move(dir){
@@ -14283,6 +14325,7 @@
     var cover=document.createElement('div'); cover.id='syncCover'; cover.textContent='🔍 사건 기록을 불러오는 중이에요…'; document.body.appendChild(cover);
     var open=function(){ if (cover){ cover.remove(); cover=null; renderLevels(); renderCase(false); } };
     setTimeout(open, 5000);                                      // 인터넷이 느려도 5초 뒤에는 시작한다
+    if (REVIEW) startReview();
     isTeacherView().then(function(t){ if (t){ STORE.memoryOnly(); showToast('선생님 보기: 여기서 푼 것은 저장되지 않아요'); } return SYNC.start(); }).then(function(){ if (cover) open(); else SYNC.redraw(); });
     renderLevels();
     renderCase(false);
@@ -14290,7 +14333,8 @@
   })();
   // 🧪 초3 김윤슬(테스트 계정) 전용 — 전체 초기화 버튼 노출
   if (myGrade==='초3' && myName==='김윤슬'){
-    var _rb=document.getElementById('suhaeResetBtn'); if(_rb) _rb.style.display='';
+    var _rb=document.getElementById('suhaeResetBtn'); if(_rb) _rb.style.display=REVIEW?'none':'';
+    var _vb=document.getElementById('suhaeReviewBtn'); _vb.style.display=''; _vb.textContent=REVIEW?'👀 모두 보기 켜짐':'👀 모두 보기 꺼짐';
   }
 </script>
 </body>

@@ -22,7 +22,8 @@ function cases() {
   const map = {};
   for (const [k, d] of Object.entries(box)) {
     const m = /^CASE_(L([1-5])C(\d{1,2}))$/.exec(k);
-    if (m) map[m[1]] = { lv: +m[2], no: +m[3], title: d.title, blanks: d.fills.reduce((n, f) => n + f.answers.length, 0), size: { fill: d.fills.length, main: d.paras.length, prob: d.problems.length } };
+    if (m) map[m[1]] = { lv: +m[2], no: +m[3], title: d.title, blanks: d.fills.reduce((n, f) => n + f.answers.length, 0), size: { fill: d.fills.length, main: d.paras.length, prob: d.problems.length },
+      report: d.report.questions.map(q => ({ q: q.q.replace(/<[^>]+>/g, ''), model: q.model.replace(/<[^>]+>/g, '') })) };
   }
   return (catalog = map);
 }
@@ -145,4 +146,5 @@ module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilte
     } catch (err) { fail(res, 'student', err); }
   });
 };
+module.exports.cases = cases; // 보고서 채점(suhae-grade.js)도 같은 자료를 쓴다
 module.exports._test = { cases, score };
