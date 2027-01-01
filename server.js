@@ -663,7 +663,8 @@ const STUDENT_KEYED_COLLECTIONS = [
   'critiquesubmissions', 'writing100submissions', 'creativequizresults', 'sentencereads', 'seosulscores',
   'khsubmissions', 'khexamresults', 'khcertexams', 'worldhistprogresses', 'suneungstates', 'midtermevals',
   'gateattempts', 'gatepasses', 'gukeoexpeditionstates',
-  'monggeulstates', 'monggeulscores', 'monggeuldexes', 'monggeulraffles',
+  'monggeulstates', 'monggeulscores', 'monggeuldexes', 'monggeulraffles',   // 2026년 기록(보관)
+  'monggeulstates_2027', 'monggeulscores_2027', 'monggeuldexes_2027', 'monggeulraffles_2027',
   'santamonggeulscores', 'santasnackapplies', 'snackorders',
   'wordbattlerecords', 'wordbattlealltimes', 'wordbattlestudentstates', 'wordbattlecapstates', 'wordbattledailies',
   'literacykingrecords', 'literacykingalltimes', 'literacykingstudentstates', 'literacykingdailies',
@@ -36599,8 +36600,17 @@ console.log('✅ 문해왕 월별 챔피언 정산 스케줄러 등록 (매월 1
 // ============================================================
 // 🥚 몽글 도감 API (어휘 수집 게임 · BRAIN업 어휘 · /monggeul/)
 //   도전권: 기본 10/일 + 학습 완료 시 +10 (단어월드컵·문해왕과 동일 정책)
-//   랭킹: 월간 MP(몽글 포인트) 리셋 경쟁 · 도감(MonggeulDex)은 영구 보존
+//   랭킹: 1년 누적 MP(몽글 포인트) · 도감 포함 해마다 새로 시작(MG_YEAR), 지난해 기록은 보관
 // ============================================================
+// 📅 해마다 새로 시작 — 기록은 연도별 컬렉션에 따로 저장하고 지난해 기록은 지우지 않고 그대로 보관.
+//   2026년: monggeulstates 등(이름에 연도 없음) / 2027년~: monggeulstates_2027 등
+//   새해 초기화: 이 값과 public/monggeul/index.html 의 MG_YEAR 를 함께 올리고, STUDENT_KEYED_COLLECTIONS 에 새 이름 추가
+const MG_YEAR = 2027;
+// 지난해 화면을 열어 둔 채 보내는 저장은 받지 않음 (옛 진행이 새해 기록에 섞이는 것 방지)
+function mgYearGuard(req, res, next) {
+  if (Number(req.body && req.body.y) === MG_YEAR) return next();
+  res.json({ ok: false, reload: true, message: '새로운 시즌이 시작됐어요! 화면을 새로고침해 주세요.' });
+}
 const MG_DAILY_BASELINE = 10;   // 매일 잔액을 최소 이 값까지 보충
 const MG_BALANCE_CAP = 10;      // 잔액 최대치
 const MG_REFILL_PER_UNIT = 10;  // 단원 학습 완료 시 충전량
@@ -36636,7 +36646,7 @@ const monggeulStateSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 monggeulStateSchema.index({ grade: 1, name: 1 }, { unique: true });
-const MonggeulState = mongoose.model('MonggeulState', monggeulStateSchema);
+const MonggeulState = mongoose.model('MonggeulState', monggeulStateSchema, `monggeulstates_${MG_YEAR}`);
 
 const monggeulDexSchema = new mongoose.Schema({
   grade: { type: String, required: true },
@@ -36648,7 +36658,7 @@ const monggeulDexSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 monggeulDexSchema.index({ grade: 1, name: 1 }, { unique: true });
-const MonggeulDex = mongoose.model('MonggeulDex', monggeulDexSchema);
+const MonggeulDex = mongoose.model('MonggeulDex', monggeulDexSchema, `monggeuldexes_${MG_YEAR}`);
 
 // ===== 🎟️ 몽글 도감 과목 완성 → CU 간식 응모권 (2026-08-19) =====
 //   과목×시즌 도감(시즌1: 6종/과목 …)을 모두 모으면 해당 간식에 무료 응모 1회.
@@ -36672,7 +36682,7 @@ const monggeulRaffleSchema = new mongoose.Schema({
   appliedAt: { type: Date, default: Date.now },
 });
 monggeulRaffleSchema.index({ grade: 1, name: 1, season: 1, subject: 1 }, { unique: true });
-const MonggeulRaffle = mongoose.model('MonggeulRaffle', monggeulRaffleSchema);
+const MonggeulRaffle = mongoose.model('MonggeulRaffle', monggeulRaffleSchema, `monggeulraffles_${MG_YEAR}`);
 
 // 응모 현황 조회 (도감 카드 상태 표시용)
 app.get('/api/monggeul/raffle-status', async (req, res) => {
@@ -36687,7 +36697,7 @@ app.get('/api/monggeul/raffle-status', async (req, res) => {
 });
 
 // 응모하기 — 도감 완성 여부는 서버 MonggeulDex 로 직접 검증 (클라 조작 방지)
-app.post('/api/monggeul/raffle-apply', async (req, res) => {
+app.post('/api/monggeul/raffle-apply', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, season, subject } = req.body || {};
     const s = parseInt(season, 10);
@@ -36741,7 +36751,7 @@ const monggeulScoreSchema = new mongoose.Schema({
 });
 monggeulScoreSchema.index({ grade: 1, name: 1 }, { unique: true });
 monggeulScoreSchema.index({ mp: -1 });
-const MonggeulScore = mongoose.model('MonggeulScore', monggeulScoreSchema);
+const MonggeulScore = mongoose.model('MonggeulScore', monggeulScoreSchema, `monggeulscores_${MG_YEAR}`);
 
 const MG_DEX_TOTAL = 84;  // 14과목 × 6종
 function mgDayKey() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }); }
@@ -36782,7 +36792,7 @@ app.get('/api/monggeul/state', async (req, res) => {
 });
 
 // 먹이 시도 — 무제한(도전권 없음, 1년 누적 랭킹), 정답이면 MP 적립 + 과목 정답 누적
-app.post('/api/monggeul/feed', async (req, res) => {
+app.post('/api/monggeul/feed', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, ok, sub, fever } = req.body || {};
     if (!grade || !name) return res.json({ ok: false, message: '학생 정보가 필요합니다.' });
@@ -36799,7 +36809,7 @@ app.post('/api/monggeul/feed', async (req, res) => {
 });
 
 // 펫 진행 저장 (부화 단계·성장 진행 — 기기 바뀌어도 이어하기)
-app.post('/api/monggeul/progress', async (req, res) => {
+app.post('/api/monggeul/progress', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, pet, favorites, season } = req.body || {};
     if (!grade || !name) return res.json({ ok: false });
@@ -36813,7 +36823,7 @@ app.post('/api/monggeul/progress', async (req, res) => {
 });
 
 // 보상 — 부화/진화/완성 MP + 완성 시 도감 등록
-app.post('/api/monggeul/reward', async (req, res) => {
+app.post('/api/monggeul/reward', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, type, spKey, isNew, rar, shiny } = req.body || {};
     if (!grade || !name) return res.json({ ok: false });
@@ -36863,7 +36873,14 @@ app.post('/api/monggeul/reward', async (req, res) => {
 // 🥚 슈퍼관리자 — 교과 몽글 도감 학생별 획득 현황 (누적 MP 순)
 app.get('/api/super/monggeul/students', requireSuperAdmin, async (req, res) => {
   try {
-    const [scores, dexes, states] = await Promise.all([
+    // ?year=2026 → 보관 중인 2026년 기록 (읽기 전용)
+    const isOld = req.query.year === '2026';
+    const mgDb = mongoose.connection.db;
+    const [scores, dexes, states] = await Promise.all(isOld ? [
+      mgDb.collection('monggeulscores').find({}).toArray(),
+      mgDb.collection('monggeuldexes').find({}).toArray(),
+      mgDb.collection('monggeulstates').find({}, { projection: { grade: 1, name: 1, season: 1, updatedAt: 1 } }).toArray(),
+    ] : [
       MonggeulScore.find({}).lean(),
       MonggeulDex.find({}).lean(),
       MonggeulState.find({}, { grade: 1, name: 1, season: 1, updatedAt: 1 }).lean(),
