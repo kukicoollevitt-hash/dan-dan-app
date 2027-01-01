@@ -1,5 +1,6 @@
 // ⏳ 브레인문해력 타임캡슐 2027: 학생 한 명에 한 장 (다시 저장하면 고쳐진다). 본사 확성기 관리에서 목록·엑셀
 const YEAR = 2027;
+const CLOSE = Date.parse('2027-02-01T00:00:00+09:00'); // 2027년 1월 1일~31일 밤 12시까지 쓰고 고칠 수 있다
 const LIMIT = { line: 80, message: 200 };
 
 module.exports = (app, { mongoose, User, requireSuperAdmin, workbookVisionOcr }) => {
@@ -25,6 +26,7 @@ module.exports = (app, { mongoose, User, requireSuperAdmin, workbookVisionOcr })
     const q = grade && name ? { grade, name } : s && s._id ? { _id: String(s._id) } : null;
     return q && User.findOne({ ...q, deleted: { $ne: true } }).select('grade name academyName').lean();
   }
+  const open = (req, res, next) => (Date.now() < CLOSE ? next() : res.status(403).json({ ok: false, message: '타임캡슐 쓰기는 1월 31일에 끝났어요.' }));
   const fail = (res, where, err, message) => {
     console.error(`❌ [time-capsule/${where}]`, err.message);
     res.status(500).json({ ok: false, message });
@@ -35,11 +37,11 @@ module.exports = (app, { mongoose, User, requireSuperAdmin, workbookVisionOcr })
       const u = await findStudent(req, req.query);
       if (!u) return res.status(404).json({ ok: false, message: '학생 정보를 확인할 수 없어요. 다시 로그인해 주세요.' });
       const c = await Capsule.findOne({ year: YEAR, student: u._id }).select('-_id goals plans message updatedAt').lean();
-      res.set('Cache-Control', 'no-store').json({ ok: true, center: u.academyName || '', capsule: c });
+      res.set('Cache-Control', 'no-store').json({ ok: true, open: Date.now() < CLOSE, center: u.academyName || '', capsule: c });
     } catch (err) { fail(res, 'mine', err, '불러오지 못했어요.'); }
   });
 
-  app.post('/api/time-capsule/save', async (req, res) => {
+  app.post('/api/time-capsule/save', open, async (req, res) => {
     try {
       const body = req.body || {}, s = sheet(body);
       if (![...s.goals, ...s.plans, s.message].every(Boolean)) return res.status(400).json({ ok: false, message: '빈칸을 모두 채워 주세요.' });
@@ -54,7 +56,7 @@ module.exports = (app, { mongoose, User, requireSuperAdmin, workbookVisionOcr })
   });
 
   // 📷 손으로 쓴 계획서 사진 → 일곱 칸 (사진은 저장하지 않는다)
-  app.post('/api/time-capsule/ocr', async (req, res) => {
+  app.post('/api/time-capsule/ocr', open, async (req, res) => {
     try {
       const img = req.body && req.body.imageBase64;
       if (typeof img !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(img)) return res.status(400).json({ ok: false, message: '사진이 올바르지 않아요.' });

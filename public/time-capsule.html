@@ -13,6 +13,7 @@
   body { height: 100vh; height: 100dvh; padding: 20px 12px; display: flex; align-items: center; justify-content: center; }
   .wrap { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
   .who { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #1e2a78; color: #fff; font-weight: 700; padding: 6px 8px 6px 18px; }
+  .who small { display: inline-block; margin-left: 6px; font-size: 13px; font-weight: 600; color: #ffe27a; }
   .close { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 20px; font-weight: 800; flex: none; }
   .view { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .sheet { position: relative; width: 100%; aspect-ratio: 1055 / 1491; overflow: hidden; }
@@ -51,8 +52,8 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="who"><span id="who"></span><button class="close" id="close" aria-label="닫기">✕</button></div>
-  <div class="view"><div class="sheet" id="sheet"><img src="/images/lite/time_capsule_sheet.jpg" alt="2027년 나에게 보내는 브레인문해력 타임캡슐 계획서"></div></div>
+  <div class="who"><span><span id="who"></span> <small>1월 31일까지 쓸 수 있어요</small></span><button class="close" id="close" aria-label="닫기">✕</button></div>
+  <div class="view"><div class="sheet" id="sheet"><img src="/images/lite/time_capsule_sheet.jpg?v=2" alt="2027년 나에게 보내는 브레인문해력 타임캡슐 계획서"></div></div>
   <div class="bar">
   <button id="print">🖨️ 빈 계획서 인쇄</button>
   <button id="photo">📷 손글씨 사진 올리기</button>
@@ -119,7 +120,7 @@
     });
     t.addEventListener('keydown', e => { if (e.key === 'Enter' && i < 6 && !e.isComposing) { e.preventDefault(); T[i + 1].focus(); } });
     // 휴대폰에서는 칸이 작으므로 큰 창을 띄워 쓴다
-    t.addEventListener('focus', () => { if (sheet.clientWidth < 520) { t.blur(); big(i); } });
+    t.addEventListener('focus', () => { if (sheet.clientWidth < 520 && !t.readOnly) { t.blur(); big(i); } });
   });
 
   function pop(title, text, buttons, extra) {
@@ -205,6 +206,9 @@
     let draft = null; try { draft = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     try {
       const d = await (await fetch('/api/time-capsule/mine?' + new URLSearchParams(me), { cache: 'no-store' })).json();
+      if (d.ok && !d.open) { // 기간이 끝나면 보기만 한다
+        T.forEach(t => { t.readOnly = true; }); document.querySelector('.bar').hidden = true; document.querySelector('.who small').textContent = '1월 31일에 끝났어요'; draft = null;
+      }
       if (!d.ok) note(d.message, 6000);
       else if (d.capsule && !dirty()) { const c = d.capsule, v = [...c.goals, ...c.plans, c.message]; saved = JSON.stringify(v); fill(v); }
     } catch (e) { note('저장한 글을 불러오지 못했어요. 인터넷을 확인해 주세요.', 6000); }
