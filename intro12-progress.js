@@ -137,7 +137,7 @@ module.exports = (app, { mongoose, User, requireAdminLogin, getAdminAcademyFilte
         users = await User.find({ _id: { $in: docs.map(d => d._id) }, deleted: { $ne: true } }).select(pick).lean();
       }
       const by = new Map(users.map(u => [String(u._id), u])), cat = books(), rows = [];
-      const SIZE = [6, 5, 5, 4, 3]; // 본문 문제, 빈칸, 낱말 찾기, 순서, 줄거리의 문항 수 (72편 모두 같다)
+      const SIZE = [6, 5, 5, 4, 3]; // 본문 문제, 빈칸, 낱말 찾기, 순서, 줄거리의 문항 수 (모든 이야기가 같다)
       const rate = (right, miss) => (right + miss ? 100 - Math.floor(right / (right + miss) * 100) : null);
       for (const d of docs) {
         const u = by.get(String(d._id));

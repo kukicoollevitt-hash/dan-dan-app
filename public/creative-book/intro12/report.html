@@ -57,6 +57,35 @@ body{font-family:"둥근미소","NanumSquare",sans-serif;color:#16393f;backgroun
 .end{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:7mm}
 .end img{height:36mm}
 .end p{font-size:19pt;font-weight:700;line-height:1.5}
+.top~.front{bottom:27mm}
+/* 전체 리포트: 표지 = 열두 권의 그림, 2쪽 = 종합평점 그래프와 1~12권 이야기별 평점 */
+.top{position:absolute;left:12mm;right:12mm;top:27mm;text-align:center}
+.top .k{font-size:17pt;font-weight:700;color:#3c7327}
+.top h1{font-size:44pt;line-height:1.25;margin-top:2mm}
+.pics{position:absolute;left:10mm;right:10mm;top:79mm;display:flex;flex-wrap:wrap;justify-content:center;gap:4mm}
+.pics img{width:28mm;height:39mm;object-fit:cover;border-radius:3mm;border:1mm solid #fffefa}
+.allin{padding:13mm 12mm 10mm}
+.allin .hd{padding-bottom:3.5mm}
+.sum{display:grid;grid-template-columns:auto 1fr;gap:9mm;align-items:center;margin:5mm 0 3mm;padding:5mm 8mm;border-radius:6mm;background:#dff1f1}
+.ring{position:relative;width:38mm;height:38mm}
+.ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.ring span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11pt;font-weight:700;color:#1f6f7a}
+.ring strong{font-size:25pt;line-height:1.1;color:#16393f}
+.cols{display:grid;grid-template-columns:repeat(12,1fr);text-align:center}
+.cols div{display:grid;grid-template-rows:6mm 25mm 6.5mm;justify-items:center;font-size:11.5pt;font-weight:700}
+.cols span{position:relative;width:8mm;border-radius:2mm;background:#c3dcdc;overflow:hidden}
+.cols i{position:absolute;left:0;right:0;bottom:0;background:#f5b51c}
+.cols b{padding-top:1mm}
+.cap{font-size:11pt;color:#3f5b60;margin-bottom:2mm}
+.vols{flex:1;display:grid;grid-template-rows:repeat(12,1fr);gap:1.6mm;min-height:0}
+.vol{display:grid;grid-template-columns:14mm 1fr;min-height:0}
+.vol>b{align-self:center;font-size:14pt;color:#1f6f7a}
+.vol small{display:block;font-size:9.5pt;color:#3f5b60}
+.cells{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1.4mm}
+.cell{display:flex;flex-direction:column;justify-content:space-between;padding:1.3mm 1.5mm;border-radius:2mm;background:#eef0e6;font-size:7.9pt;letter-spacing:-.04em;line-height:1.2;color:#4d6b70;overflow:hidden}
+.cell em{font-style:normal;font-weight:700;font-size:8.3pt}
+.cell.ok{background:#fff6dc;color:#16393f}
+.cell strong{font-size:13.5pt;line-height:1}
 @media print{body{background:#fff}.bar-top{display:none}.wrap{width:auto;margin:0}.sheet{margin:0}}
 </style>
 </head>
@@ -67,6 +96,23 @@ body{font-family:"둥근미소","NanumSquare",sans-serif;color:#16393f;backgroun
 (async()=>{
   const el=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let R;try{R=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch(e){}
+  const show=async()=>{
+    await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));
+    await Promise.all(['400','700'].map(f=>document.fonts.load(f+' 20px "둥근미소"','가').catch(()=>{})));
+    document.getElementById('go').onclick=()=>print();
+    document.body.dataset.ready=1;
+    setTimeout(()=>print(),300);
+  };
+  if(R&&R.all&&Array.isArray(R.vols)){ // 책장의 '전체 리포트 인쇄하기'
+    const who=el(R.name),grade=el(R.grade),line=[grade,who].filter(Boolean).join(' '),num=v=>Math.max(0,Math.min(100,+v||0)),pt=v=>v==null?'-':num(v)+'점';
+    document.title=`입문 창작도서 전체 리포트 ${R.grade} ${R.name}`;
+    document.getElementById('wrap').innerHTML=`<section class="sheet"><div class="top"><p class="k">입문 창작도서 1~12권</p><h1>전체 읽기 리포트</h1></div><div class="pics">${(R.covers||[]).filter(c=>/^[a-z]+\d{2}$/.test(c)).map(c=>`<img src="/images/입문창작도서/cover/${c}.jpg?v=20261231" alt="">`).join('')}</div><div class="front"><div class="who"><span>${grade}</span><b>${who}</b></div><p class="d">${el(R.date)}</p></div></section>
+<section class="sheet"><div class="in allin"><div class="hd"><div><p>입문 창작도서 1~12권</p><h2>전체 읽기 리포트</h2></div><p class="n">${line}</p></div>
+<div class="sum"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="51" fill="none" stroke="#c3dcdc" stroke-width="14"/>${num(R.total)?`<circle cx="60" cy="60" r="51" fill="none" stroke="#f5b51c" stroke-width="14" pathLength="100" stroke-dasharray="${num(R.total)} 100"/>`:''}</svg><span>종합평점<strong>${pt(R.total)}</strong></span></div><div class="cols">${R.vols.map((v,i)=>`<div>${pt(v.mean)}<span><i style="height:${num(v.mean)}%"></i></span><b>${i+1}권</b></div>`).join('')}</div></div>
+<p class="cap">${+R.count?`${R.vols.reduce((n,v)=>n+v.list.length,0)}편 중 ${+R.count}편을 끝까지 읽었어요. 종합평점은 끝까지 읽은 이야기 평점의 평균이에요.`:'이야기를 끝까지 읽으면 평점이 나와요.'}</p>
+<div class="vols">${R.vols.map((v,i)=>`<div class="vol"><b>${i+1}권<small>${+v.n||0}/8편</small></b><div class="cells">${v.list.map(([t,r])=>typeof r==='number'?`<div class="cell ok">${el(t)}<strong>${num(r)}점</strong></div>`:`<div class="cell">${el(t)}<em>${el(r||'아직 안 읽음')}</em></div>`).join('')}</div></div>`).join('')}</div></div></section>`;
+    return show();
+  }
   if(!R||!/^[a-z]+\d{2}$/.test(R.id)||!Array.isArray(R.rows)){document.getElementById('go').hidden=true;document.getElementById('wrap').textContent='책장에서 돋보기를 누른 뒤 다시 인쇄해 주세요.';return}
   // 책 자료에서 제목과 표지 그림을 가져온다
   let B;window.INTRO12={add:(id,b)=>B=b};
@@ -88,9 +134,7 @@ body{font-family:"둥근미소","NanumSquare",sans-serif;color:#16393f;backgroun
   await Promise.all(['400','700'].map(f=>document.fonts.load(f+' 20px "둥근미소"','가').catch(()=>{})));
   const sheet=document.querySelectorAll('.sheet')[1],box=sheet.querySelector('.in');
   for(const c of ['s1','s2'])if(box.scrollHeight>box.clientHeight+1)sheet.classList.add(c);
-  document.getElementById('go').onclick=()=>print();
-  document.body.dataset.ready=1;
-  setTimeout(()=>print(),300);
+  show();
 })();
 </script>
 </body>
