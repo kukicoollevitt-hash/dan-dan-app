@@ -35915,7 +35915,7 @@ app.post('/api/santa-monggeul/submit', mgYearGuard, async (req, res) => {
   try {
     const { grade, name, academyName } = req.body || {};
     if (!grade || !name) return res.status(400).json({ ok: false, message: '학년·이름이 필요합니다.' });
-    const stage = Math.max(0, Math.min(240, Math.round(Number(req.body.stage) || 0)));
+    const stage = Math.max(0, Math.min(360, Math.round(Number(req.body.stage) || 0)));
     const score = Math.max(0, Math.round(Number(req.body.score) || 0));
     const words = Math.max(0, Math.round(Number(req.body.words) || 0));
     const timeMs = Math.max(0, Math.round(Number(req.body.timeMs) || 0));
@@ -35952,7 +35952,7 @@ app.post('/api/santa-snack-apply', mgYearGuard, async (req, res) => {
     const { grade, name, academyName, itemName } = req.body || {};
     const milestone = parseInt(req.body.milestone, 10);
     if (!grade || !name) return res.status(400).json({ ok: false, message: '학년·이름이 필요합니다.' });
-    if (!(milestone % 10 === 0 && milestone >= 10 && milestone <= 240)) return res.status(400).json({ ok: false, message: '잘못된 단계입니다.' });
+    if (!(milestone % 10 === 0 && milestone >= 10 && milestone <= 360)) return res.status(400).json({ ok: false, message: '잘못된 단계입니다.' });
     if (SANTA_SNACKS.indexOf(itemName) < 0) return res.status(400).json({ ok: false, message: '잘못된 과자입니다.' });
     // 단계 도달 검증(서버 기록 기준) — 조작 방지
     const sc = await SantaMonggeulScore.findOne({ grade, name }).lean();
@@ -35969,11 +35969,11 @@ app.post('/api/santa-snack-apply', mgYearGuard, async (req, res) => {
     try {
       await new SnackOrder({
         grade, name, school: aName,
-        items: [{ name: `🎄 산타몽글 ${milestone}단계 선물 · ${itemName}`, price: 0, quantity: 1 }],
+        items: [{ name: `📜 한국사블록팡팡 ${milestone}단계 선물 · ${itemName}`, price: 0, quantity: 1 }],
         totalBadges: 0, status: 'pending'
       }).save();
     } catch (soErr) { console.error('산타몽글 응모 SnackOrder 합류 실패:', soErr.message); }
-    sendHQAdminNotification(name, grade, 'snackOrder', { items: [{ name: `산타몽글 ${milestone}단계 · ${itemName}` }], totalBadges: 0 }).catch(() => {});
+    sendHQAdminNotification(name, grade, 'snackOrder', { items: [{ name: `한국사블록팡팡 ${milestone}단계 · ${itemName}` }], totalBadges: 0 }).catch(() => {});
     console.log(`🎁 산타몽글 응모: ${aName} ${grade} ${name} — ${itemName} (${milestone}단계)`);
     res.json({ ok: true, itemName, milestone });
   } catch (e) {
