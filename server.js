@@ -5873,7 +5873,7 @@ app.delete("/api/book-orders/:id", requireSuperAdmin, async (req, res) => {
 // ===== 교재 신청 API (TextbookOrder) =====
 
 // ✅ 교재 신청 목록 조회
-app.get("/api/textbook-orders", async (req, res) => {
+app.get("/api/textbook-orders", requireSuperOrTextbook, async (req, res) => {
   try {
     const { branchName, phone } = req.query;
     let query = {};
@@ -5891,7 +5891,7 @@ app.get("/api/textbook-orders", async (req, res) => {
 });
 
 // ✅ 전체 교재 신청 목록 (관리자용)
-app.get("/api/textbook-orders/all", async (req, res) => {
+app.get("/api/textbook-orders/all", requireSuperOrTextbook, async (req, res) => {
   try {
     const orders = await TextbookOrder.find().sort({ createdAt: -1 });
     res.json({ ok: true, orders });
@@ -6042,7 +6042,7 @@ app.post("/api/textbook-orders", async (req, res) => {
 });
 
 // ✅ 교재 신청 수정
-app.put("/api/textbook-orders/:id", async (req, res) => {
+app.put("/api/textbook-orders/:id", requireSuperOrTextbook, async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
@@ -6074,7 +6074,7 @@ app.put("/api/textbook-orders/:id", async (req, res) => {
 });
 
 // ✅ 교재 신청 상태 토글 (결제/주문/배송 — 슈퍼관리자용)
-app.patch("/api/textbook-orders/:id/status", async (req, res) => {
+app.patch("/api/textbook-orders/:id/status", requireSuperOrTextbook, async (req, res) => {
   try {
     const { id } = req.params;
     const { field, value } = req.body || {};
@@ -6103,7 +6103,7 @@ app.patch("/api/textbook-orders/:id/status", async (req, res) => {
 });
 
 // ✅ 교재 신청 삭제
-app.delete("/api/textbook-orders/:id", async (req, res) => {
+app.delete("/api/textbook-orders/:id", requireSuperOrTextbook, async (req, res) => {
   try {
     const { id } = req.params;
     await TextbookOrder.deleteOne({ _id: id });
@@ -6117,7 +6117,7 @@ app.delete("/api/textbook-orders/:id", async (req, res) => {
 });
 
 // ✅ 교재 신청 일괄 삭제 (슈퍼관리자용)
-app.post("/api/textbook-orders/bulk-delete", async (req, res) => {
+app.post("/api/textbook-orders/bulk-delete", requireSuperOrTextbook, async (req, res) => {
   try {
     const { ids } = req.body || {};
     if (!Array.isArray(ids) || ids.length === 0) {
@@ -6135,7 +6135,7 @@ app.post("/api/textbook-orders/bulk-delete", async (req, res) => {
 // ===== 홍보몰 신청 API (PromotionOrder) =====
 
 // ✅ 홍보몰 신청 목록 조회
-app.get("/api/promotion-orders", async (req, res) => {
+app.get("/api/promotion-orders", requireSuperOrTextbook, async (req, res) => {
   try {
     const { branchName, phone } = req.query;
     const query = {};
@@ -6150,7 +6150,7 @@ app.get("/api/promotion-orders", async (req, res) => {
 });
 
 // ✅ 전체 홍보몰 신청 목록 (관리자용)
-app.get("/api/promotion-orders/all", async (req, res) => {
+app.get("/api/promotion-orders/all", requireSuperOrTextbook, async (req, res) => {
   try {
     const orders = await PromotionOrder.find().sort({ createdAt: -1 });
     res.json({ ok: true, orders });
@@ -6278,7 +6278,7 @@ app.post("/api/promotion-orders", async (req, res) => {
 });
 
 // ✅ 홍보몰 신청 수정
-app.put("/api/promotion-orders/:id", async (req, res) => {
+app.put("/api/promotion-orders/:id", requireSuperOrTextbook, async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
@@ -6316,7 +6316,7 @@ app.put("/api/promotion-orders/:id/items/:itemId/check", requireSuperOrTextbook,
 });
 
 // ✅ 홍보몰 신청 삭제
-app.delete("/api/promotion-orders/:id", async (req, res) => {
+app.delete("/api/promotion-orders/:id", requireSuperOrTextbook, async (req, res) => {
   try {
     const { id } = req.params;
     await PromotionOrder.deleteOne({ _id: id });
@@ -51242,6 +51242,9 @@ require('./intro12-progress')(app, { mongoose, User, requireAdminLogin, getAdmin
 
 // ===== ⏳ 타임캡슐 2027 (time-capsule.js) =====
 require('./time-capsule')(app, { mongoose, User, requireSuperAdmin, workbookVisionOcr });
+
+// ===== 센터용 교재·홍보몰 신청내역, 신청 창 센터 검색 (center-orders.js) =====
+require('./center-orders')(app, { Admin, TextbookOrder, PromotionOrder, getAdminAcademyFilter });
 
 // ===== BRAIN수해력 진행 기록 API (suhae-progress.js) =====
 require('./suhae-progress')(app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter });
