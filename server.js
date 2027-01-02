@@ -35752,13 +35752,14 @@ app.get('/api/seosul/me', async (req, res) => {
 // 작품 메타 (제목·유형) — bookId 기준
 const SEOSUL_LIT1 = { sonagi: '소나기', dongbaek: '동백꽃', yang: '양반전', chunhyang: '춘향전', sim: '심청전', hu: '허생전', rich: '흥부전', toki: '별주부전', love: '사랑손님과 어머니', goodday: '운수 좋은 날', cap: '꺼삐딴 리', sampo: '삼포 가는 길' };
 const SEOSUL_LIT2 = { memil: '메밀꽃 필 무렵', ahop: '아홉 켤레의 구두로 남은 사내', dalbam: '달밤', bombom: '봄봄', hwangman: '황만근은 이렇게 말했다', jangma: '장마', nanjaengi: '난쟁이가 쏘아올린 작은 공', gubo: '소설가 구보씨의 일일', guunmong: '구운몽', mansejeon: '만세전', gwangjang: '광장', garibong: '비 오는 날이면 가리봉동에 가야 한다' };
+const SEOSUL_LIT3 = { kieok: '기억 속의 들꽃', sunan: '수난이대', jongtap: '종탑 아래에서', wandeuk: '완득이', yuja: '유자소전', doldari: '돌다리', malttuk: '엄마의 말뚝', parkssi: '박씨전', honggyewol: '홍계월전', isaeng: '이생규장전', choicheok: '최척전', unyeong: '운영전' };
 function seosulBookMeta(bookId) {
   const base = String(bookId).replace(/_(adv|basic)$/, '');
-  const title = SEOSUL_LIT1[base] || SEOSUL_LIT2[base] || bookId;
+  const title = SEOSUL_LIT1[base] || SEOSUL_LIT2[base] || SEOSUL_LIT3[base] || bookId;
   let type;
   if (/_adv$/.test(bookId)) type = '심화';
   else if (/_basic$/.test(bookId)) type = '기본';
-  else if (SEOSUL_LIT1[base]) type = '기본';   // 소나기류 무접미 = 기본1권
+  else if (SEOSUL_LIT1[base] || SEOSUL_LIT3[base]) type = '기본';   // 1권·3권 무접미 = 기본
   else type = '심화';                            // 메밀꽃류 무접미 = 심화2권
   return { title: title, type: type };
 }
