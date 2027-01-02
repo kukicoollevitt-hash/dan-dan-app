@@ -1428,6 +1428,7 @@
     let deleteTargetName = "";
     let deleteTargetPhone = "";
     let seriesApproved = false; // 🔹 시리즈 권한 승인 여부 (슈퍼관리자가 승인)
+    let closedSeries = []; // 🔹 본사가 이 센터에서 닫은 시리즈 (예: 'BRAIN비평')
     let approvedSeries = []; // 🔹 승인된 시리즈 목록 (슈퍼관리자가 승인한 시리즈)
 
     // 시리즈 키 → 모달 표시용 데이터 매핑
@@ -1685,8 +1686,8 @@
         //    (부여형 assignedSeries + 기본 개방(defaultOn) 중 disabledSeries로 꺼지지 않은 것)
         const defaultOnValues = Object.values(SERIES_MAP).filter(s => s.defaultOn).map(s => s.value);
         const userDisabledSet = new Set(u.disabledSeries || []);
-        const activeDefaultCount = defaultOnValues.filter(v => !userDisabledSet.has(v)).length;
-        const totalSeriesCount = (u.assignedSeries || []).length + activeDefaultCount;
+        const activeDefaultCount = defaultOnValues.filter(v => !userDisabledSet.has(v) && !closedSeries.includes(v)).length;
+        const totalSeriesCount = (u.assignedSeries || []).filter(v => !closedSeries.includes(v)).length + activeDefaultCount;
 
         // 학습실 상태 계산 (LearningLog 기반)
         const assignedTasks = u.studyRoom?.assignedTasks || [];
@@ -1940,6 +1941,7 @@
         if (sessionData.ok && sessionData.admin) {
           seriesApproved = sessionData.admin.seriesApproved || false;
           approvedSeries = sessionData.admin.approvedSeries || [];
+          closedSeries = sessionData.admin.closedSeries || [];
           console.log('🔒 시리즈 권한 승인 상태:', seriesApproved);
           console.log('🔒 승인된 시리즈 목록:', approvedSeries);
           // 동적으로 시리즈 모달 체크박스 렌더링
@@ -2087,7 +2089,7 @@
       if (Array.isArray(studentAssignedSeries)) {
         studentAssignedSeries.forEach(series => {
           const checkbox = document.querySelector(`#series-checkbox-list input[value="${series}"]`);
-          if (checkbox) checkbox.checked = true;
+          if (checkbox && !closedSeries.includes(series)) checkbox.checked = true;
         });
       }
       // 디폴트 활성 시리즈(비평/한국사): disabledSeries에 들어 있지 않으면 체크
@@ -2132,12 +2134,13 @@
         const series = SERIES_MAP[seriesKey];
         if (!series) return;
         // 비평/한국사(defaultOn) + BRAIN 입문(alwaysAllowed)은 센터 승인과 무관하게 항상 활성
-        const isAllowed = (series.defaultOn || series.alwaysAllowed) ? true : approved.has(seriesKey);
+        //    단, 본사가 이 센터에서 닫은 시리즈는 모두 잠금
+        const isAllowed = !closedSeries.includes(series.value) && ((series.defaultOn || series.alwaysAllowed) ? true : approved.has(seriesKey));
         const disabledAttr = isAllowed ? '' : 'disabled';
         const lockClass = isAllowed ? '' : 'series-locked';
         const lockBadge = isAllowed
           ? ''
-          : ' <span class="lock-badge" title="센터 권한 외 — 본사가 부여한 항목으로 센터에서 변경 불가">🔒</span>';
+          : ' <span class="lock-badge" title="이 센터에서 열려 있지 않은 시리즈입니다. 본사에 문의해주세요.">🔒</span>';
         html += `
           <div class="checkbox-item ${lockClass}">
             <input type="checkbox" id="${series.id}" value="${series.value}" data-default-on="${series.defaultOn ? '1' : '0'}" ${disabledAttr} />

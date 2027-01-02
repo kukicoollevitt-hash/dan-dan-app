@@ -2523,9 +2523,13 @@ const adminSchema = new mongoose.Schema({
 
   // 🔹 2027 교재 신청(새 금액) on/off (센터 단위) — 기본 OFF, 본사가 센터별로 켠다.
   textbook2027Enabled: { type: Boolean, default: false },
+
+  // 🔹 이 센터에서 닫은 시리즈 (비어 있으면 전부 열림) — center-series.js
+  closedSeries: { type: [String], default: [] },
 });
 
 const Admin = mongoose.model("Admin", adminSchema);
+const centerSeries = require("./center-series")({ Admin, User });
 
 // 🔹 교재 신청 창 권한: 켠 센터는 2027 창만, 안 켠 센터는 기존 창만, 본사는 둘 다.
 //    센터명 기준이라 선생님 계정이 여럿이거나 재계약으로 계정 문서가 새로 생겨도 그대로 이어진다.
@@ -7854,6 +7858,10 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
     // 🔹 교재신청(2027)을 켠 센터명
     const textbook2027Centers = new Set(await Admin.distinct("academyName", { userType: "academy", deleted: { $ne: true }, textbook2027Enabled: true }));
 
+    // 🔹 센터별로 닫은 시리즈
+    const closedByCenter = new Map();
+    for (const a of admins) closedByCenter.set(a.academyName, [...(await centerSeries.closedFor(a.academyName))]);
+
     // 🔹 각 센터별 현재 학생 수 조회 — 승인/대기 분리 집계
     //    (표시 시 관리자의 별칭(academyAliases)까지 합산 — 지점 학생 목록과 동일 매칭)
     const studentCountByAcademy = await User.aggregate([
@@ -7906,7 +7914,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
           min-height: 100vh;
         }
         .wrap {
-          max-width: 1200px;
+          max-width: 1680px;
           margin: 0 auto;
         }
         h1 {
@@ -7972,12 +7980,34 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
         }
         th, td {
           border-bottom: 1px solid var(--line);
-          padding: 14px 12px;
+          padding: 12px 8px;
           text-align: left;
           font-weight: 500;
           color: var(--text);
-          font-size: 14px;
+          font-size: 13px;
+          white-space: nowrap;
         }
+        td { font-variant-numeric: tabular-nums; }
+        td .badge + a.link { display: block; margin-top: 4px; font-size: 12px; }
+        /* 센터 시리즈 버튼·팝업 */
+        .series-btn { min-width: 62px; padding: 5px 12px; border: 2px solid #10b981; border-radius: 16px; background: #d1fae5; color: #065f46; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .series-btn.part { border-color: #f59e0b; background: #fff7ed; color: #b45309; }
+        .sr-back { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(30, 25, 50, 0.5); }
+        .sr-back.on { display: flex; }
+        .sr-box { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; padding: 26px; border-radius: 20px; background: #fff; }
+        .sr-box h3 { margin: 0; font-size: 20px; color: var(--accent); }
+        .sr-note { margin: 8px 0 16px; font-size: 13px; line-height: 1.6; color: var(--text-light); word-break: keep-all; }
+        .sr-all { display: flex; align-items: center; gap: 8px; padding: 0 2px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .sr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .sr-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; font-size: 14px; color: #9ca3af; }
+        .sr-item b { display: block; font-weight: 700; }
+        .sr-item small { font-size: 12px; }
+        .sr-item:has(input:checked) { border-color: #10b981; background: #f0fdf7; color: var(--text); }
+        .sr-box input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #059669; }
+        .sr-foot { display: flex; gap: 10px; margin-top: 18px; }
+        .sr-foot button { flex: 1; padding: 13px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 15px; font-weight: 700; color: var(--text-light); cursor: pointer; }
+        .sr-foot .ok { border-color: var(--accent); background: var(--accent); color: #fff; }
+        .sr-foot button:disabled { opacity: 0.5; cursor: default; }
         th {
           background: linear-gradient(135deg, #8B7BB5 0%, #6B5B95 100%);
           font-weight: 600;
@@ -8054,12 +8084,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
         }
         .contract-type-select option[value="franchise"] { color: #dc2626; }
         .contract-type-select option[value="subscription"] { color: #2563eb; }
-        /* 시리즈 체크박스 스타일 */
-        .series-checkboxes {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-        }
+        /* ON/OFF 표시 */
         .series-checkbox-label {
           display: inline-flex;
           align-items: center;
@@ -8389,19 +8414,6 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             document.getElementById('createdSortIcon').textContent = '↕';
           }
 
-          // 한국어 날짜 문자열을 Date로 파싱 (예: "2026. 3. 10. 오후 6:52:09")
-          function parseKoreanDate(str) {
-            if (!str || str === '-') return 0;
-            // "2026. 3. 10. 오후 6:52:09" 형태 파싱
-            const match = str.match(/(\\d+)\\.\\s*(\\d+)\\.\\s*(\\d+)\\.\\s*(오전|오후)?\\s*(\\d+):(\\d+):(\\d+)/);
-            if (!match) return 0;
-            let [, year, month, day, ampm, hour, min, sec] = match;
-            hour = parseInt(hour);
-            if (ampm === '오후' && hour < 12) hour += 12;
-            if (ampm === '오전' && hour === 12) hour = 0;
-            return new Date(year, month - 1, day, hour, min, sec).getTime();
-          }
-
           // 가입일 기준 정렬
           function sortByCreatedAt() {
             const tbody = document.querySelector('table tbody');
@@ -8411,10 +8423,8 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             contractSortAsc = null;
 
             rows.sort((a, b) => {
-              const aDate = a.cells[11]?.textContent.trim() || '';
-              const bDate = b.cells[11]?.textContent.trim() || '';
-              const aTime = parseKoreanDate(aDate);
-              const bTime = parseKoreanDate(bDate);
+              const aTime = Number(a.cells[11]?.dataset.ts || 0);
+              const bTime = Number(b.cells[11]?.dataset.ts || 0);
               return createdSortAsc ? aTime - bTime : bTime - aTime;
             });
 
@@ -8449,7 +8459,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
               const data = await res.json();
               if (data.success) {
                 alert('계약구분이 변경되었습니다.');
-                location.reload(); // 시리즈 체크박스 상태 갱신
+                location.reload();
               } else {
                 alert('오류: ' + (data.message || '알 수 없는 오류'));
                 location.reload();
@@ -8460,45 +8470,63 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             }
           }
 
-          // 시리즈 체크박스 토글
-          async function toggleSeries(adminId, seriesKey, checkbox) {
-            const label = checkbox.closest('.series-checkbox-label');
-            if (label.classList.contains('disabled')) {
-              checkbox.checked = !checkbox.checked; // 원래 상태로 되돌림
-              return;
-            }
-
-            const isChecked = checkbox.checked;
-            const seriesName = {
-              brainon: '브레인온',
-              brainup: '브레인업',
-              brainfit: '브레인핏',
-              braindeep: '브레인딥',
-              brainreal: '브레인실전'
-            }[seriesKey] || seriesKey;
-
-            try {
-              const res = await fetch('/super/api/toggle-series', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ adminId, seriesKey, enabled: isChecked })
-              });
-              const data = await res.json();
-              if (data.success) {
-                if (isChecked) {
-                  label.classList.add('checked');
-                } else {
-                  label.classList.remove('checked');
-                }
-              } else {
-                alert('오류: ' + (data.message || '알 수 없는 오류'));
-                checkbox.checked = !isChecked;
-              }
-            } catch (err) {
-              alert('서버 오류가 발생했습니다.');
-              checkbox.checked = !isChecked;
-            }
+          // 센터 시리즈 팝업
+          let srAdminId = null, srList = [];
+          const srBack = () => document.getElementById('srBack');
+          const srChecks = () => [...document.querySelectorAll('#srGrid input')];
+          function srSync() {
+            const on = srChecks().filter(c => c.checked).length, all = document.getElementById('srAll');
+            all.checked = on === srList.length;
+            all.indeterminate = on > 0 && on < srList.length;
+            document.getElementById('srSave').disabled = !on;
           }
+          async function openSeriesPopup(adminId) {
+            srAdminId = adminId; srList = [];
+            document.getElementById('srTitle').textContent = '시리즈';
+            document.getElementById('srGrid').textContent = '불러오는 중입니다.';
+            document.getElementById('srSave').disabled = true;
+            srBack().classList.add('on');
+            try {
+              const data = await (await fetch('/super/api/center-series?adminId=' + encodeURIComponent(adminId))).json();
+              if (srAdminId !== adminId) return;
+              if (!data.success) throw new Error(data.message || '시리즈를 불러오지 못했습니다.');
+              srList = data.series;
+              document.getElementById('srTitle').textContent = data.academyName;
+              const grid = document.getElementById('srGrid');
+              grid.textContent = '';
+              srList.forEach(s => {
+                const l = document.createElement('label'), c = document.createElement('input'), t = document.createElement('span'), b = document.createElement('b'), m = document.createElement('small');
+                l.className = 'sr-item';
+                c.type = 'checkbox'; c.value = s.value; c.checked = s.open; c.onchange = srSync;
+                b.textContent = 'BRAIN ' + s.name; m.textContent = s.desc;
+                t.append(b, m); l.append(c, t); grid.append(l);
+              });
+              srSync();
+            } catch (err) { document.getElementById('srGrid').textContent = err.message; }
+          }
+          function closeSeriesPopup() { srBack().classList.remove('on'); srAdminId = null; }
+          function toggleAllSeries(on) { srChecks().forEach(c => { c.checked = on; }); srSync(); }
+          async function saveSeriesPopup() {
+            const open = srChecks().filter(c => c.checked).map(c => c.value);
+            const losing = srList.filter(s => s.open && !open.includes(s.value) && s.students > 0);
+            if (losing.length && !confirm('지금 쓰고 있는 학생이 있는 시리즈를 닫습니다.\\n\\n' + losing.map(s => 'BRAIN ' + s.name + ': ' + s.students + '명').join('\\n') + '\\n\\n이 학생들 화면에서 사라집니다. 학습 기록은 남고, 다시 열면 돌아옵니다.\\n계속할까요?')) return;
+            const btn = document.getElementById('srSave');
+            btn.disabled = true;
+            try {
+              const data = await (await fetch('/super/api/center-series', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminId: srAdminId, open })
+              })).json();
+              if (!data.success) throw new Error(data.message || '저장하지 못했습니다.');
+              const part = data.openCount < srList.length;
+              document.querySelectorAll('.series-btn').forEach(b => {
+                if (!data.adminIds.includes(b.dataset.adminId)) return;
+                b.textContent = part ? data.openCount + '/' + srList.length : '전체';
+                b.classList.toggle('part', part);
+              });
+              closeSeriesPopup();
+            } catch (err) { alert(err.message); btn.disabled = false; }
+          }
+          document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSeriesPopup(); });
 
           // 🔹 센터별 교재신청(2027) on/off — 같은 센터의 다른 선생님 계정도 함께 바뀐다
           async function toggleTextbook2027(adminId, checkbox) {
@@ -8552,6 +8580,16 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
           }
         </script>
 
+        <div class="sr-back" id="srBack" onclick="if (event.target === this) closeSeriesPopup()">
+          <div class="sr-box" role="dialog" aria-modal="true" aria-labelledby="srTitle">
+            <h3 id="srTitle">시리즈</h3>
+            <p class="sr-note">체크한 시리즈만 이 센터에서 학생에게 부여할 수 있습니다. 기본은 모두 열림입니다.</p>
+            <label class="sr-all"><input type="checkbox" id="srAll" onchange="toggleAllSeries(this.checked)" />모두 열기</label>
+            <div class="sr-grid" id="srGrid"></div>
+            <div class="sr-foot"><button type="button" onclick="closeSeriesPopup()">취소</button><button type="button" class="ok" id="srSave" onclick="saveSeriesPopup()">저장</button></div>
+          </div>
+        </div>
+
         <div class="table-header-row" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 16px;">
             <button type="button" class="btn-add" onclick="openAddModal()">+ 지점 및 선생님 추가</button>
@@ -8595,7 +8633,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
                 <th style="cursor: pointer;" onclick="sortByContractDate()" title="클릭하여 계약일 기준 정렬">계약일 <span id="contractSortIcon">↕</span></th>
                 <th>상태</th>
                 <th>시리즈</th>
-                <th title="학부모 학습알림 문자 발송 on/off (재계약 유료화용)">학부모문자</th>
+                <th title="학부모 학습알림 문자 발송 on/off (재계약 유료화용)">학부모<br>문자</th>
                 <th title="켜면 이 센터 대시보드에 교재신청(2027)만 보이고 기존 교재신청은 숨겨집니다" style="white-space:nowrap;">교재신청<br>(2027)</th>
                 <th>누적/현재/초과 수</th>
                 <th style="cursor: pointer;" onclick="sortByCreatedAt()" title="클릭하여 가입일 기준 정렬">가입일 <span id="createdSortIcon">▼</span></th>
@@ -8614,10 +8652,10 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
       const statusClass = status === "approved" ? "badge-approved" : "badge-pending";
 
       const createdAt = a.createdAt
-        ? new Date(a.createdAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
+        ? new Date(a.createdAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })
         : "-";
       const lastLogin = a.lastLogin
-        ? new Date(a.lastLogin).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
+        ? new Date(a.lastLogin).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
         : "-";
 
       let statusToggleLink = "";
@@ -8647,31 +8685,10 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
         </a>
       `;
 
-      // 🔹 시리즈 체크박스 (프리미엄·스탠다드 모두 전 시리즈 선택 가능)
-      //   · 시리즈·기능은 두 계약구분 동일 · 차이는 학생 수 상한뿐 (프리미엄 360 / 스탠다드 120)
-      const approvedSeries = a.approvedSeries || [];
-      const contractTypeVal = a.contractType || "";
-      const allSeries = [
-        { key: 'brainon', label: '온' },
-        { key: 'brainup', label: '업' },
-        { key: 'brainfit', label: '핏' },
-        { key: 'braindeep', label: '딥' },
-        { key: 'brainreal', label: '실전' }
-      ];
-
-      let seriesCheckboxes = '<div class="series-checkboxes">';
-      allSeries.forEach(s => {
-        const isChecked = approvedSeries.includes(s.key);
-        const checkedClass = isChecked ? 'checked' : '';
-        seriesCheckboxes += `
-          <label class="series-checkbox-label ${checkedClass}">
-            <input type="checkbox" ${isChecked ? 'checked' : ''}
-              onchange="toggleSeries('${a._id}', '${s.key}', this)" />
-            ${s.label}
-          </label>
-        `;
-      });
-      seriesCheckboxes += '</div>';
+      // 🔹 시리즈 버튼 — 누르면 이 센터에서 열 시리즈를 고르는 팝업
+      const openCount = centerSeries.total - (closedByCenter.get(a.academyName) || []).length;
+      const seriesPart = openCount < centerSeries.total;
+      const seriesCell = `<button type="button" class="series-btn ${seriesPart ? 'part' : ''}" data-admin-id="${a._id}" onclick="openSeriesPopup('${a._id}')">${seriesPart ? openCount + '/' + centerSeries.total : '전체'}</button>`;
 
       // 🔹 계약구분 (프리미엄/스탠다드)
       const contractType = a.contractType || "";
@@ -8702,7 +8719,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
             ${statusToggleLink}
           </td>
           <td>
-            ${seriesCheckboxes}
+            ${seriesCell}
           </td>
           <td style="text-align:center; white-space:nowrap;">
             <label class="series-checkbox-label ${a.parentSmsEnabled !== false ? 'checked' : ''}" style="cursor:pointer;" title="학부모 학습알림 문자 발송 on/off">
@@ -8735,7 +8752,7 @@ app.get("/super/academy-admins", requireSuperAdmin, async (req, res) => {
               return html;
             })()}
           </td>
-          <td>${createdAt}</td>
+          <td data-ts="${a.createdAt ? new Date(a.createdAt).getTime() : 0}">${createdAt}</td>
           <td>${lastLogin}</td>
           <td style="text-align:center; white-space:nowrap;">
             <button type="button" onclick="openMemoModal('${a._id}', this)" data-memo="${String(a.memo || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'&#10;')}" data-name="${String(a.academyName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}" style="border:1px solid ${a.memo ? '#f59e0b' : '#cbd5e1'}; background:${a.memo ? '#fff7ed' : '#f8fafc'}; color:${a.memo ? '#b45309' : '#64748b'}; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:700; cursor:pointer;">${a.memo ? '📝 메모' : '＋ 메모'}</button>
@@ -8896,57 +8913,6 @@ app.get("/super/academy-admin-series", requireSuperAdmin, async (req, res) => {
   } catch (err) {
     console.error("❌ /super/academy-admin-series 에러:", err);
     res.status(500).send("시리즈 승인 상태 변경 중 오류가 발생했습니다.");
-  }
-});
-
-// 🔹 시리즈 개별 토글 API (새로운 approvedSeries 배열 방식)
-app.post("/super/api/toggle-series", requireSuperAdmin, async (req, res) => {
-  const { adminId, seriesKey, enabled } = req.body;
-
-  if (!adminId || !seriesKey) {
-    return res.json({ success: false, message: "adminId와 seriesKey가 필요합니다." });
-  }
-
-  // 유효한 시리즈 키 확인
-  const validSeriesKeys = ['brainon', 'brainup', 'brainfit', 'braindeep', 'brainreal'];
-  if (!validSeriesKeys.includes(seriesKey)) {
-    return res.json({ success: false, message: "유효하지 않은 시리즈입니다." });
-  }
-
-  try {
-    const admin = await Admin.findById(adminId);
-    if (!admin) {
-      return res.json({ success: false, message: "관리자를 찾을 수 없습니다." });
-    }
-
-    // 스탠다드인 경우 brainfit, braindeep, brainreal 선택 불가
-    if (admin.contractType === 'subscription' && !['brainon', 'brainup'].includes(seriesKey) && enabled) {
-      return res.json({ success: false, message: "스탠다드은 브레인온, 브레인업만 선택 가능합니다." });
-    }
-
-    let approvedSeries = admin.approvedSeries || [];
-
-    if (enabled) {
-      // 추가
-      if (!approvedSeries.includes(seriesKey)) {
-        approvedSeries.push(seriesKey);
-      }
-    } else {
-      // 제거
-      approvedSeries = approvedSeries.filter(s => s !== seriesKey);
-    }
-
-    await Admin.findByIdAndUpdate(adminId, { approvedSeries });
-
-    // 기존 seriesApproved 필드도 동기화 (하위 호환성)
-    const hasAnySeries = approvedSeries.length > 0;
-    await Admin.findByIdAndUpdate(adminId, { seriesApproved: hasAnySeries });
-
-    console.log("✅ 시리즈 토글:", adminId, seriesKey, "→", enabled, "| approvedSeries:", approvedSeries);
-    res.json({ success: true, approvedSeries });
-  } catch (err) {
-    console.error("❌ /super/api/toggle-series 에러:", err);
-    res.json({ success: false, message: "서버 오류가 발생했습니다." });
   }
 });
 
@@ -14265,12 +14231,15 @@ app.post("/admin/assign-series", async (req, res) => {
       finalSeries = Array.from(new Set([...preserved, ...newAllowed]));
     }
 
+    // 🔹 본사가 이 센터에서 닫은 시리즈는 새로 주거나 뺄 수 없다 (학생이 갖고 있던 값 유지)
+    const closedForCenter = fromHQ ? new Set() : await centerSeries.closedFor(user.academyName);
+    if (closedForCenter.size) finalSeries = [...new Set(centerSeries.keepClosed(finalSeries, user.assignedSeries || [], closedForCenter))];
     user.assignedSeries = finalSeries;
     // 🔹 disabledSeries 처리 — 비평/한국사처럼 디폴트 활성 시리즈를 센터가 명시적으로 끈 경우 저장
     //    payload에 들어있을 때만 갱신 (기존 동작 보존)
     if (hasDisabledPayload) {
       const VALID_DISABLED_VALUES = new Set(['BRAIN비평', 'BRAIN한국사', 'BRAIN모고', 'BRAIN문법']);
-      user.disabledSeries = disabledSeries.filter(v => VALID_DISABLED_VALUES.has(v));
+      user.disabledSeries = centerSeries.keepClosed(disabledSeries.filter(v => VALID_DISABLED_VALUES.has(v)), user.disabledSeries || [], closedForCenter);
     }
     await user.save();
 
@@ -17701,8 +17670,7 @@ app.get("/api/user-info", async (req, res) => {
       grade: user.grade,
       name: user.name,
       school: user.school,
-      assignedSeries: user.assignedSeries || [],
-      disabledSeries: user.disabledSeries || [],
+      ...(await centerSeries.effective(user)),
       maxUnitsPerSubject: user.maxUnitsPerSubject || 0,
       academyName: user.academyName || ''
     });
@@ -30638,8 +30606,7 @@ req.session.user = {
   grade: user.grade,
   school: user.school || user.academyName || "",
   role: "student",
-  assignedSeries: user.assignedSeries || [],
-  disabledSeries: user.disabledSeries || [],
+  ...(await centerSeries.effective(user)),
   maxUnitsPerSubject: user.maxUnitsPerSubject || 0,
 };
 
@@ -30863,8 +30830,7 @@ app.post("/academy-login", async (req, res) => {
       academyName: user.academyName,
       userType: "academy",
       role: "student",
-      assignedSeries: user.assignedSeries || [],
-      disabledSeries: user.disabledSeries || [],
+      ...(await centerSeries.effective(user)),
       maxUnitsPerSubject: user.maxUnitsPerSubject || 0,
     };
 
@@ -31238,6 +31204,7 @@ app.get("/api/admin-session", async (req, res) => {
           viewMode: "super",
           seriesApproved: admin ? (admin.contractType === 'franchise' ? true : admin.seriesApproved) : false,
           approvedSeries,
+          closedSeries: [...(await centerSeries.closedFor(admin && admin.academyName))],
           contractType: admin ? (admin.contractType || null) : null,
           cumulativeStudentCount: admin ? (admin.cumulativeStudentCount || 0) : 0,
           overStudentCount: admin ? (admin.overStudentCount || 0) : 0,
@@ -31282,6 +31249,7 @@ app.get("/api/admin-session", async (req, res) => {
           academyAliases: (admin && admin.academyAliases) || req.session.admin.academyAliases || [],
           seriesApproved: admin ? (admin.contractType === 'franchise' ? true : admin.seriesApproved) : false,
           approvedSeries,
+          closedSeries: [...(await centerSeries.closedFor(admin && admin.academyName))],
           contractType: admin ? (admin.contractType || null) : null,
           cumulativeStudentCount: admin ? (admin.cumulativeStudentCount || 0) : 0,
           overStudentCount: admin ? (admin.overStudentCount || 0) : 0,
@@ -51245,6 +51213,9 @@ require('./time-capsule')(app, { mongoose, User, requireSuperAdmin, workbookVisi
 
 // ===== 센터용 교재·홍보몰 신청내역, 신청 창 센터 검색 (center-orders.js) =====
 require('./center-orders')(app, { Admin, TextbookOrder, PromotionOrder, getAdminAcademyFilter });
+
+// ===== 센터별 시리즈 열기/닫기 (center-series.js) =====
+centerSeries.routes(app, requireSuperAdmin);
 
 // ===== BRAIN수해력 진행 기록 API (suhae-progress.js) =====
 require('./suhae-progress')(app, { mongoose, User, requireAdminLogin, getAdminAcademyFilter });
